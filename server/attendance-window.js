@@ -28,15 +28,16 @@ export function isSameMexicoDay(first, second = Date.now()) {
 }
 
 export function canCorrectVisitForRole(role, appointmentStart, now = Date.now()) {
-  return role === 'admin' || isAttendanceCorrectionOpen(appointmentStart, now)
+  // 19-dic-2026: el gerente corrige sin límite de ventana, igual que el administrador.
+  return role === 'admin' || role === 'gerente'
 }
 
 export function canEditRegisteredVisitForRole(role, registeredBy, isAppointmentVisit = false) {
-  return role === 'admin' || role === 'gerente' && (isAppointmentVisit || registeredBy === 'gerente')
+  return role === 'admin' || role === 'gerente'
 }
 
 export function canCorrectNoShowForRole(role, status) {
-  return role === 'admin' && status === 'inasistencia'
+  return (role === 'admin' || role === 'gerente') && status === 'inasistencia'
 }
 
 // El gerente puede corregir a «Asistió» (el cliente sí llegó). Marcar una

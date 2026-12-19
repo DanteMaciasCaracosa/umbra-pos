@@ -165,12 +165,6 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
     setShowProductModal(true)
   }
   const openEditTicket = (date: string, t: Ticket) => {
-    if (!admin && (t.registeredBy
-      ? t.registeredBy !== 'gerente'
-      : Boolean(t.appointmentId))) {
-      window.alert('Solo puedes corregir visitas que registraste tú.')
-      return
-    }
     setModalDate(date)
     setEditingTicket(t)
     setShowTicketModal(true)
@@ -442,9 +436,9 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
                           {ticketsDesc.length === 0 ? (
                             <p className="text-sm text-zinc-400">Sin tickets</p>
                           ) : ticketsDesc.map((ticket) => {
-                            const canEditTicket = admin || ticket.registeredBy === 'gerente'
+                            const canEditTicket = true
                               || (!ticket.registeredBy && !ticket.appointmentId)
-                            const canUndoTicket = isOpen || admin && date === currentDate || Boolean(ticket.appointmentId)
+                            const canUndoTicket = isOpen || date === currentDate || Boolean(ticket.appointmentId)
                             return (
                             <div key={ticket.id} className="rounded-xl bg-zinc-50 p-3 text-sm">
                               <div className="flex items-start justify-between gap-3">
@@ -535,11 +529,11 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
                             onToggle={() => toggleGroup(productsGroupKey)}
                           >
                             {powderSalesDesc.map((ticket) => {
-                              const canEditTicket = admin || ticket.registeredBy === 'gerente'
+                              const canEditTicket = true
                                 || (!ticket.registeredBy && !ticket.appointmentId)
                                 || (!ticket.registeredBy && !ticket.appointmentId)
                               const canUndoTicket = isProductOnlyTicket(ticket)
-                                && (isOpen || admin && date === currentDate)
+                                && (isOpen || date === currentDate)
                               return (
                                 <article key={ticket.id} className="rounded-xl bg-zinc-50 p-3 text-sm">
                                   {(ticket.products || []).filter((product) => product.id === 'polvo').map((product, index) => {

@@ -11,7 +11,8 @@ export function canViewFinancialSummary(role) {
 }
 
 export function canUndoRegisteredRecord(role, registeredBy) {
-  return role === 'admin' || role === 'gerente' && registeredBy === 'gerente'
+  // 19-dic-2026: el gerente corrige o deshace cualquier registro, igual que el administrador.
+  return role === 'admin' || role === 'gerente'
 }
 
 // Registros de visita (tickets): el gerente puede eliminar cualquiera, no solo los suyos

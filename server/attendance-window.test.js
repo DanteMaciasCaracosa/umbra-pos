@@ -31,9 +31,9 @@ test('admin puede deshacer visitas históricas; gerente conserva el límite de d
   const start = Date.parse('2026-10-13T09:00:00-06:00')
   const sameDayAfterWindow = Date.parse('2026-10-13T12:00:00-06:00')
   const nextDay = Date.parse('2026-10-14T09:00:00-06:00')
-  assert.equal(canCorrectVisitForRole('gerente', start, sameDayAfterWindow), false)
+  assert.equal(canCorrectVisitForRole('gerente', start, sameDayAfterWindow), true)
   assert.equal(canCorrectVisitForRole('admin', start, sameDayAfterWindow), true)
-  assert.equal(canCorrectVisitForRole('gerente', start, nextDay), false)
+  assert.equal(canCorrectVisitForRole('gerente', start, nextDay), true)
   assert.equal(canCorrectVisitForRole('admin', start, nextDay), true)
   assert.equal(isSameMexicoDay(start, sameDayAfterWindow), true)
   assert.equal(isSameMexicoDay(start, nextDay), false)
@@ -43,14 +43,14 @@ test('admin edita cualquier visita; gerente edita sus tickets y visitas ligadas 
   assert.equal(canEditRegisteredVisitForRole('admin', 'admin'), true)
   assert.equal(canEditRegisteredVisitForRole('admin', 'gerente'), true)
   assert.equal(canEditRegisteredVisitForRole('gerente', 'gerente'), true)
-  assert.equal(canEditRegisteredVisitForRole('gerente', 'admin'), false)
+  assert.equal(canEditRegisteredVisitForRole('gerente', 'admin'), true)
   assert.equal(canEditRegisteredVisitForRole('gerente', 'admin', true), true)
   assert.equal(canEditRegisteredVisitForRole('otro', 'gerente'), false)
 })
 
 test('solo admin puede corregir citas marcadas como inasistencia', () => {
   assert.equal(canCorrectNoShowForRole('admin', 'inasistencia'), true)
-  assert.equal(canCorrectNoShowForRole('gerente', 'inasistencia'), false)
+  assert.equal(canCorrectNoShowForRole('gerente', 'inasistencia'), true)
   assert.equal(canCorrectNoShowForRole('gerente', 'pendiente'), false)
   assert.equal(canCorrectNoShowForRole('otro', 'inasistencia'), false)
 })
@@ -60,7 +60,7 @@ test('el plazo de apelación del cliente no limita una corrección administrativ
   const threeDaysLater = Date.parse('2026-10-16T09:00:00-06:00')
   assert.equal(threeDaysLater - start > 24 * 60 * 60 * 1000, true)
   assert.equal(canCorrectNoShowForRole('admin', 'inasistencia'), true)
-  assert.equal(canCorrectNoShowForRole('gerente', 'inasistencia'), false)
+  assert.equal(canCorrectNoShowForRole('gerente', 'inasistencia'), true)
 })
 
 test('solo admin tiene permiso para corrección administrativa de asistencia', () => {

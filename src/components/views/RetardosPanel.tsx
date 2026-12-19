@@ -203,7 +203,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
                     <td className="px-4 py-3 whitespace-nowrap">
                       {item.voidedAt ? (
                         <span className="text-xs font-semibold text-zinc-500">Anulado {formatRegisteredAt(item.voidedAt)}</span>
-                      ) : (admin || item.registeredBy === 'gerente') ? (
+                      ) : (
                         <div className="flex gap-2">
                           <button type="button" onClick={() => editTardiness(item)}
                             className="rounded-lg bg-zinc-100 px-3 py-2 text-xs font-bold text-zinc-800 hover:bg-zinc-200">
@@ -214,7 +214,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
                             Anular
                           </button>
                         </div>
-                      ) : <span className="text-xs text-zinc-400">—</span>}
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -137,12 +137,6 @@ export const CajaHoy: React.FC = () => {
   }
 
   const handleEditTicket = (ticket: Ticket) => {
-    if (!admin && (ticket.registeredBy
-      ? ticket.registeredBy !== 'gerente'
-      : Boolean(ticket.appointmentId))) {
-      window.alert('Solo puedes corregir visitas que registraste tú.')
-      return
-    }
     setEditingTicket(ticket)
     setShowTicketModal(true)
   }
@@ -461,7 +455,7 @@ export const CajaHoy: React.FC = () => {
                           )}
 
                           <div className="flex gap-2 pt-3">
-                            {(admin || ticket.registeredBy === 'gerente' || (!ticket.registeredBy && !ticket.appointmentId)) && (
+                            {(
                               <button
                                 onClick={() => handleEditTicket(ticket)}
                                 className="flex-1 py-2 text-sm font-medium rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
@@ -497,7 +491,7 @@ export const CajaHoy: React.FC = () => {
               const cost = calculateProductCost(powder) || 0
               const margin = calculateProductGrossMargin(powder) || 0
               const canUndoProduct = isProductOnlyTicket(ticket)
-              const canEditProduct = admin || ticket.registeredBy === 'gerente'
+              const canEditProduct = true
                 || (!ticket.registeredBy && !ticket.appointmentId)
               return (
                 <article key={ticket.id} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
