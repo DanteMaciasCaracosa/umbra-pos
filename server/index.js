@@ -44,6 +44,7 @@ import {
 import {
   canCancelAppointmentForRole,
   canUndoRegisteredRecord,
+  canDeleteVisitRecord,
   canViewFinancialSummary,
   createRequirePin,
   permissionsForRole,
@@ -3298,8 +3299,8 @@ router.delete('/visitas/:ticketId', async (req, res) => {
     )
     const hintedVisit = visitHint.rows[0] || null
     if (hintedVisit?.voided_at) return res.status(409).json({ error: 'Este ticket ya fue deshecho.' })
-    if (!canUndoRegisteredRecord(req.adminRol, hintedVisit?.registered_by)) {
-      return res.status(403).json({ error: 'Solo puedes deshacer tickets o visitas que registraste tú.' })
+    if (!canDeleteVisitRecord(req.adminRol)) {
+      return res.status(403).json({ error: 'Tu rol no puede eliminar registros.' })
     }
     appointmentId = hintedVisit?.appointment_id || ''
     if (!appointmentId) {
@@ -3361,11 +3362,11 @@ router.delete('/visitas/:ticketId', async (req, res) => {
       transactionOpen = false
       return res.status(409).json({ error: 'Este ticket ya fue deshecho.' })
     }
-    if (!canUndoRegisteredRecord(req.adminRol, visit?.registered_by)) {
+    if (!canDeleteVisitRecord(req.adminRol)) {
       await client.query('ROLLBACK')
       transactionOpen = false
       if (citaTransactionOpen) { await citaClient.query('ROLLBACK'); citaTransactionOpen = false }
-      return res.status(403).json({ error: 'Solo puedes deshacer tickets o visitas que registraste tú.' })
+      return res.status(403).json({ error: 'Tu rol no puede eliminar registros.' })
     }
 
     const stateResult = await client.query('SELECT data FROM pos_state WHERE id=1 FOR UPDATE')

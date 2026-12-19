@@ -4,6 +4,7 @@ import {
   ADMIN_ROUTE_POLICIES,
   canCancelAppointmentForRole,
   canUndoRegisteredRecord,
+  canDeleteVisitRecord,
   canViewFinancialSummary,
   isAdminRouteAllowed,
   roleForPin,
@@ -114,4 +115,10 @@ test('los fallos del bot son solo del administrador', async () => {
   }
   assert.deepEqual(status('admin'), [true, 200])
   assert.deepEqual(status('gerente'), [false, 403])
+})
+
+test('el gerente puede eliminar cualquier registro de visita (no solo los suyos)', () => {
+  assert.equal(canDeleteVisitRecord('gerente'), true)
+  assert.equal(canDeleteVisitRecord('admin'), true)
+  assert.equal(canDeleteVisitRecord(undefined), false)
 })

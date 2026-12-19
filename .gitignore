@@ -30,3 +30,5 @@ dist-ssr
 
 # Copias de solo lectura de producción, para comparar antes de desplegar
 deploy_remote_snapshot/
+server/node_modules/
+server/package-lock.json

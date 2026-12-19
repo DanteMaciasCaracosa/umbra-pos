@@ -14,6 +14,13 @@ export function canUndoRegisteredRecord(role, registeredBy) {
   return role === 'admin' || role === 'gerente' && registeredBy === 'gerente'
 }
 
+// Registros de visita (tickets): el gerente puede eliminar cualquiera, no solo los suyos
+// (19-dic-2026, pedido de Dante). Marcar inasistencia sigue siendo solo del administrador
+// (lo valida isVisitDeletionAllowedForRole).
+export function canDeleteVisitRecord(role) {
+  return role === 'admin' || role === 'gerente'
+}
+
 export function canCancelAppointmentForRole(role) {
   return role === 'admin' || role === 'gerente'
 }
