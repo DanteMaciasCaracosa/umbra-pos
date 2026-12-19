@@ -57,7 +57,7 @@ test('el borrado no se habilita para citas canceladas o ya marcadas como inasist
   }
 })
 
-test('el gerente puede deshacer una visita ordinaria, pero no convertirla en inasistencia', () => {
+test('el gerente puede eliminar un registro antes y después de 2 h (después queda inasistencia, con confirmación)', () => {
   const beforeLimit = planVisitDeletion({
     appointmentStatus: 'finalizada',
     appointmentStart: '2026-12-17T10:00:00-06:00',
@@ -70,6 +70,7 @@ test('el gerente puede deshacer una visita ordinaria, pero no convertirla en ina
     confirmedAfterTwoHours: true,
   })
   assert.equal(isVisitDeletionAllowedForRole('gerente', beforeLimit), true)
-  assert.equal(isVisitDeletionAllowedForRole('gerente', afterLimit), false)
+  assert.equal(isVisitDeletionAllowedForRole('gerente', afterLimit), true)
+  assert.equal(isVisitDeletionAllowedForRole(undefined, afterLimit), false)
   assert.equal(isVisitDeletionAllowedForRole('admin', afterLimit), true)
 })
