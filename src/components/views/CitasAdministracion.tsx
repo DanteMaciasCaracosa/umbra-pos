@@ -411,16 +411,12 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
   }
   const canCancel = appointment.status_cita === 'pendiente'
     && now < new Date(appointment.inicio).getTime() + 2 * 60 * 60 * 1000
-  const canDeleteVisit = Boolean(visitTicket)
-    && (admin || getRol() === 'gerente'
-      && now < new Date(appointment.inicio).getTime() + 2 * 60 * 60 * 1000)
+  // En las citas, el gerente tiene los mismos permisos que el administrador (19-dic-2026).
+  const citaStaff = admin || getRol() === 'gerente'
+  const canDeleteVisit = Boolean(visitTicket) && citaStaff
   const hasVisit = Boolean(appointment.visit_registered || visitTicket)
-  // El gerente corrige una inasistencia (o registra los servicios que faltan de una ya corregida);
-  // marcar que alguien no asistió sigue siendo del administrador.
-  const canCorrectAttendance = now >= new Date(appointment.inicio).getTime() && (admin
-    ? ['pendiente', 'finalizada', 'inasistencia'].includes(appointment.status_cita)
-    : getRol() === 'gerente' && (appointment.status_cita === 'inasistencia'
-      || appointment.status_cita === 'finalizada' && !hasVisit && !canRegister()))
+  const canCorrectAttendance = now >= new Date(appointment.inicio).getTime() && citaStaff
+    && ['pendiente', 'finalizada', 'inasistencia'].includes(appointment.status_cita)
   // Para que «Qué hacer ahora» nunca quede como un título sin nada debajo.
   const sinAcciones = !(appointment.visit_registered && visitTicket) && !canRegister()
     && !canCorrectAttendance && !canCancel
@@ -483,7 +479,7 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
   }
 
   const openAttendanceCorrection = () => {
-    setCorrectionTarget(!admin || appointment.status_cita === 'inasistencia' ? 'finalizada' : 'inasistencia')
+    setCorrectionTarget(appointment.status_cita === 'inasistencia' ? 'finalizada' : 'inasistencia')
     setCorrectionReason('')
     setError('')
     setCorrectionOpen(true)
@@ -633,8 +629,8 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
         <h1 className="text-2xl font-bold text-zinc-900">Detalle de cita</h1>
       </header>
 
-      <div className="space-y-3 px-4 py-3 sm:px-6 lg:mx-auto lg:max-w-5xl lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:items-start lg:gap-5 lg:space-y-0">
-        <div className="space-y-4">
+      <div className="flex flex-col gap-3 px-4 py-3 sm:px-6 lg:mx-auto lg:grid lg:max-w-5xl lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] lg:items-start lg:gap-5">
+        <div className="order-2 space-y-4 lg:order-none">
         <section className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="rounded-full flex h-10 w-10 shrink-0 items-center justify-center bg-zinc-100 text-zinc-700">
@@ -770,7 +766,8 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
         )}
         </div>
 
-        <div className="space-y-4 lg:sticky lg:top-3">
+        {/* En celular «Qué hacer ahora» va primero: registrar visita es lo que más se usa. */}
+        <div className="order-1 space-y-4 lg:order-none lg:sticky lg:top-3">
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
         {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{success}</p>}
 
@@ -866,7 +863,7 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
               {([
                 ['finalizada', 'Asistió'],
                 ['inasistencia', 'No asistió'],
-              ] as const).filter(([value]) => admin || value === 'finalizada').map(([value, label]) => (
+              ] as const).filter(() => citaStaff).map(([value, label]) => (
                 <label
                   key={value}
                   className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-bold ${

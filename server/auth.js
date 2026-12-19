@@ -36,7 +36,7 @@ export const PERMISSIONS = Object.freeze({
   VISIT_CREATE: 'visitas:registrar',
   VISIT_EDIT: 'visitas:corregir',
   VISIT_UNDO: 'visitas:deshacer',
-  // Para el gerente la ruta solo acepta dejar la cita como «Asistió».
+  // Asistió / No asistió: administrador y gerente por igual (19-dic-2026).
   ATTENDANCE_CORRECT: 'citas:corregir-asistencia',
   WAITLIST_READ: 'waitlist:leer',
   RETARDOS_READ: 'retardos:leer',

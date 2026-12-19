@@ -41,7 +41,7 @@ export function canCorrectNoShowForRole(role, status) {
 
 // El gerente puede corregir a «Asistió» (el cliente sí llegó). Marcar una
 // inasistencia sigue siendo solo del administrador.
+// 19-dic-2026 (pedido de Dante): en las citas, el gerente tiene los mismos permisos que el administrador.
 export function canCorrectAttendanceForRole(role, targetStatus) {
-  if (role === 'admin') return true
-  return role === 'gerente' && targetStatus === 'finalizada'
+  return role === 'admin' || role === 'gerente'
 }

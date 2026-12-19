@@ -26,7 +26,7 @@ const detailSource = readFileSync(
 test('solo admin puede corregir asistencia aunque la ventana de dos horas haya cerrado', () => {
   assert.equal(canCorrectAttendanceForRole('admin'), true)
   assert.equal(canCorrectAttendanceForRole('gerente', 'finalizada'), true)
-  assert.equal(canCorrectAttendanceForRole('gerente', 'inasistencia'), false)
+  assert.equal(canCorrectAttendanceForRole('gerente', 'inasistencia'), true)
   assert.equal(canCorrectAttendanceForRole('barbero'), false)
   assert.equal(planAttendanceCorrection({
     currentStatus: 'inasistencia', targetStatus: 'finalizada',

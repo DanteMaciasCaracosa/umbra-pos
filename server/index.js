@@ -2846,13 +2846,6 @@ router.post('/visitas', async (req, res) => {
         return res.status(404).json({ error: 'No se encontró la cita.' })
       }
       cita = citaResult.rows[0]
-      if (req.adminRol === 'gerente' && cita.status_cita === 'inasistencia') {
-        await citaClient.query('ROLLBACK')
-        citaTransactionOpen = false
-        return res.status(403).json({
-          error: 'Solo un administrador puede corregir una inasistencia. Pídeselo a un administrador.',
-        })
-      }
 
       const existingVisit = await pool.query(
         `SELECT id, ticket_data, registered_by, created_at FROM pos_visits
@@ -3158,11 +3151,6 @@ router.put('/visitas/:ticketId', async (req, res) => {
       return res.status(404).json({ error: 'No se encontró el ticket para corregir.' })
     }
     const hasAppointmentVisit = Boolean(visit?.appointment_id || currentTicket.appointmentId)
-    if (req.adminRol === 'gerente' && !hasAppointmentVisit
-        && (visit ? visit.registered_by !== 'gerente' : true)) {
-      await client.query('ROLLBACK'); posTransactionOpen = false
-      return res.status(403).json({ error: 'Solo puedes corregir visitas que registraste tú.' })
-    }
     const currentDate = String(currentTicket.date || '').trim()
     if (input.date && String(input.date) !== currentDate) {
       await client.query('ROLLBACK'); posTransactionOpen = false

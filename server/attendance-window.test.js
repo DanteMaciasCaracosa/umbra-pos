@@ -65,8 +65,8 @@ test('el plazo de apelación del cliente no limita una corrección administrativ
 
 test('solo admin tiene permiso para corrección administrativa de asistencia', () => {
   assert.equal(canCorrectAttendanceForRole('admin'), true)
-  assert.equal(canCorrectAttendanceForRole('gerente'), false)
+  assert.equal(canCorrectAttendanceForRole('gerente'), true)
   assert.equal(canCorrectAttendanceForRole('gerente', 'finalizada'), true)
-  assert.equal(canCorrectAttendanceForRole('gerente', 'inasistencia'), false)
+  assert.equal(canCorrectAttendanceForRole('gerente', 'inasistencia'), true)
   assert.equal(canCorrectAttendanceForRole('barbero'), false)
 })
