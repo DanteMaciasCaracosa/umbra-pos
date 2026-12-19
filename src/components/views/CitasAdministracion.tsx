@@ -411,9 +411,8 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
   }
   const canCancel = appointment.status_cita === 'pendiente'
     && now < new Date(appointment.inicio).getTime() + 2 * 60 * 60 * 1000
-  const registeredBy = visitTicket?.registeredBy || appointment.visit_registered_by
   const canDeleteVisit = Boolean(visitTicket)
-    && (admin || getRol() === 'gerente' && registeredBy === 'gerente'
+    && (admin || getRol() === 'gerente'
       && now < new Date(appointment.inicio).getTime() + 2 * 60 * 60 * 1000)
   const hasVisit = Boolean(appointment.visit_registered || visitTicket)
   // El gerente corrige una inasistencia (o registra los servicios que faltan de una ya corregida);

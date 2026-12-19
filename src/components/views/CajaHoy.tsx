@@ -148,7 +148,6 @@ export const CajaHoy: React.FC = () => {
   }
 
   const handleDeleteTicket = async (ticket: Ticket) => {
-    if (!admin && ticket.registeredBy !== 'gerente') return
     try {
       const result = await confirmAndDeleteVisit({
         appointmentStart: ticket.appointmentStart,
@@ -470,14 +469,12 @@ export const CajaHoy: React.FC = () => {
                                 Editar
                               </button>
                             )}
-                            {(admin || ticket.registeredBy === 'gerente') && (
-                              <button
-                                onClick={() => void handleDeleteTicket(ticket)}
-                                className="flex-1 py-2 text-sm font-medium rounded-lg bg-red-50 hover:bg-red-100 text-red-700"
-                              >
-                                Eliminar registro
-                              </button>
-                            )}
+                            <button
+                              onClick={() => void handleDeleteTicket(ticket)}
+                              className="flex-1 py-2 text-sm font-medium rounded-lg bg-red-50 hover:bg-red-100 text-red-700"
+                            >
+                              Eliminar registro
+                            </button>
                           </div>
                         </div>
                       )}
@@ -500,7 +497,8 @@ export const CajaHoy: React.FC = () => {
               const cost = calculateProductCost(powder) || 0
               const margin = calculateProductGrossMargin(powder) || 0
               const canUndoProduct = isProductOnlyTicket(ticket)
-                && (admin || ticket.registeredBy === 'gerente')
+              const canEditProduct = admin || ticket.registeredBy === 'gerente'
+                || (!ticket.registeredBy && !ticket.appointmentId)
               return (
                 <article key={ticket.id} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
                   <button type="button" onClick={() => setExpandedTicket(expandedTicket === ticket.id ? null : ticket.id)}
@@ -518,10 +516,12 @@ export const CajaHoy: React.FC = () => {
                     <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3 text-sm">
                       <div className="flex justify-between"><span className="text-zinc-500">Costo</span><span>{formatCurrency(cost)}</span></div>
                       <div className="flex justify-between"><span className="text-zinc-500">Margen bruto</span><span className="font-bold text-emerald-700">{formatCurrency(margin)}</span></div>
-                      {(admin || ticket.registeredBy === 'gerente' || (!ticket.registeredBy && !ticket.appointmentId)) && (
+                      {(canEditProduct || canUndoProduct) && (
                         <div className="flex gap-2 pt-2">
-                          <button type="button" onClick={() => { setEditingProductSale(ticket); setShowProductModal(true) }}
-                            className="flex-1 rounded-lg bg-zinc-100 py-2 text-sm font-medium text-zinc-900">Editar</button>
+                          {canEditProduct && (
+                            <button type="button" onClick={() => { setEditingProductSale(ticket); setShowProductModal(true) }}
+                              className="flex-1 rounded-lg bg-zinc-100 py-2 text-sm font-medium text-zinc-900">Editar</button>
+                          )}
                           {canUndoProduct && (
                             <button type="button" onClick={() => void handleDeleteTicket(ticket)}
                               className="flex-1 rounded-lg bg-red-50 py-2 text-sm font-medium text-red-700">Eliminar registro</button>
