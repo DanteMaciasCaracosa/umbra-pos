@@ -122,3 +122,14 @@ test('el gerente puede eliminar cualquier registro de visita (no solo los suyos)
   assert.equal(canDeleteVisitRecord('admin'), true)
   assert.equal(canDeleteVisitRecord(undefined), false)
 })
+
+test('el gerente puede editar y borrar tickets con id UUID, pero no rutas con teléfono', async () => {
+  const { isAdminRouteAllowed, isTicketIdSegment } = await import('./auth.js')
+  const uuid = '3f2a9b1c-1234-4a5b-9c8d-0123456789ab'
+  assert.equal(isTicketIdSegment(uuid), true)
+  assert.equal(isAdminRouteAllowed('gerente', 'PUT', `/visitas/${uuid}`), true)
+  assert.equal(isAdminRouteAllowed('gerente', 'DELETE', `/visitas/${uuid}`), true)
+  assert.equal(isAdminRouteAllowed('gerente', 'PUT', '/visitas/m4x1k2-ab12cd-ef34gh'), true)
+  assert.equal(isAdminRouteAllowed('gerente', 'PUT', '/visitas/4430900016'), false)
+  assert.equal(isAdminRouteAllowed('gerente', 'PUT', '/visitas/52-1-443-090-0016'), false)
+})

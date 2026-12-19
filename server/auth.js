@@ -117,6 +117,17 @@ export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'POST', path: '/bot-fallos/:id/corregir' },
 ])
 
+// Un ticket se identifica con un UUID (hex con guiones) o con un id corto en base 36.
+// Antes se rechazaba cualquier id con 10+ dígitos para no aceptar teléfonos en la URL, pero un
+// UUID casi siempre trae 10+ dígitos y el gerente recibía «Tu rol no tiene permiso» al editar
+// o borrar un ticket (19-dic-2026). Ahora solo se rechaza lo que parece teléfono: puros dígitos.
+export function isTicketIdSegment(value) {
+  const text = String(value || '')
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(text)) return false
+  if (/[A-Za-z]/.test(text)) return true
+  return !looksLikePhoneQuery(text)
+}
+
 function pathMatches(pattern, path) {
   const segments = pattern.split('/')
   const values = String(path || '').split('/')
@@ -131,9 +142,7 @@ function pathMatches(pattern, path) {
       return /^[1-9]\d*$/.test(value)
     }
     if (parameter === 'attachmentIndex') return /^\d+$/.test(value)
-    if (parameter === 'ticketId') {
-      return /^[A-Za-z0-9_-]+$/.test(value) && !looksLikePhoneQuery(value)
-    }
+    if (parameter === 'ticketId') return isTicketIdSegment(value)
     return Boolean(value) && !value.includes('/')
   })
 }
