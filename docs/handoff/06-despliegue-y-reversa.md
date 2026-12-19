@@ -1,0 +1,50 @@
+# 06 · Despliegue y reversa
+
+> **Nada se despliega hasta que el dueño lo pida con sus palabras.** Cuando lo pida: (1) avísale **antes** qué se va a tocar, qué respaldo se hace y cómo se regresa; (2) despliega; (3) avísale **después** con lo verificado y el comando exacto de reversa.
+
+## Datos fijos
+- VPS `72.62.162.186`, usuario `admin`, carpeta `/var/www/pos-umbra`, sitio `https://admin.umbrabarbershop.com`. Contenedores `pos-api` (Node), `pos-umbra` (nginx con `dist/`) y la base en el contenedor `stack-postgres-1`.
+- **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
+- Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
+
+## Opciones disponibles (`python deploy_chat_pos.py <opción>`)
+| Opción | Qué hace | Estado |
+|---|---|---|
+| `--preflight`, `--fetch-remote-source` | solo lectura | usable |
+| `--compare-server` | solo lectura: qué difiere entre `server/` local y producción | usable |
+| `--snapshot-server` | solo lectura: guarda `server/*.js\|sql` de producción en `deploy_remote_snapshot/server_prod/` (ignorado por git) | usable |
+| `--check-pins`, `--preflight-fallos[-local]` | solo lectura | usable |
+| `--deploy`, `--rollback RUTA` | despliegue del chat | ya aplicado |
+| `--deploy-fallos`, `--rollback-fallos RUTA`, `--grant-fallos` | «Fallos del bot» | ya aplicado |
+| `--deploy-pins`, `--rollback-pins RUTA` | PIN solo por entorno | ya aplicado |
+| `--abrir-envios` | quita el límite del número de prueba | **solo si el dueño lo dice** |
+| `--deploy-server`, `--rollback-server RUTA` | sube `server/*.js\|sql` completos | **BLOQUEADO**: necesita `UMBRA_DEPLOY_SERVER_REVISADO=si` y el archivo `deploy_remote_snapshot/server_prod/REVISADO`. Léelo en 03 y no lo abras tú |
+
+## Cómo desplegar cada etapa (patrón a copiar: `--deploy-pins`, líneas ~1585–1780 de `deploy_chat_pos.py`)
+Para cada cambio de servidor, crea una opción **`--deploy-<nombre>` / `--rollback-<nombre>`** que:
+1. **Preflight (solo lectura)**: SHA256 de los archivos de producción que se van a parchar; confirmar que cada par `(old, new)` aparece **exactamente una vez** (`apply_pairs`, línea ~1115); si no, abortar sin cambios y decir cuál no aplicó.
+2. **Respaldo** `pos_<nombre>_<AAAAMMDD_HHMMSS>` de `server/`, `dist/`, `docker-compose.yml` (y volcado de las tablas nuevas si las hay; ver abajo).
+3. Aplicar el parche **al archivo real de producción** (no subir el local; ver 03). Subir solo módulos **nuevos** completos (los que no existen en producción).
+4. Reconstruir **solo** lo necesario: `docker compose up -d --no-deps --build --force-recreate pos-api` (constante `COMPOSE_RECREATE_API`); `pos-umbra` solo si cambia el frontend.
+5. **Verificar** sin imprimir secretos: `GET /api/health` 200; rutas nuevas sin credenciales → 401 (nunca 500); con PIN falso → 401; el bundle público contiene un texto de la etapa; `docker exec pos-api printenv` solo comprobando **presencia** de variables, nunca valores.
+6. Si algo falla: **reversa automática** desde el respaldo y mensaje claro. Reversa manual: `--rollback-<nombre> /var/www/pos-umbra/backups/pos_<nombre>_<fecha>` (valida el nombre con regex; no acepta rutas arbitrarias).
+7. **Probarlo antes con un servidor SSH simulado**, como en `ejemplos-pruebas-despliegue/` (`test_pins_deploy.py` cubre: preflight, parche exacto, respaldo, verificación, fallo → reversa, rutas inválidas, y que **no se impriman secretos**). Esos scripts cargan `deploy_chat_pos.py` con una ruta absoluta de Windows: ajústala a tu máquina.
+
+## Cosas de la tanda que exigen cuidado especial
+- **Tablas nuevas** (`pos_auditoria_eventos`, `pos_chat_lecturas`, `pos_chat_atendidas`, `pos_ia_uso`, …): crearlas con `CREATE TABLE IF NOT EXISTS` al arrancar (como `CHAT_SCHEMA_SQL`). El usuario `pos_user` ya es dueño en la base `pos_umbra`; en la base `clientes` solo tiene los permisos otorgados a mano. **No** crees tablas en `clientes` ni cambies su estructura. Antes de desplegar, respalda `pos_umbra` con `pg_dump` dentro de `stack-postgres-1` (guardar en la carpeta de respaldo del VPS, nunca en el repo).
+- **`server/Dockerfile`** cambia en la etapa 6 (`apk add --no-cache ffmpeg`). El respaldo debe incluirlo y el despliegue debe subirlo **antes** del `--build`. Verifica con `docker exec pos-api ffmpeg -version`.
+- **Variables nuevas** (07) se agregan al `docker-compose.yml`/`.env` **de producción** (el compose real; el local lleva valores que no deben commitearse). Hazlo como `--deploy-pins`: un par `(old,new)` mínimo, sin tocar nada más del compose. **Nunca** imprimas valores ni cambies PIN/contraseñas existentes.
+- **Webhook de Chatwoot**: configuración en Chatwoot (no en este repo). Requiere OK explícito del dueño y estar presente. Si la entrega en tiempo real falla, el respaldo por consulta periódica mantiene la lista viva.
+- **Frontend**: `npm run build` y publicar `dist/` con el mismo mecanismo de `--deploy-fallos` (respaldo del `dist/` anterior). No hay service worker; el HTML se sirve `no-store`.
+- **Chatwoot y n8n no se tocan** (salvo registrar el webhook, con OK).
+- Los envíos reales siguen limitados por `CHAT_SEND_ALLOWLIST` al número de prueba hasta que el dueño diga otra cosa.
+
+## Reversa mínima que debes poder dar siempre
+1. Comando exacto `python deploy_chat_pos.py --rollback-<nombre> <ruta del respaldo>` y qué restaura.
+2. Qué **no** se revierte (filas ya escritas en tablas nuevas; mensajes ya enviados por WhatsApp; webhooks ya registrados en Chatwoot).
+3. Cómo desactivar sin revertir código: quitar la variable nueva o `CHAT_SEND_ALLOWLIST`/`OPENAI_API_KEY` vacía y recrear `pos-api`.
+
+## Advertencias de seguridad del repo
+- No hagas `git add .`: la raíz tiene scripts `.py` con secretos y `docker-compose.yml` con valores reales. Añade archivos por nombre.
+- Los PIN viejos siguen en el historial local de git (commit `e252c26`). No hay remoto. **No agregues un remoto sin antes rotar los PIN o reescribir el historial** (el dueño decide).
+- `deploy_remote_snapshot/` y `Claude outputs/` pueden contener código/datos de producción: no se commitean.

@@ -1,0 +1,627 @@
+UMBRA POS — ARQUITECTURA Y GUÍA COMPLETA DEL PROYECTO
+=====================================================
+
+Documento explicativo del código local de UMBRA_WebContability. Describe las piezas principales, cómo se comunican y cómo se ejecutan. Está escrito para que una persona que no conoce el repositorio pueda entender el sistema y localizar sus funciones.
+
+IMPORTANTE SOBRE ESTA COPIA
+--------------------------
+- Este documento describe el código que está presente en la carpeta local al momento de redactarlo.
+- El repositorio tiene cambios locales sin commit. El servidor publicado puede tener otra versión; no debe suponerse que este código ya está desplegado.
+- No se copiaron PIN, contraseñas, tokens, claves privadas ni valores de conexión a este documento.
+- Las variables de entorno y datos de acceso deben configurarse fuera de este archivo.
+- Las citas y clientes vienen de una base de datos existente del chatbot. Este repositorio no define ni crea todo ese sistema externo.
+
+
+1. ¿QUÉ ES EL PROYECTO?
+-----------------------
+UMBRA POS es un sistema web interno para operar el punto de venta y llevar registros financieros de una barbería. Incluye:
+
+- Caja diaria.
+- Tickets de servicios y ventas de productos.
+- Gastos, cierres de caja y diferencias.
+- Participación de barberos por ticket.
+- Resúmenes financieros por día, semana y mes.
+- Historial de tickets, productos y gastos.
+- Agenda de citas conectada a los datos del chatbot.
+- Consulta de clientes, historial y lista de espera.
+- Registro de inasistencias, notificaciones y sincronización de eventos de Google Calendar mediante n8n.
+- Registro, consulta y corrección de retardos de barberos.
+- Dos perfiles de acceso: administración y gerente.
+
+Es una aplicación de una sola página (SPA) con una API propia. No es una plantilla de sitio comercial ni el portal IEMSySEM.
+
+
+2. ARQUITECTURA EN UNA VISTA
+----------------------------
+
+PERSONA USUARIA
+      |
+      | HTTPS
+      v
+TRAEFIK: TLS y enrutamiento HTTPS
+      |
+      +-- Rutas de la interfaz --------------------> pos-umbra
+      |                                               Nginx :80
+      |                                               React/Vite compilado (dist/)
+      |
+      +-- Prefijo /api -----------------------------> pos-api
+                                                      Node.js/Express :3000
+                                                            |
+                       +------------------------------------+------------------+
+                       |                                    |                  |
+                       v                                    v                  v
+                PostgreSQL POS                    PostgreSQL clientes     Webhooks n8n
+                PGDATABASE                        CLIENTES_DATABASE      por HTTP interno/externo
+                estado POS, visitas,             citas, clientes,           |
+                retardos y colas                 waitlist, bloqueos         +--> WhatsApp
+                                                                             +--> Google Calendar
+
+El frontend no se conecta directamente a PostgreSQL, WhatsApp ni Google Calendar. Lee y modifica datos a través de la API Express; la API usa PostgreSQL y deriva ciertas tareas externas a n8n.
+
+
+3. TECNOLOGÍAS
+--------------
+Frontend:
+- React 18.
+- TypeScript.
+- Vite para el servidor de desarrollo y la compilación.
+- Tailwind CSS y CSS global en src/index.css.
+- lucide-react para iconos.
+- Recharts está incluido como dependencia para visualizaciones.
+- Plus Jakarta Sans se carga desde Google Fonts en index.html. Hay fuentes de respaldo del sistema.
+
+Backend:
+- Node.js 18 en el contenedor.
+- Express 4 para endpoints HTTP.
+- pg para conectarse a PostgreSQL.
+- cors para habilitar CORS.
+- Pruebas con el ejecutor integrado node:test.
+
+Despliegue:
+- Docker y Docker Compose.
+- Nginx sirve el frontend ya compilado.
+- Traefik enruta HTTPS al frontend y enruta /api al backend.
+- PostgreSQL y n8n son servicios externos a los dos contenedores del POS.
+
+
+4. ESTRUCTURA DE ARCHIVOS
+-------------------------
+Raíz del repositorio:
+- index.html: documento HTML que carga React, fuentes y el nodo #root.
+- package.json / package-lock.json: dependencias y comandos del frontend.
+- vite.config.ts: configuración de Vite, salida dist/ y división de bundles.
+- tailwind.config.ts / postcss.config.js: configuración de estilos.
+- src/: código de interfaz, lógica de cliente, tipos y cálculos.
+- public/: logos e imágenes servidos sin pasar por TypeScript.
+- server/: API Express, lógica de negocio del servidor y pruebas.
+- Dockerfile: imagen Nginx para publicar dist/.
+- docker-compose.yml: servicios frontend/API y conexión a redes externas.
+- nginx.conf: SPA fallback, compresión, MIME types, caché de assets y health check.
+- deploy-dist.ps1, deploy.ps1, deploy_full_release.py y otros scripts: automatizaciones auxiliares de despliegue u operación; revisar cada script antes de usarlo.
+- DEPLOY-STEPS.md: guía de publicación existente.
+- .env.example: ejemplo con marcador de posición; no contiene una contraseña válida.
+- dist/, node_modules/, __pycache__/: carpetas generadas o dependencias; no son módulos fuente.
+
+Frontend (src/):
+- main.tsx: punto de montaje React.
+- App.tsx: proveedor de datos, autenticación, navegación y selección de pantalla.
+- context/PosContext.tsx: estado global del POS, persistencia, caché y sincronización.
+- types/index.ts: contratos TypeScript de tickets, gastos, barberos, citas y clientes.
+- components/Auth/PinAuth.tsx: teclado e inicio de sesión mediante PIN.
+- components/Navigation/BottomTabs.tsx: navegación inferior móvil.
+- components/Modals/: creación/edición de tickets, gastos, productos y confirmaciones.
+- components/views/CajaHoy.tsx: caja del día, citas cercanas, tickets y acciones.
+- components/views/Dashboard.tsx: reportes y resúmenes financieros.
+- components/views/Registros.tsx: contenedor de historial y retardos.
+- components/views/Historial.tsx: revisión de fechas, tickets, ventas, gastos y cierres.
+- components/views/Citas.tsx: agenda, buscador de clientes y cola de espera.
+- components/views/CitasAdministracion.tsx: agenda y detalle/registro de visitas asociadas a citas.
+- components/views/CitasCaja.tsx: lista de citas mostrada dentro de Caja.
+- components/views/ClientSearch.tsx y ClientProfile.tsx: búsqueda y perfil del cliente.
+- components/views/Waitlist.tsx: cola e historial de ofertas de horarios.
+- components/views/RetardosPanel.tsx: captura, corrección y anulación de retardos.
+- components/views/Barberos.tsx: rotación de limpieza y panel de retardos.
+- utils/adminApi.ts: cliente HTTP de los endpoints administrativos.
+- utils/adminAuth.ts: PIN y rol guardados en memoria durante la sesión de página.
+- utils/calculations.ts: precios, reparto de servicios, pagos y resúmenes en el cliente.
+- utils/formatting.ts: fechas, moneda, IDs y entrada de importes.
+- utils/productCatalog.ts: catálogo fijo de productos y cálculo de costo/margen.
+- utils/visitDeletion.ts: reglas y confirmaciones para deshacer una visita.
+- utils/cleaningRotation.js: lógica de rotación de tareas.
+- index.css: Tailwind, reglas globales, accesibilidad móvil y clases compartidas.
+
+Backend (server/):
+- index.js: inicialización de PostgreSQL, tablas POS, middleware, endpoints y procesos periódicos.
+- auth.js: comparación de PIN y reglas base por rol.
+- payroll.js: segunda implementación, del lado del servidor, de precios y cálculos de nómina.
+- ticket-participants.js: normalización y validación de barberos participantes.
+- pos-state.js: redacción de datos para gerente, combinación de cambios y defensas contra estados antiguos.
+- attendance-window.js: ventana de asistencia, corrección e inasistencia.
+- appointment-lifecycle.js: reglas de citas, fechas permitidas y datos para notificaciones.
+- no-show-correction.js: reglas de corrección de inasistencia y bloqueo automático.
+- visit-deletion.js: planificación/reglas para eliminar o deshacer una visita.
+- *.test.js: pruebas automatizadas del backend.
+- package.json: arranque y ejecución de pruebas de Node.
+
+
+5. ARRANQUE DE LA APLICACIÓN
+----------------------------
+Al abrir la página:
+1. index.html monta src/main.tsx.
+2. App monta PosProvider.
+3. Si no hay PIN aceptado en memoria, se muestra PinAuth.
+4. PinAuth envía el PIN a POST /api/auth.
+5. La API devuelve el rol admin o gerente si el PIN coincide con la configuración.
+6. El navegador guarda temporalmente PIN y rol en variables del módulo adminAuth.ts; no crea una sesión de usuario tradicional ni guarda el PIN en localStorage.
+7. PosContext solicita GET /api/state.
+8. Cuando termina la carga, App muestra las pestañas de Caja, Dashboard, Registros, Clientes/Citas y Barberos.
+9. Los formularios llaman a funciones de contexto y a la API; las lecturas/cambios persistidos quedan en PostgreSQL.
+
+La sesión de PIN se pierde al recargar o cerrar la pestaña, porque se conserva en memoria JavaScript.
+
+
+6. NAVEGACIÓN Y FUNCIONES DE PANTALLA
+------------------------------------
+Caja:
+- Toma currentDate como fecha operativa actual en formato YYYY-MM-DD.
+- Muestra citas de la fecha, en secciones de recientes y otras citas.
+- Permite registrar tickets, una venta de producto y gastos (estos últimos solo para admin).
+- Muestra servicios vendidos, tickets y productos por separado.
+- Permite corregir o deshacer registros según rol, autoría, cita relacionada y ventana de tiempo.
+- Permite cerrar la caja con un importe contado y calcular discrepancia contra ventas registradas.
+- La lista de citas usa el estado recibido de la API; el estado inasistencia tiene presentación roja en la interfaz actual.
+
+Dashboard:
+- Para administración presenta indicadores financieros por día, semana y mes.
+- Permite seleccionar fecha para consultar el desglose generado para UMBRA por barbero.
+- Tiene resumen mensual, gastos y pagos/repartos.
+- Para gerente limita el resumen financiero a pagos diarios por barbero.
+- El borrado total de registros de Caja se presenta solo para admin y requiere confirmación adicional.
+
+Registros / Historial:
+- Recorre registros agrupados por fecha.
+- Permite buscar fechas, tickets, servicios, clientes asociados, productos y gastos.
+- Permite abrir y editar tickets/gastos y revisar cierres.
+- Los registros deshechos se conservan en la tabla de auditoría de visitas; no se borran físicamente de esa tabla.
+- El gerente recibe una vista sin gastos.
+
+Citas / Clientes:
+- Agenda de una fecha; consulta el historial y hasta siete días futuros.
+- Busca clientes por nombre o teléfono.
+- Muestra perfil, próximas y anteriores citas, visitas e inasistencias.
+- Permite banear/desbanear desde el perfil según permisos de la API.
+- La cola de espera muestra estados e historial de ofertas, que se refresca periódicamente.
+- El detalle de cita permite registrar/editar visita, cancelar cita o deshacer una visita cuando corresponde.
+
+Barberos:
+- Muestra rotación de limpieza calculada en el cliente.
+- Incluye el panel de retardos.
+
+
+7. DATOS DEL DOMINIO
+--------------------
+Las fechas de Caja se agrupan por clave YYYY-MM-DD. Los instantes de citas y auditoría se almacenan como timestamps. La aplicación usa America/Mexico_City para consultar días de citas y mostrar horarios de México.
+
+Ticket (TypeScript: Ticket):
+- id: identificador de la transacción.
+- date y timestamp: fecha contable y momento del registro.
+- items: servicios con serviceId y quantity.
+- products: líneas de producto; amount representa el subtotal vendido y puede incluir cost y quantity.
+- tip, subtotal y total.
+- participatingBarbers: barberos participantes en esos servicios.
+- appointmentId, appointmentStart, clientName y clientPhone cuando el ticket proviene de una cita.
+- registeredBy y registeredAt como auditoría de la visita.
+- notes opcional.
+
+DailyRecord:
+- Una entrada por fecha.
+- tickets y expenses.
+- barberSelectionDefault para el valor inicial de participantes de futuros tickets del mismo día.
+- isClosed y, si se cerró, closingCash y discrepancy.
+
+Expense:
+- id, date, timestamp, description y amount.
+- Algunos campos opcionales históricos se conservan para compatibilidad.
+
+Cita (datos de la base clientes externa):
+- id, teléfono, inicio, fin y status_cita.
+- Puede incorporar información del perfil, estado y recordatorio.
+- Estados usados por la interfaz/backend incluyen pendiente, finalizada, cancelada, cancelada_google e inasistencia.
+- La visita/ticket relacionado viene de pos_visits y no es una columna del modelo de cita.
+
+Barberos y fechas de negocio codificadas en utilidades:
+- El sistema mantiene precios históricos y precios nuevos a partir del 10 de agosto de 2026.
+- El roster histórico incluye a Sebastián, José y David; desde el 5 de octubre de 2026 el roster de cálculo incluye a Sebastián, David y Ángel.
+- El reparto de cada ticket se calcula con la fecha del ticket, no se recalculan todos los periodos usando el roster actual.
+- Precios anteriores al 10 de agosto de 2026: Corte 130, Barba 70, Rasurado 30, Bigote 40 y Ceja 30 MXN.
+- Precios desde el 10 de agosto de 2026: Corte 150, Barba 80, Rasurado 30, Bigote 50 y Ceja 40 MXN.
+- En el modelo nuevo, Sebastián conserva 80% de su parte de servicios; David y Ángel conservan 60%. La diferencia se retiene para UMBRA. En el modelo histórico, la retención para UMBRA se calcula como 20% para Sebastián y 40% para José y David.
+- Los porcentajes y precios están definidos en src/utils/calculations.ts y replicados en server/payroll.js; mantener ambas definiciones alineadas al cambiar reglas.
+- El producto nuevo disponible es Polvo: 200 MXN por unidad, costo unitario guardado de 116.60 MXN. Los productos heredados se toleran al editar registros históricos.
+
+
+8. CÁLCULOS DE VENTA Y FINANZAS
+-------------------------------
+El importe de un ticket se compone de:
+
+  subtotal_servicios = suma(precio histórico del servicio × cantidad)
+  subtotal_productos = suma(amount de cada producto)
+  subtotal = subtotal_servicios + subtotal_productos
+  total = subtotal + propina
+
+Para servicios, los importes se reparten entre los barberos participantes del ticket. La división se hace a centavos y distribuye el residuo sin crear ni perder dinero. Los tickets históricos sin participatingBarbers usan el roster aplicable a su fecha.
+
+La propina se asigna a quienes participaron en servicios; una venta independiente de producto no genera pago de barbero.
+
+El resumen financiero agrega ventas, costos contables, gastos y retardos por fecha:
+- Ingreso total = servicios + productos + propinas.
+- Pago a barberos = suma de netEarnings calculados por barbero.
+- Ganado bruto por UMBRA = ingreso total menos pago a barberos.
+- Utilidad neta = ingreso total menos gastos menos pago a barberos.
+- Un retardo agrega descuento a favor de UMBRA y resta el mismo importe del neto del barbero.
+
+La regla de retardo del servidor cuenta minutos después de las 9:00 y descuenta 50 MXN por cada bloque completo de diez minutos (el primer descuento se alcanza a las 9:10). El valor está definido en server/payroll.js. La interfaz primero solicita una previsualización y confirmación.
+
+El servidor calcula los reportes de Dashboard desde los datos persistidos. Los cálculos del frontend permiten presentar tickets e historial inmediatamente; server/payroll.js es la implementación para el endpoint de resúmenes.
+
+
+9. ESTADO, SINCRONIZACIÓN Y CONSISTENCIA
+----------------------------------------
+Fuente persistente principal: PostgreSQL. El estado de Caja se guarda como un objeto JSONB indexado por fecha dentro de pos_state.
+
+Al cargar:
+1. GET /api/state devuelve estado y reset_epoch.
+2. La API añade metadatos de registro de visitas desde pos_visits.
+3. Si el rol es gerente, la API elimina de la respuesta los gastos y datos de asignación individual protegidos.
+4. PosContext combina el estado recibido con una copia pendiente de localStorage solamente si corresponde al mismo reset_epoch.
+
+Al modificar:
+1. PosContext actualiza el estado React.
+2. Guarda copia local separada por rol y marca una revisión pendiente.
+3. Después de una pausa breve envía PUT /api/state.
+4. Si hay error temporal, conserva la copia pendiente y reintenta; también escucha el evento online del navegador.
+5. Al confirmar servidor, limpia la revisión pendiente correspondiente.
+
+El reset_epoch evita que una pestaña con estado viejo vuelva a cargar información después de un reinicio autorizado. El backend verifica el epoch antes de persistir. Las visitas anuladas también se filtran para impedir que una sincronización vieja las restaure.
+
+El gerente no recibe gastos. Al guardar, el servidor combina sus cambios con el estado anterior y conserva los gastos originales en el servidor. La asignación individual antigua de barbero se limpia; los participantes por ticket se conservan.
+
+Las operaciones de alta/edición/anulación de visitas usan endpoints específicos y transacciones PostgreSQL en los pools involucrados para coordinar el estado POS, la fila de auditoría de visita y, cuando corresponde, el estado de la cita en la otra base. No es una transacción distribuida única; el backend contempla responder con sincronización pendiente cuando una segunda actualización no termina después de guardar la visita.
+
+
+10. BASES DE DATOS
+------------------
+La API crea o actualiza las tablas POS al arrancar (initDb en server/index.js), con reintentos de conexión. No existe en este repositorio un conjunto convencional de migraciones SQL ordenadas para todo el sistema; el arranque usa CREATE TABLE IF NOT EXISTS y ALTER TABLE IF NOT EXISTS.
+
+Base POS (PGDATABASE; el compose la configura como pos_umbra):
+
+pos_state:
+- Fila singleton id=1.
+- data JSONB: estado Caja agrupado por fecha.
+- updated_at: última actualización.
+- reset_epoch: versión que invalida estados de navegador anteriores a un reset.
+
+pos_visits:
+- Registro de auditoría persistente para tickets/visitas.
+- Guarda ticket_id, appointment_id, visit_date, datos de cliente, ticket_data, autor, fecha de alta y campos voided_*.
+- ticket_id es único; hay un índice parcial para no duplicar una visita activa por cita.
+- Al deshacer se marca como anulada y se conserva el motivo/autor/fecha.
+
+retardos_barberos:
+- barbero, fecha de asistencia, hora de llegada, minutos y descuento.
+- autor y fecha de registro.
+- voided_* para anular sin borrar.
+- edit_history JSONB para historial de correcciones.
+- índice único parcial: como máximo un retardo activo por barbero y fecha.
+
+pos_reset_audit:
+- Resumen de reinicios administrativos y cantidades afectadas.
+
+auto_inasistencia_config:
+- Configuración singleton de activación de la política automática.
+
+auto_inasistencia_notificaciones:
+- Outbox/cola de notificaciones de inasistencia y eventual bloqueo automático.
+- Guarda cita, teléfono, inicio/fin, intentos, errores, fechas de envío, corrección/cancelación y estado de disculpa.
+
+Base de clientes/citas (CLIENTES_DATABASE, por defecto clientes):
+- La aplicación consulta tablas preexistentes como citas, usuarios_chatbot, waitlist, ban_historial y registros administrativos.
+- citas tiene estado y la referencia de Google Calendar (google_event_id); usuarios_chatbot contiene perfil y contadores; waitlist contiene la cola.
+- Este repo consulta y modifica esas tablas, pero no crea toda su estructura ni reemplaza el chatbot.
+- El endpoint de citas filtra día en zona America/Mexico_City y une el registro de visita activa cuando corresponde.
+
+
+11. API HTTP
+------------
+Prefijo administrativo: /api/admin. Toda ruta bajo este prefijo pasa por middleware de PIN en el encabezado x-umbra-pin.
+
+Rutas base:
+- GET  /api/health: comprobación de disponibilidad.
+- POST /api/auth: valida PIN y devuelve rol.
+- GET  /api/state: lee el estado POS; requiere PIN.
+- PUT  /api/state: valida/sincroniza el estado POS; requiere PIN.
+
+Administración POS:
+- POST /api/admin/reset-state: reinicia Caja, anula visitas/retardos y registra auditoría; solo admin con confirmación.
+- GET  /api/admin/financial-summary?date=YYYY-MM-DD: resumen de periodos; admin recibe detalle, gerente solo pagos diarios.
+
+Clientes:
+- GET  /api/admin/clientes?search=&page=&limit=: búsqueda/paginación.
+- GET  /api/admin/clientes/:telefono: perfil, estadísticas, próxima cita, citas e historial.
+- GET  /api/admin/clientes/:telefono/citas: historial paginado del cliente.
+- POST /api/admin/clientes/:telefono/ban y /unban: bloqueo y desbloqueo administrativo con auditoría.
+
+Citas y lista de espera:
+- GET  /api/admin/citas: filtros por día/fecha/estado/cliente y paginación.
+- GET  /api/admin/citas/:id: detalle.
+- POST /api/admin/citas/:id/cancelar: cancela según reglas y sincroniza Calendar/n8n.
+- POST /api/admin/citas/:id/inasistencia: endpoint reservado a la automatización interna; no es una acción manual general.
+- GET  /api/admin/waitlist: cola e historial de ofertas.
+
+Visitas/tickets asociados a citas:
+- POST   /api/admin/visitas: registra visita y ticket; valida precios, cantidades, participantes y fecha.
+- PUT    /api/admin/visitas/:ticketId: corrige los datos del ticket sin cambiar la fecha o cita original.
+- DELETE /api/admin/visitas/:ticketId: anula la visita; después de dos horas puede requerir confirmación y convertir la cita en inasistencia.
+
+Retardos:
+- GET    /api/admin/retardos: lista, con filtros de fecha/barbero.
+- POST   /api/admin/retardos/preview: valida y calcula descuento sin guardar.
+- POST   /api/admin/retardos: registra el retardo confirmado.
+- PUT    /api/admin/retardos/:id: corrige hora manteniendo historial.
+- DELETE /api/admin/retardos/:id: anula con auditoría.
+
+La API usa JSON. El frontend centraliza la mayoría de llamadas en src/utils/adminApi.ts, serializa query strings y convierte respuestas HTTP de error en mensajes legibles.
+
+
+12. ROLES Y AUTORIZACIÓN
+------------------------
+admin:
+- PIN de administración.
+- Acceso a todas las funciones, incluidos gastos, finanzas completas y reset.
+- Puede revisar/anular registros históricos conforme a las reglas del servidor.
+
+gerente:
+- PIN de gerente.
+- Puede operar Caja, tickets y funciones autorizadas sobre citas.
+- No ve ni puede modificar gastos; el servidor los redacta al leer y los conserva al sincronizar.
+- El resumen financiero está limitado a los pagos diarios por barbero.
+- Las reglas de edición/anulación dependen de quién registró la visita y si está ligada a una cita.
+
+La interfaz oculta controles según rol, pero el backend repite las verificaciones; la interfaz por sí sola no es una frontera de seguridad.
+
+Autenticación del código actual:
+- El PIN se manda a POST /api/auth.
+- El frontend lo conserva en memoria y lo envía en x-umbra-pin a las demás rutas protegidas.
+- No se crea cookie ni JWT en el código descrito.
+- Configurar los PIN y tokens de webhooks mediante secretos del entorno de despliegue, no dentro de archivos compartidos.
+
+
+13. CICLO DE VIDA DE UNA CITA, VISITA E INASISTENCIA
+----------------------------------------------------
+Registro de visita:
+1. Caja o el detalle de una cita abre CrearTicketModal.
+2. Se seleccionan servicios, producto, propina, barberos participantes y notas.
+3. El backend valida ticket, fecha, precios y roster.
+4. Si el ticket viene de una cita, la fecha debe coincidir con el día de la cita en horario de México y se valida su estado/ventana.
+5. Se escribe el ticket en pos_state y una fila pos_visits dentro de transacción.
+6. La cita pasa a finalizada cuando corresponde.
+
+Deshacer:
+1. La interfaz presenta una confirmación según tiempo/autor.
+2. El servidor marca pos_visits como anulada; no elimina la fila.
+3. Si pasa la ventana de corrección y se confirma, la cita puede convertirse en inasistencia.
+4. Se crean registros pendientes para mensajes y sincronización de Calendar.
+
+Inasistencia automática:
+- Una cita sin visita se vuelve candidata una vez pasadas dos horas desde el inicio, respetando las excepciones de estado, registros previos y fecha de activación.
+- El backend ejecuta el barrido de candidatas mientras el proceso está activo: hace una primera revisión tras inicializarse y después un barrido cada segundo.
+- El estado se registra en la base de clientes/citas y sus contadores se actualizan respetando los triggers/reglas allí existentes.
+- Al alcanzar dos inasistencias, el código puede bloquear al cliente y escribir historial.
+- La notificación de WhatsApp y el cambio de color de Calendar usan colas/reintentos que se revisan periódicamente (cada diez segundos); no dependen de que el navegador permanezca abierto.
+- En la interfaz POS se muestra la etiqueta de estado; el estado inasistencia tiene estilo rojo en Caja y agenda.
+- Al corregir la inasistencia con una visita, se actualiza el estado y se gestiona la cancelación/rectificación de notificación y sincronización de color.
+
+Google Calendar y WhatsApp:
+- Las credenciales de esos servicios no se cargan en el navegador.
+- La API llama webhooks de n8n para borrar el evento exacto, colorear/restaurar evento y solicitar notificaciones.
+- Si un proveedor no confirma, quedan registros pendientes y la API reintenta.
+- La ejecución final depende de que los webhooks, credenciales, rutas y servicios n8n estén activos y correctamente configurados.
+
+
+14. DETALLE DE LAS INTEGRACIONES
+-------------------------------
+PostgreSQL:
+- Un usuario/host de conexión accede a dos bases: POS y clientes/citas.
+- El servidor crea dos pools separados con pg.
+- En producción, Compose conecta pos-api a la red PostgreSQL externa.
+
+n8n:
+- Automatiza avisos por WhatsApp.
+- Recibe solicitudes para cancelar eventos, pintar/restaurar inasistencias y procesar lista de espera.
+- Se configura con N8N_BASE_URL, N8N_INTERNAL_URL y variables de ruta/token.
+
+Traefik:
+- Termina HTTPS y enruta por host/path.
+- El host de administración apunta al contenedor frontend.
+- El prefijo /api se enruta al contenedor pos-api con prioridad mayor.
+
+Google Fonts:
+- index.html solicita Plus Jakarta Sans a Google Fonts al cargar la aplicación. Los iconos son locales a la dependencia lucide-react.
+
+
+15. CONFIGURACIÓN Y VARIABLES
+-----------------------------
+Variables que el backend lee en server/index.js:
+- PORT
+- PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE, PGSSL
+- CLIENTES_DATABASE
+- ADMIN_PIN, GERENTE_PIN
+- N8N_BASE_URL, N8N_NOTIFY_PATH, NOTIFY_TOKEN, N8N_INTERNAL_URL
+- N8N_CANCEL_PATH_EXACT
+- N8N_NO_SHOW_NOTIFY_PATH
+- N8N_INASISTENCIA_COLOR_PATH
+- N8N_WAITLIST_PATH
+
+No copiar valores reales en manuales, issues, capturas o archivos versionados. .env.example solo muestra un marcador para PGPASSWORD.
+
+Observaciones de configuración que deben revisarse al preparar un despliegue:
+- docker-compose.yml asigna valores de PIN/token directamente en el bloque environment; moverlos a secretos/variables externas y rotarlos si se expusieron.
+- server/index.js tiene valores de respaldo para varios secretos. En un entorno real se deben definir explícitamente las variables necesarias y eliminar la dependencia de valores por defecto.
+- El nombre leído por backend para sobreescribir la ruta de cancelación es N8N_CANCEL_PATH_EXACT; verificar que Compose y el despliegue usen exactamente ese nombre.
+- El archivo .env.example contiene únicamente un marcador de PGPASSWORD; no documenta todas las variables anteriores.
+- server/index.js activa cors() sin una lista explícita de orígenes. Si se cambia el dominio o el modelo de exposición, revisar el origen permitido.
+
+
+16. EJECUCIÓN LOCAL
+-------------------
+Requisitos: Node.js compatible con los paquetes del proyecto, npm, una instancia PostgreSQL con las dos bases accesibles y los valores de entorno necesarios. Para probar funciones de agenda se necesita la base de clientes/citas; para webhooks, también n8n.
+
+Frontend (PowerShell, desde la raíz):
+
+  npm install
+  npm run dev
+
+Vite abre normalmente el puerto 5173.
+
+API (otra terminal):
+
+  cd server
+  npm install
+  npm start
+
+La API escucha en PORT o en el puerto predeterminado que indica server/index.js.
+
+Nota: vite.config.ts no define proxy para /api. En producción el proxy Traefik entrega /api al backend en el mismo origen. Para que una ejecución local integral funcione con frontend y API en puertos distintos, configurar un proxy de desarrollo o un reverse proxy local con el mismo enrutamiento.
+
+No se incluyen credenciales ni datos de producción en estos comandos. No usar los defaults del código para un entorno accesible desde una red.
+
+
+17. PRUEBAS Y COMPROBACIONES
+---------------------------
+Comandos de frontend, desde la raíz:
+
+  npm run typecheck
+  npm run lint
+  npm run build
+
+Comando de pruebas del backend:
+
+  cd server
+  npm test
+
+El script npm test del backend ejecuta node --test sobre sus pruebas *.test.js. Hay pruebas de autorización, reparto/nómina, inasistencias, límites temporales, rotación, estado POS, participantes de tickets y borrado de visitas.
+
+Hay además archivos de prueba *.test.ts bajo src/utils. El package.json de la raíz no define un script "test" para ellos; confirmar el mecanismo de ejecución si se desea ejecutar esas pruebas frontend en CI.
+
+Para una revisión de release, comprobar:
+- typecheck, lint y build de frontend.
+- pruebas de server.
+- que ambos pools PostgreSQL conectan con las bases correctas.
+- que /api/health responde desde el proxy.
+- que admin y gerente ven solamente los permisos correspondientes.
+- que crear/corregir/anular un ticket se refleja en pos_state y pos_visits.
+- que citas, status inasistencia, Calendar y notificaciones se validan de extremo a extremo con servicios de prueba.
+- que los archivos de salida no contienen claves, tokens ni configuración de desarrollo.
+
+Verificación ejecutada al redactar este documento:
+- npm run typecheck: correcto.
+- npm run lint: correcto.
+- npm run build: correcto; Vite generó dist/.
+- npm test dentro de server/: 57 pruebas aprobadas.
+- Repetir estas comprobaciones antes de cada publicación, ya que los cambios locales pueden avanzar después de la fecha de este documento.
+
+
+18. DESPLIEGUE DESCRITO POR EL REPOSITORIO
+-----------------------------------------
+Frontend:
+1. Ejecutar npm run build; Vite genera dist/.
+2. Subir dist/ al directorio de despliegue indicado por el script o DEPLOY-STEPS.md.
+3. Reconstruir/iniciar el contenedor pos-umbra (Nginx sirve los archivos).
+
+Backend:
+1. Construir el contenedor desde server/Dockerfile.
+2. Proporcionar variables de PostgreSQL, roles y n8n mediante el entorno seguro del VPS.
+3. Iniciar pos-api junto a las redes externas stack_web y stack_internal descritas por Compose.
+4. Confirmar logs, /api/health, conexión a ambas bases y webhooks requeridos.
+
+El Compose local del repositorio supone que las redes externas ya existen en Docker. Traefik también debe estar funcionando. DEPLOY-STEPS.md describe una secuencia de envío de dist y reconstrucción del servicio. Los scripts adicionales de despliegue pueden tener alcances distintos; leerlos antes de ejecutarlos.
+
+Los endpoints de producción y las credenciales no son necesarios para entender la arquitectura y no se reproducen aquí.
+
+
+19. LÍMITES Y DISTINCIONES IMPORTANTES
+--------------------------------------
+- La API de este repo guarda Caja y auditoría en una base y consulta clientes/citas en otra.
+- El chatbot y el mantenimiento original de la base clientes/citas están fuera de este repo.
+- n8n es dependencia de integración para mensajes y Google Calendar; el POS no contiene credenciales de esos proveedores.
+- Los cálculos de precios/nómina están duplicados entre frontend y backend; cualquier regla nueva debe actualizarse y probarse en ambos lados.
+- Algunas reglas históricas de plantilla de precios y roster dependen de fechas de corte explícitas en el código.
+- El frontend muestra una caché local temporal, pero PostgreSQL es el estado central al sincronizar.
+- El rol no es una cuenta individual: el código implementa dos PIN compartidos configurables.
+- El directorio dist es una compilación; sus archivos no son el código fuente que se debe editar.
+- El Dashboard mostrado localmente puede no coincidir con producción si falta desplegar el build o la API actualizada.
+
+
+20. MAPA RÁPIDO PARA LEER EL CÓDIGO
+-----------------------------------
+Para entender la pantalla de inicio y navegación:
+  src/App.tsx
+  src/components/Auth/PinAuth.tsx
+  src/components/Navigation/BottomTabs.tsx
+
+Para entender cómo se guardan los datos:
+  src/context/PosContext.tsx
+  src/utils/adminApi.ts
+  server/index.js (GET/PUT /api/state y endpoints /visitas)
+  server/pos-state.js
+
+Para entender cuánto cuesta un servicio y cómo se reparte:
+  src/utils/calculations.ts
+  server/payroll.js
+  server/ticket-participants.js
+
+Para entender citas e inasistencias:
+  src/components/views/CitasAdministracion.tsx
+  src/components/views/CitasCaja.tsx
+  src/components/views/ClientProfile.tsx
+  server/index.js (API /citas, /visitas y procesos periódicos)
+  server/attendance-window.js
+  server/appointment-lifecycle.js
+  server/no-show-correction.js
+
+Para entender retardos:
+  src/components/views/RetardosPanel.tsx
+  server/payroll.js
+  server/index.js (API /retardos)
+
+Para entender estilos:
+  src/index.css
+  tailwind.config.ts
+  componentes dentro de src/components/
+
+Para entender contenedores y redes:
+  Dockerfile
+  server/Dockerfile
+  docker-compose.yml
+  nginx.conf
+  DEPLOY-STEPS.md
+
+
+21. GLOSARIO
+------------
+SPA: aplicación de una sola página; React cambia pantallas sin recargar el documento entero.
+POS: punto de venta.
+API: interfaz HTTP JSON entre navegador y servidor.
+Pool PostgreSQL: grupo de conexiones reutilizables a una base de datos.
+JSONB: tipo de PostgreSQL para almacenar y consultar documentos JSON.
+Outbox/cola: filas que guardan acciones externas pendientes hasta que el proveedor las acepta.
+PIN: código compartido que se valida en el servidor y determina admin o gerente.
+Ticket: transacción de servicios, productos, propina y metadatos de visita.
+Visita: registro de auditoría de un ticket, ligado opcionalmente a una cita.
+Inasistencia: estado que el sistema puede asignar cuando se supera la ventana de atención y no hay visita válida.
+reset_epoch: versión de estado que impide que una pestaña vieja restaure información tras un reinicio.
+dist: salida compilada de Vite que Nginx publica.
+
+
+FIN DEL DOCUMENTO
+=================

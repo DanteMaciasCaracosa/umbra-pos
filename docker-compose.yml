@@ -1,0 +1,73 @@
+services:
+  # Frontend (React servido por Nginx)
+  pos-umbra:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pos-umbra
+    expose:
+      - "80"
+    networks:
+      - stack_web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=stack_web"
+      - "traefik.http.routers.pos-umbra.rule=Host(`admin.umbrabarbershop.com`)"
+      - "traefik.http.routers.pos-umbra.entrypoints=websecure"
+      - "traefik.http.routers.pos-umbra.tls.certresolver=le"
+      - "traefik.http.services.pos-umbra.loadbalancer.server.port=80"
+    restart: unless-stopped
+
+  # Backend API (Node + Express) -> guarda el estado en tu Postgres
+  pos-api:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: pos-api
+    environment:
+      - PORT=3000
+      - PGHOST=stack-postgres-1
+      - PGPORT=5432
+      - PGUSER=pos_user
+      - PGDATABASE=pos_umbra
+      - PGPASSWORD=${PGPASSWORD}
+      - CLIENTES_DATABASE=clientes
+      - ADMIN_PIN=${ADMIN_PIN}
+      - GERENTE_PIN=${GERENTE_PIN}
+      - N8N_BASE_URL=https://n8n.umbrabarbershop.com
+      - N8N_NOTIFY_PATH=/webhook/umbra-notificar
+      - NOTIFY_TOKEN=${NOTIFY_TOKEN}
+      - N8N_INTERNAL_URL=http://n8n:5678
+      - N8N_CANCEL_PATH=/webhook/pos-cancelar-cita
+      - N8N_WAITLIST_PATH=/webhook/pos-procesar-waitlist
+      # Chat con clientes (Chatwoot). El token se toma del archivo .env del VPS.
+      - CHATWOOT_BASE_URL=http://chatwoot:3000
+      - CHATWOOT_ACCOUNT_ID=1
+      - CHATWOOT_INBOX_ID=${CHATWOOT_INBOX_ID:-}
+      - CHATWOOT_API_TOKEN=${CHATWOOT_API_TOKEN:-}
+      - CHAT_SEND_ALLOWLIST=${CHAT_SEND_ALLOWLIST:-}
+    # Límite de memoria: si algo se desborda, solo se mata pos-api, nunca tus otros servicios
+    mem_limit: 256m
+    expose:
+      - "3000"
+    networks:
+      - stack_web
+      - postgres_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=stack_web"
+      - "traefik.http.routers.pos-api.rule=Host(`admin.umbrabarbershop.com`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.pos-api.entrypoints=websecure"
+      - "traefik.http.routers.pos-api.tls.certresolver=le"
+      - "traefik.http.routers.pos-api.priority=100"
+      - "traefik.http.services.pos-api.loadbalancer.server.port=3000"
+    restart: unless-stopped
+
+networks:
+  # Red de Traefik (la misma que ya usa pos-umbra)
+  stack_web:
+    external: true
+  # Red donde vive tu contenedor de Postgres (stack-postgres-1).
+  postgres_net:
+    external: true
+    name: stack_internal

@@ -1,0 +1,16 @@
+{
+  "name": "umbra-pos-api",
+  "version": "1.0.0",
+  "description": "Backend API para UMBRA POS (almacena el estado en Postgres)",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "pg": "^8.11.5"
+  }
+}
