@@ -1,5 +1,5 @@
 import React from 'react'
-import { MessageCircle } from 'lucide-react'
+import { ChevronRight, MessageCircle } from 'lucide-react'
 import { useChatAttention } from '../../context/ChatAttentionContext'
 
 interface ChatButtonProps {
@@ -8,7 +8,9 @@ interface ChatButtonProps {
   className?: string
 }
 
-// Botón "Chat" con punto rojo si el cliente pidió un asesor o reportó un problema.
+// Acceso al chat de WhatsApp del cliente (solo administrador: recibe el teléfono).
+// Se ve como una fila de conversación; si el cliente pidió un asesor o reportó un problema,
+// la fila se marca con un punto rojo y el motivo.
 export const ChatButton: React.FC<ChatButtonProps> = ({ telefono, onClick, className = '' }) => {
   const { enabled, attentionFor } = useChatAttention()
   if (!enabled || !telefono) return null
@@ -17,19 +19,24 @@ export const ChatButton: React.FC<ChatButtonProps> = ({ telefono, onClick, class
     <button
       type="button"
       onClick={onClick}
-      aria-label={attention ? `Abrir chat. ${attention.label}` : 'Abrir chat de WhatsApp'}
-      className={`relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-all ${
-        attention ? 'bg-zinc-900 text-white hover:bg-zinc-800' : 'border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-100'
+      aria-label={attention ? `Abrir chat de WhatsApp. ${attention.label}` : 'Abrir chat de WhatsApp'}
+      className={`group flex min-h-16 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 ${
+        attention ? 'border-red-200 bg-red-50/60 hover:bg-red-50' : 'border-zinc-200 bg-white hover:bg-zinc-50'
       } ${className}`}
     >
-      <MessageCircle className="h-4 w-4" />
-      Chat
-      {attention && (
-        <>
-          <span className="max-w-[10rem] truncate text-xs font-semibold text-red-200">{attention.label}</span>
+      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+        <MessageCircle className="h-5 w-5" />
+        {attention && (
           <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-red-500" aria-hidden="true" />
-        </>
-      )}
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-zinc-900">Chat de WhatsApp</span>
+        <span className={`mt-0.5 block truncate text-xs font-semibold ${attention ? 'text-red-700' : 'text-zinc-500'}`}>
+          {attention ? attention.label : 'Ver la conversación y responder'}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5" />
     </button>
   )
 }

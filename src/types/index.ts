@@ -222,6 +222,8 @@ export interface ChatMessage {
   at: string | null
   private: boolean
   failed: boolean
+  /** Confirmación de WhatsApp para mensajes salientes: sent ✓, delivered ✓✓, read ✓✓ azul. */
+  status?: 'sent' | 'delivered' | 'read' | 'failed' | null
   attachments?: ChatAttachment[]
 }
 

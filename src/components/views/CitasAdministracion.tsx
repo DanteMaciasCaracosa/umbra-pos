@@ -9,6 +9,7 @@ import { getTicketBarbers, SERVICES_LIST } from '../../utils/calculations'
 import { getMexicoDateKey } from '../../utils/formatting'
 import { confirmAndDeleteVisit } from '../../utils/visitDeletion'
 import { ChatButton } from '../Chat/ChatButton'
+import { AccionesCitaAdmin } from './AccionesCitaAdmin'
 import { ClientChat } from './ClientChat'
 import type { VisitDeletionResult } from '../../utils/adminApi'
 import { pareceTelefono } from '../../utils/gerente'
@@ -771,6 +772,26 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
         {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{success}</p>}
 
+        {admin ? (
+          <AccionesCitaAdmin
+            inicio={appointment.inicio}
+            statusCita={appointment.status_cita}
+            now={now}
+            saving={saving}
+            visitRegistered={Boolean(appointment.visit_registered && visitTicket)}
+            canRegister={canRegister()}
+            canEditVisit={Boolean(appointment.visit_registered && visitTicket)}
+            canDeleteVisit={canDeleteVisit}
+            canCorrectAttendance={canCorrectAttendance}
+            canCancel={canCancel}
+            dayClosed={dayClosed}
+            onRegister={() => setModal('register')}
+            onEditVisit={() => setModal('edit')}
+            onDeleteVisit={() => void deleteVisit()}
+            onCorrectAttendance={openAttendanceCorrection}
+            onCancel={() => void cancelAppointment()}
+          />
+        ) : (
         <section className="rounded-3xl space-y-3 border border-zinc-200 bg-white p-4 shadow-sm">
           <h3 className="text-base font-bold text-zinc-900">Qué hacer ahora</h3>
           {appointment.visit_registered && visitTicket ? (
@@ -837,6 +858,7 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
             </p>
           )}
         </section>
+        )}
         </div>
       </div>
 

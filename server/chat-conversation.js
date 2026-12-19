@@ -166,9 +166,18 @@ export function buildConversation(messages, posReplies = new Map()) {
         at: at === null ? null : new Date(at).toISOString(),
         private: message.private === true,
         failed: String(message.status || '').toLowerCase() === 'failed',
+        // Confirmación de lectura de WhatsApp (Chatwoot): solo para mensajes que salen hacia el cliente.
+        status: author !== 'cliente' && author !== 'sistema' && message.private !== true
+          ? deliveryStatus(message.status) : null,
       }
     })
     .sort((a, b) => (Date.parse(a.at || 0) - Date.parse(b.at || 0)) || a.id - b.id)
+}
+
+// Estado de entrega normalizado: sent (✓), delivered (✓✓), read (✓✓ azul), failed. Desconocido → null.
+export function deliveryStatus(value) {
+  const status = String(value || '').toLowerCase()
+  return ['sent', 'delivered', 'read', 'failed'].includes(status) ? status : null
 }
 
 // WhatsApp solo entrega mensajes libres si el cliente escribió en las últimas
