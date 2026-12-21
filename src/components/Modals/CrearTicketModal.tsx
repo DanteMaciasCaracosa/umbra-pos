@@ -140,8 +140,8 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 bg-black z-[9999] flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4">
-      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden border-t-2 sm:border-2 border-gray-300 max-h-[100vh] sm:max-h-[90vh]">
+    <div className="fixed inset-0 bg-black/50 z-[9999] flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4">
+      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden border-t-2 sm:border-2 border-gray-300 max-h-[100dvh] sm:max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b-2 border-gray-300 bg-gray-50">
           <h2 className="text-2xl font-black text-black">
@@ -336,10 +336,10 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="border-t-2 border-gray-300 p-6 space-y-4 bg-gray-50">
+        <div className="border-t-2 border-gray-300 px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 bg-gray-50">
           {saveError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{saveError}</p>}
-          <div className="bg-white p-4 rounded-2xl border-2 border-gray-300">
-            <div className="space-y-2 text-sm font-semibold">
+          <div>
+            <div className="space-y-1 text-sm font-semibold">
               {totals.serviceSubtotal > 0 && (
                 <div className="flex justify-between text-gray-700">
                   <span>Servicios</span>
@@ -352,26 +352,28 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
                   <span>+{formatCurrency(totals.tip)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-black font-black text-lg pt-2 border-t-2 border-gray-300">
+              <div className="flex justify-between text-black font-black text-xl">
                 <span>TOTAL</span>
                 <span>{formatCurrency(totals.total)}</span>
               </div>
             </div>
           </div>
 
-          <button
-            onClick={() => void handleSave()}
-            disabled={saving || (items.length > 0 && selectedBarbers.length === 0)}
-            className="w-full py-4 bg-black hover:bg-gray-900 disabled:bg-zinc-400 text-white font-bold rounded-2xl transition-all text-lg"
-          >
-            {saving ? 'GUARDANDO…' : appointment ? 'REGISTRAR VISITA' : 'GUARDAR'}
-          </button>
-          <button
-            onClick={onClose}
-            className="w-full py-4 bg-gray-300 hover:bg-gray-400 text-black font-bold rounded-2xl transition-all"
-          >
-            CANCELAR
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 min-h-12 px-3 bg-gray-200 hover:bg-gray-300 text-black font-bold rounded-2xl transition-all"
+            >
+              CANCELAR
+            </button>
+            <button
+              onClick={() => void handleSave()}
+              disabled={saving || (items.length > 0 && selectedBarbers.length === 0)}
+              className="flex-[2] min-h-12 px-3 py-3 bg-black hover:bg-gray-900 disabled:bg-zinc-400 text-white font-bold rounded-2xl transition-all text-lg leading-tight"
+            >
+              {saving ? 'GUARDANDO…' : appointment ? 'REGISTRAR VISITA' : 'GUARDAR'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

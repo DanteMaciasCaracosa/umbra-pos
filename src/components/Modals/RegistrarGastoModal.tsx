@@ -53,8 +53,8 @@ export const RegistrarGastoModal: React.FC<RegistrarGastoModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 bg-black z-[9999] flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4">
-      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden border-t-2 sm:border-2 border-gray-300 max-h-[100vh] sm:max-h-[90vh]">
+    <div className="fixed inset-0 bg-black/50 z-[9999] flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4">
+      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden border-t-2 sm:border-2 border-gray-300 max-h-[100dvh] sm:max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b-2 border-gray-300 bg-gray-50">
           <h2 className="text-2xl font-black text-black">REGISTRAR GASTO</h2>

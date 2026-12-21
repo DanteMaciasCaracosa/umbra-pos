@@ -273,7 +273,7 @@ export const CitasAdministracion: React.FC<CitasAdministracionProps> = ({
                     <span className="h-10 w-px shrink-0 bg-zinc-200" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="truncate text-sm font-bold sm:text-base">{cita.cliente_nombre || (admin ? 'Cliente' : 'Cliente sin registro')}</span>
+                        <span className="min-w-0 break-words text-sm font-bold sm:text-base">{cita.cliente_nombre || (admin ? 'Cliente' : 'Cliente sin registro')}</span>
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClass[cita.status_cita] || 'bg-zinc-100 text-zinc-700'}`}>
                           {statusLabel[cita.status_cita] || cita.status_cita}
                         </span>
@@ -644,12 +644,12 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
                     type="button"
                     onClick={() => onViewClient(appointment.cliente_telefono || '', appointment.cliente_nombre || 'Cliente')}
                     aria-label={`Abrir perfil de ${appointment.cliente_nombre || 'Cliente'}`}
-                    className="min-h-9 truncate text-left text-lg font-bold text-zinc-900 underline decoration-zinc-200 underline-offset-4 hover:decoration-zinc-900"
+                    className="min-h-9 min-w-0 break-words text-left text-lg font-bold text-zinc-900 underline decoration-zinc-200 underline-offset-4 hover:decoration-zinc-900"
                   >
                     {appointment.cliente_nombre || 'Cliente'}
                   </button>
                 ) : (
-                  <span className="truncate text-lg font-bold text-zinc-900">
+                  <span className="min-w-0 break-words text-lg font-bold text-zinc-900">
                     {appointment.cliente_nombre || 'Cliente sin registro'}
                   </span>
                 )}

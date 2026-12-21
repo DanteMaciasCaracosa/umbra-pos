@@ -165,68 +165,55 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
             {admin ? 'No hay retardos registrados.' : 'No hay retardos en los últimos 7 días.'}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-zinc-50 text-xs uppercase text-zinc-500">
-                <tr>
-                  <th className="px-4 py-3">Barbero</th>
-                  <th className="px-4 py-3">Fecha</th>
-                  <th className="px-4 py-3">Llegó</th>
-                  <th className="px-4 py-3 text-right">Descuento</th>
-                  <th className="px-4 py-3">Registrado</th>
-                  <th className="px-4 py-3">Por</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {visibleHistory.map((item) => (
-                  <tr key={item.id} className={item.voidedAt ? 'opacity-60' : ''}>
-                    <td className="px-4 py-3 font-semibold text-zinc-900">{item.barberId}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formatDate(item.attendanceDate)}</td>
-                    <td className="px-4 py-3">
-                      <span>{item.arrivalTime}</span>
-                      {!!item.editHistory?.length && (
-                        <details className="mt-1 text-[11px] text-zinc-500">
-                          <summary className="cursor-pointer font-semibold">Corregido {item.editHistory.length} {item.editHistory.length === 1 ? 'vez' : 'veces'}</summary>
-                          <div className="mt-1 space-y-1">
-                            {item.editHistory.map((edit, index) => (
-                              <p key={`${edit.editedAt}-${index}`}>
-                                Antes: {edit.previous.arrivalTime} · {formatCurrency(edit.previous.deductionAmount)} · {formatRegisteredAt(edit.editedAt)}
-                              </p>
-                            ))}
-                          </div>
-                        </details>
-                      )}
-                    </td>
-                    <td className={`px-4 py-3 text-right font-bold ${item.voidedAt ? 'text-zinc-400 line-through' : 'text-red-600'}`}>-{formatCurrency(item.deductionAmount)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formatRegisteredAt(item.registeredAt)}</td>
-                    <td className="px-4 py-3 capitalize">{item.registeredBy}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {item.voidedAt ? (
-                        <span className="text-xs font-semibold text-zinc-500">Anulado {formatRegisteredAt(item.voidedAt)}</span>
-                      ) : (
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => editTardiness(item)}
-                            className="rounded-lg bg-zinc-100 px-3 py-2 text-xs font-bold text-zinc-800 hover:bg-zinc-200">
-                            Editar
-                          </button>
-                          <button type="button" onClick={() => { setError(''); setPendingVoid(item) }}
-                            className="rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100">
-                            Anular
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-zinc-100">
+            {visibleHistory.map((item) => (
+              <li key={item.id} className={`px-4 py-4 ${item.voidedAt ? 'opacity-60' : ''}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-zinc-900">{item.barberId}</p>
+                    <p className="text-sm text-zinc-600 first-letter:uppercase">{formatDate(item.attendanceDate)}</p>
+                  </div>
+                  <p className={`shrink-0 font-bold ${item.voidedAt ? 'text-zinc-400 line-through' : 'text-red-600'}`}>-{formatCurrency(item.deductionAmount)}</p>
+                </div>
+                <p className="mt-2 text-sm text-zinc-900">Llegó a las <span className="font-semibold">{item.arrivalTime}</span></p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Registrado por <span className="capitalize">{item.registeredBy}</span>, {formatRegisteredAt(item.registeredAt)}
+                </p>
+                {!!item.editHistory?.length && (
+                  <details className="mt-2 text-xs text-zinc-500">
+                    <summary className="cursor-pointer font-semibold">Corregido {item.editHistory.length} {item.editHistory.length === 1 ? 'vez' : 'veces'}</summary>
+                    <div className="mt-1 space-y-1">
+                      {item.editHistory.map((edit, index) => (
+                        <p key={`${edit.editedAt}-${index}`}>
+                          Antes: {edit.previous.arrivalTime} · {formatCurrency(edit.previous.deductionAmount)} · {formatRegisteredAt(edit.editedAt)}
+                        </p>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                {item.voidedAt ? (
+                  <p className="mt-2 text-xs font-semibold text-zinc-500">Anulado {formatRegisteredAt(item.voidedAt)}</p>
+                ) : (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => editTardiness(item)}
+                      className="min-h-11 rounded-xl bg-zinc-100 text-sm font-bold text-zinc-800 hover:bg-zinc-200">
+                      Editar
+                    </button>
+                    <button type="button" onClick={() => { setError(''); setPendingVoid(item) }}
+                      className="min-h-11 rounded-xl bg-red-50 text-sm font-bold text-red-700 hover:bg-red-100">
+                      Anular
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
       {open && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <h4 className="text-xl font-bold text-zinc-900">{editingRetardo ? 'Corregir retardo' : 'Registrar retardo'}</h4>
@@ -258,7 +245,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
                 <label htmlFor="retardo-arrival-time" className="block text-sm font-semibold text-zinc-700 mb-2">Hora de llegada</label>
                 <input id="retardo-arrival-time" type="time" step={60} value={arrivalTime}
                   onChange={(event) => setArrivalTime(event.target.value)}
-                  className="w-full rounded-xl border-2 border-zinc-200 px-4 py-3 text-lg font-semibold" />
+                  className="w-full rounded-xl border-2 border-zinc-200 bg-white px-4 py-3 text-lg font-semibold" />
               </div>
             )}
 
@@ -275,32 +262,32 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
 
             <div className="flex gap-3 mt-6">
               <button type="button" onClick={() => editingRetardo ? reset() : step === 'barber' ? reset() : setStep(step === 'confirm' ? 'time' : 'barber')}
-                className="flex-1 rounded-xl bg-zinc-100 py-3 font-bold text-zinc-800">
+                className="flex-1 rounded-xl px-3 leading-tight bg-zinc-100 py-3 font-bold text-zinc-800">
                 {editingRetardo || step === 'barber' ? 'Cancelar' : 'Atrás'}
               </button>
               {editingRetardo ? (
                 step === 'time' ? (
                   <button type="button" disabled={!arrivalTime || busy} onClick={() => void calculate()}
-                    className="flex-1 rounded-xl bg-zinc-900 py-3 font-bold text-white disabled:opacity-40">
+                    className="flex-1 rounded-xl px-3 leading-tight bg-zinc-900 py-3 font-bold text-white disabled:opacity-40">
                     {busy ? 'Calculando…' : 'Revisar corrección'}
                   </button>
                 ) : (
                   <button type="button" disabled={busy || preview?.alreadyRegistered} onClick={() => void confirm()}
-                    className="flex-1 rounded-xl bg-red-700 py-3 font-bold text-white disabled:opacity-40">
+                    className="flex-1 rounded-xl px-3 leading-tight bg-red-700 py-3 font-bold text-white disabled:opacity-40">
                     {busy ? 'Guardando…' : 'Guardar corrección'}
                   </button>
                 )
               ) : step === 'barber' ? (
                 <button type="button" disabled={!barberId} onClick={() => setStep('time')}
-                  className="flex-1 rounded-xl bg-zinc-900 py-3 font-bold text-white disabled:opacity-40">Continuar</button>
+                  className="flex-1 rounded-xl px-3 leading-tight bg-zinc-900 py-3 font-bold text-white disabled:opacity-40">Continuar</button>
               ) : step === 'time' ? (
                 <button type="button" disabled={!arrivalTime || busy} onClick={() => void calculate()}
-                  className="flex-1 rounded-xl bg-zinc-900 py-3 font-bold text-white disabled:opacity-40">
+                  className="flex-1 rounded-xl px-3 leading-tight bg-zinc-900 py-3 font-bold text-white disabled:opacity-40">
                   {busy ? 'Calculando…' : 'Calcular descuento'}
                 </button>
               ) : (
                 <button type="button" disabled={busy || preview?.alreadyRegistered} onClick={() => void confirm()}
-                  className="flex-1 rounded-xl bg-red-700 py-3 font-bold text-white disabled:opacity-40">
+                  className="flex-1 rounded-xl px-3 leading-tight bg-red-700 py-3 font-bold text-white disabled:opacity-40">
                   {busy ? 'Guardando…' : 'Confirmar retardo'}
                 </button>
               )}
@@ -311,7 +298,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
 
       {pendingVoid && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-start justify-between gap-4">
               <div>
                 <h4 className="text-xl font-bold text-zinc-900">Deshacer retardo</h4>
@@ -327,9 +314,9 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
             {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
             <div className="mt-5 flex gap-3">
               <button type="button" disabled={voidBusy} onClick={() => setPendingVoid(null)}
-                className="flex-1 rounded-xl bg-zinc-100 py-3 font-bold text-zinc-800">Cancelar</button>
+                className="flex-1 rounded-xl px-3 leading-tight bg-zinc-100 py-3 font-bold text-zinc-800">Cancelar</button>
               <button type="button" disabled={voidBusy} onClick={() => void undoTardiness()}
-                className="flex-1 rounded-xl bg-red-700 py-3 font-bold text-white disabled:opacity-50">
+                className="flex-1 rounded-xl px-3 leading-tight bg-red-700 py-3 font-bold text-white disabled:opacity-50">
                 {voidBusy ? 'Deshaciendo…' : 'Confirmar'}
               </button>
             </div>

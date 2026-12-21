@@ -252,15 +252,15 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
 
   return (
     <div className={embedded ? 'bg-zinc-50' : 'bg-zinc-50 min-h-full pb-4'}>
-      {/* Header */}
-      <div className={`px-6 pt-8 ${embedded ? 'pb-4 text-left' : 'pb-8 text-center'} border-b border-zinc-200`}>
-        {embedded
-          ? <h2 className="text-2xl font-bold tracking-tight text-zinc-900">Historial</h2>
-          : <h1 className="text-4xl font-bold tracking-tight text-zinc-900">Historial</h1>}
-      </div>
+      {/* Header: dentro de Registros el título ya lo pone la pantalla */}
+      {!embedded && (
+        <div className="px-6 pt-8 pb-8 text-center border-b border-zinc-200">
+          <h1 className="text-4xl font-bold tracking-tight text-zinc-900">Historial</h1>
+        </div>
+      )}
 
       {/* Content */}
-      <div className="px-6 py-8">
+      <div className={`px-6 ${embedded ? 'py-5' : 'py-8'}`}>
         {!admin && (
           <p className="mb-4 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-xs font-medium text-zinc-600">
             Como gerente, aquí se muestran los registros de hoy y de los 7 días anteriores.
@@ -339,8 +339,8 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
                     <div className="flex-1">
                       <p className="font-bold text-zinc-900 text-lg">{capitalizeDate(date)}</p>
                       <p className="text-sm text-zinc-500 mt-1 font-medium">
-                        {ticketsDesc.length} tickets · {powderSalesDesc.length} productos
-                        {admin && ` · ${visibleExpenses.length} gastos`}{' '}
+                        {ticketsDesc.length} {ticketsDesc.length === 1 ? 'ticket' : 'tickets'} · {powderSalesDesc.length} {powderSalesDesc.length === 1 ? 'producto' : 'productos'}
+                        {admin && ` · ${visibleExpenses.length} ${visibleExpenses.length === 1 ? 'gasto' : 'gastos'}`}{' '}
                         {record.isClosed ? '· ✓ Cerrado' : '· Abierto'}
                       </p>
                     </div>

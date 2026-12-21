@@ -390,7 +390,7 @@ export const CajaHoy: React.FC = () => {
                             </p>
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="shrink-0 whitespace-nowrap text-right">
                           <p className="text-xl font-bold text-zinc-900">
                             {formatCurrency(calculateTicketTotals(
                               ticket.items, ticket.products || [], ticket.tip, ticket.date || currentDate

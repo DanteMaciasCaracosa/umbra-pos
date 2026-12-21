@@ -50,7 +50,7 @@ const WaitlistClientRow: React.FC<{ cliente: WaitlistDia['clients'][number]; tur
       </div>
       <div className="min-w-0">
         <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <p className="min-w-0 truncate text-sm font-semibold text-zinc-900">
+          <p className="min-w-0 break-words text-sm font-semibold text-zinc-900">
             {admin ? cliente.nombre || cliente.telefono : `Turno ${turno}`}
           </p>
           {!(cliente.status === 'fulfilled' && bookedTime) && (
@@ -127,7 +127,7 @@ export const Waitlist: React.FC = () => {
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-zinc-500">
           <span>{days.reduce((acc, day) => acc + day.activeCount, 0)} en cola</span>
           <span>{days.reduce((acc, day) => acc + (day.agendados || 0), 0)} agendaron desde la cola</span>
-          <span>{days.length} días</span>
+          <span>{days.length} {days.length === 1 ? 'día' : 'días'}</span>
         </div>
       </div>
 

@@ -122,7 +122,7 @@ const OwnerBreakdownCard: React.FC<{ card: OwnerPeriodCard }> = ({ card }) => {
       </div>
       <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-zinc-900 p-3 text-white">
         <span className="text-xs font-semibold sm:text-sm">Total generado para UMBRA</span>
-        <span className="font-bold text-amber-400">{formatCurrency(total)}</span>
+        <span className="shrink-0 whitespace-nowrap font-bold text-amber-400">{formatCurrency(total)}</span>
       </div>
       <div className="space-y-2">
         {entries.map(([barber, row]) => (

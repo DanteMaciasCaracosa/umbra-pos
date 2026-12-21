@@ -53,7 +53,7 @@ export const ClientSearch: React.FC<ClientSearchProps> = ({ onSelect }) => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre o teléfono"
+            placeholder="Nombre o teléfono"
             aria-label="Buscar cliente por nombre o teléfono"
             autoComplete="off"
             className="rounded-2xl min-h-12 w-full border border-zinc-200 bg-white py-3 pl-12 pr-4 text-base font-medium text-zinc-900 placeholder:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
@@ -86,7 +86,7 @@ export const ClientSearch: React.FC<ClientSearchProps> = ({ onSelect }) => {
                     <User className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="truncate font-bold text-zinc-900">{c.nombre || 'Sin nombre'}</p>
+                    <p className="break-words font-bold text-zinc-900">{c.nombre || 'Sin nombre'}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-zinc-500">
                       <Phone className="w-3 h-3" /> {c.telefono}
                     </p>

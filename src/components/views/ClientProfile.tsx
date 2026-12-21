@@ -365,7 +365,7 @@ export const ClientProfile: React.FC<ClientProfileProps> = ({ telefono, onBack }
             <User className="h-5 w-5 sm:h-7 sm:w-7" />
           </div>
           <div className="flex-1 min-w-0">
-            <h1 className="truncate text-lg font-bold text-zinc-900 sm:text-2xl">{perfil.nombre || 'Sin nombre'}</h1>
+            <h1 className="break-words text-lg font-bold text-zinc-900 sm:text-2xl">{perfil.nombre || 'Sin nombre'}</h1>
             <p className="text-sm font-medium text-zinc-500 flex items-center gap-1 mt-1">
               <Phone className="w-3.5 h-3.5" /> {perfil.telefono}
             </p>
@@ -564,7 +564,7 @@ export const ClientProfile: React.FC<ClientProfileProps> = ({ telefono, onBack }
                 <div key={c.id} className="bg-white border border-zinc-200 rounded-2xl p-4 flex items-center justify-between shadow-sm">
                   <div>
                     <p className="font-bold text-zinc-900 text-sm">{formatDateTime(c.inicio)}</p>
-                    <p className="text-xs text-zinc-500 font-medium mt-0.5">{c.id}</p>
+                    <p className="text-xs text-zinc-500 font-medium mt-0.5">Cita #{c.id}</p>
                     {c.visit_ticket?.items?.length ? (
                       <div className="mt-2 text-xs text-zinc-600">
                         <p>Servicios: {c.visit_ticket.items.map((item) =>

@@ -97,7 +97,7 @@ export const Citas: React.FC = () => {
             >
               Chats
               {chatAttentionCount > 0 && (
-                <span className="rounded-full absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center border-2 border-white bg-red-600 px-1 text-[10px] font-bold text-white">
+                <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 align-middle text-[10px] font-bold text-white">
                   {chatAttentionCount}
                 </span>
               )}

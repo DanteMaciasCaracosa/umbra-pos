@@ -32,7 +32,7 @@ export const ChatButton: React.FC<ChatButtonProps> = ({ telefono, onClick, class
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-zinc-900">Chat de WhatsApp</span>
-        <span className={`mt-0.5 block truncate text-xs font-semibold ${attention ? 'text-red-700' : 'text-zinc-500'}`}>
+        <span className={`mt-0.5 block text-xs font-semibold leading-4 ${attention ? 'text-red-700' : 'text-zinc-500'}`}>
           {attention ? attention.label : 'Ver la conversación y responder'}
         </span>
       </span>

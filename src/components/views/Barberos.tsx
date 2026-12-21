@@ -42,9 +42,11 @@ export const Barberos: React.FC = () => {
         </div>
       </header>
 
-      <RetardosPanel />
+      <div className="pt-5">
+        <RetardosPanel />
+      </div>
 
-      <div className="space-y-5 px-5 py-6">
+      <div className="space-y-5 px-6 pb-6">
         <h2 className="px-1 text-xl font-bold tracking-tight text-zinc-900">Rotación de limpieza</h2>
 
         {weeks.map((week, index) => (

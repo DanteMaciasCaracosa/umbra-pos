@@ -80,7 +80,7 @@ export const FinancialRangeDetails: React.FC<{
       <div className="grid gap-3 lg:grid-cols-2">
         <article className={`${activePanel === 'summary' ? 'block' : 'hidden'} min-w-0 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-5 md:block`}>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h4 className="truncate text-sm font-bold text-zinc-900 sm:text-base">Resumen del periodo</h4>
+            <h4 className="min-w-0 text-sm font-bold text-zinc-900 sm:text-base">Resumen del periodo</h4>
             <span className="shrink-0 text-[9px] font-bold uppercase tracking-wide text-zinc-500">Finanzas</span>
           </div>
           <div className="rounded-xl bg-zinc-900 p-4 text-white">
@@ -137,7 +137,7 @@ export const FinancialRangeDetails: React.FC<{
                 {expenses.map((expense) => (
                   <li key={`${expense.date}-${expense.id}`} className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-zinc-900 sm:text-sm">{getExpenseDisplayName(expense)}</p>
+                      <p className="break-words text-xs font-bold text-zinc-900 sm:text-sm">{getExpenseDisplayName(expense)}</p>
                       <p className="text-[10px] text-zinc-500">{expense.date}</p>
                     </div>
                     <span className="shrink-0 text-xs font-bold text-red-700 sm:text-sm">-{formatCurrency(expense.amount)}</span>
@@ -213,7 +213,7 @@ export const FinancialRangeDetails: React.FC<{
                 const amount = dailyView === 'income' ? row.umbraIncome : row.expenses
                 return (
                   <li key={row.date} className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">
-                    <span className="min-w-0 truncate text-xs font-semibold first-letter:uppercase text-zinc-800 sm:text-sm">{formatLongDate(row.date)}</span>
+                    <span className="min-w-0 text-xs font-semibold first-letter:uppercase text-zinc-800 sm:text-sm">{formatLongDate(row.date)}</span>
                     <span className={`shrink-0 text-xs font-bold sm:text-sm ${
                       dailyView === 'income' ? 'text-emerald-700' : 'text-red-700'
                     }`}>

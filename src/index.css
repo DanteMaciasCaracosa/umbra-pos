@@ -99,3 +99,22 @@ body {
 input {
   font-size: 16px;
 }
+
+/* iPhone: sin esto los campos de fecha y hora se salen de su contenedor */
+input[type='date'],
+input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input[type='time'] {
+  display: block;
+  min-height: 3.25rem;
+}
+
+input::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}

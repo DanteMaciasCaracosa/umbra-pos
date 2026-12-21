@@ -77,7 +77,7 @@ export const RegistrarProductoModal: React.FC<RegistrarProductoModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-end bg-black sm:justify-center sm:bg-black/50 sm:p-4">
+    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-end bg-black/50 sm:justify-center sm:p-4">
       <div className="flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t-2 border-zinc-200 bg-white sm:max-h-[90vh] sm:max-w-md sm:rounded-3xl sm:border-2">
         <header className="flex items-center justify-between border-b border-zinc-200 bg-zinc-50 p-5">
           <h2 className="text-xl font-black text-zinc-900">{editingTicket ? 'EDITAR PRODUCTO' : 'VENTA DE PRODUCTO'}</h2>

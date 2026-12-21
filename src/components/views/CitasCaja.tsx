@@ -47,7 +47,7 @@ const CitaCard: React.FC<{
                 </span>
               )}
             </div>
-            <p className="mt-1 truncate text-sm font-semibold text-zinc-800">{cita.cliente_nombre || 'Cliente'}</p>
+            <p className="mt-1 break-words text-sm font-semibold text-zinc-800">{cita.cliente_nombre || 'Cliente'}</p>
             {admin && cita.cliente_telefono && (
               <p className="truncate text-xs text-zinc-500">{cita.cliente_telefono}</p>
             )}
