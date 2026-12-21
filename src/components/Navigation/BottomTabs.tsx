@@ -29,6 +29,8 @@ export const BottomTabs: React.FC<BottomTabsProps> = ({ activeTab, onTabChange, 
       { id: 'caja', label: 'Caja', icon: DollarSign },
       { id: 'registros', label: 'Registros', icon: FileText },
       { id: 'citas', label: 'Agenda', icon: Users },
+      // Rotación de limpieza (aseo) y retardos: el gerente también los necesita.
+      { id: 'barberos', label: 'Barberos', icon: Scissors },
     ]
 
   return (
