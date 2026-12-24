@@ -11,7 +11,7 @@ const SERVICE_PRICES_NEW = { corte: 150, barba: 80, rasurado: 30, bigote: 50, ce
 const SERVICE_PRICES_DECEMBER_2026 = { ...SERVICE_PRICES_NEW, corte: 180 }
 const UPDATED_SERVICE_PRICES_START_DATE = '2026-08-10'
 const CORTE_PRICE_INCREASE_START_DATE = '2026-12-01'
-const SPECIAL_CORTE_PRICE_DATES = new Set(['2026-12-12', '2026-12-19'])
+const SPECIAL_CORTE_PRICE_DATES = new Set(['2026-12-12', '2026-12-19', '2026-12-24', '2026-12-31'])
 
 const roundMoney = (amount) => Math.round((Number(amount || 0) + Number.EPSILON) * 100) / 100
 
