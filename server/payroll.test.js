@@ -50,6 +50,8 @@ test('el corte cambia a $180 MXN el 1 de diciembre sin alterar los otros precios
   assert.equal(getServicePrice('corte', '2026-12-01'), 180)
   assert.equal(getServicePrice('corte', '2026-12-12'), 200)
   assert.equal(getServicePrice('corte', '2026-12-19'), 200)
+  assert.equal(getServicePrice('corte', '2026-12-24'), 200)
+  assert.equal(getServicePrice('corte', '2026-12-31'), 200)
   assert.equal(getServicePrice('corte', '2026-12-13'), 180)
   assert.equal(getServicePrice('corte', '2026-12-26'), 180)
   assert.equal(getServicePrice('barba', '2026-12-01'), 80)

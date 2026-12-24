@@ -26,7 +26,7 @@ const UPDATED_SERVICE_PRICES: Record<string, number> = {
   ceja: 40,
 }
 const CORTE_PRICE_INCREASE_START_DATE = '2026-12-01'
-const SPECIAL_CORTE_PRICE_DATES = new Set(['2026-12-12', '2026-12-19'])
+const SPECIAL_CORTE_PRICE_DATES = new Set(['2026-12-12', '2026-12-19', '2026-12-24', '2026-12-31'])
 export const COMMISSION_CHANGE_START_DATE = '2026-12-01'
 
 // El roster cambió el 5 de octubre; los tickets anteriores conservan la nómina histórica.
