@@ -141,6 +141,7 @@ export interface CitaAdmin {
   status_cita: string
   fecha_creacion: string | null
   estado_recordatorio?: string | null
+  sin_respuesta_llamadas?: boolean
   source?: string | null
   cliente_nombre?: string | null
   cliente_estado?: string | null

@@ -46,6 +46,7 @@ const statusClass: Record<string, string> = {
   cancelada_google: 'bg-zinc-100 text-zinc-600',
 }
 
+const isUnansweredAppointment = (cita: CitaAdmin) => cita.sin_respuesta_llamadas === true && cita.status_cita === 'pendiente' && !cita.visit_registered
 const isWaitlistBooking = (source?: string | null) => String(source || '').startsWith('waitlist')
 const normalizeAgendaQuery = (value: string) => value
   .normalize('NFD')
@@ -261,7 +262,7 @@ export const CitasAdministracion: React.FC<CitasAdministracionProps> = ({
             return (
               <li key={cita.id} className={`relative pb-3 pl-4 ${attention ? 'border-l-4 border-red-600 pl-3' : ''}`}>
                 <span className={`rounded-full absolute -left-[5px] top-5 h-2 w-2 border border-white ${active || attention ? 'bg-red-600' : 'bg-zinc-500'}`} aria-hidden="true" />
-                <article className={`overflow-hidden rounded-2xl border border-zinc-200 bg-white ${active ? 'border-l-4 border-l-red-600' : ''}`}>
+                <article className={`overflow-hidden rounded-2xl border ${isUnansweredAppointment(cita) ? 'border-zinc-400 bg-zinc-200' : 'border-zinc-200 bg-white'} ${active ? 'border-l-4 border-l-red-600' : ''}`}>
                   <button
                     type="button"
                     onClick={() => onSelect(cita)}
@@ -277,6 +278,9 @@ export const CitasAdministracion: React.FC<CitasAdministracionProps> = ({
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClass[cita.status_cita] || 'bg-zinc-100 text-zinc-700'}`}>
                           {statusLabel[cita.status_cita] || cita.status_cita}
                         </span>
+                        {isUnansweredAppointment(cita) && (
+                          <span className="rounded-full bg-zinc-600 px-2.5 py-0.5 text-xs font-bold text-white">No contestó, puede faltar</span>
+                        )}
                       </span>
                       <span className="mt-1 block text-xs text-zinc-500">
                         {[
@@ -656,6 +660,9 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusClass[appointment.status_cita] || 'bg-zinc-100 text-zinc-700'}`}>
                   {statusLabel[appointment.status_cita] || appointment.status_cita}
                 </span>
+                {isUnansweredAppointment(appointment) && (
+                  <span className="rounded-full bg-zinc-600 px-2.5 py-0.5 text-xs font-bold text-white">No contestó, puede faltar</span>
+                )}
                 {isWaitlistBooking(appointment.source) && (
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                     Lista de espera

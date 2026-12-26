@@ -88,6 +88,7 @@ import {
 } from './appointment-lifecycle.js'
 import { isVisitDeletionAllowedForRole, planVisitDeletion } from './visit-deletion.js'
 import { AUDIT_SCHEMA_SQL, writeAuditEvent } from './audit.js'
+import { loadUnansweredCallIds } from './unanswered-calls.js'
 import { createAdminRouteGuard, createManagerHoursGuard, managerLoginResponse } from './gerente-access.js'
 import { sanitizeManagerRequest, sanitizeManagerResponse } from './sanitize-output.js'
 import { agendaRange, checkAccessHours, isManagerAppointmentVisible, looksLikePhoneQuery, normalizeNameSearch } from './gerente-policy.js'
@@ -2222,12 +2223,15 @@ router.get('/citas', async (req, res) => {
       }
     }
 
+    const unansweredCalls = await loadUnansweredCallIds(clientesPool, citaIds)
+
     res.json({
       data: result.rows.map((row) => {
         const visit = visitsByAppointment.get(String(row.id))
         if (gerente) {
           return {
             id: Number(row.id),
+            sin_respuesta_llamadas: unansweredCalls.has(String(row.id)),
             inicio: row.inicio,
             fin: row.fin,
             status_cita: row.status_cita,
@@ -2245,6 +2249,7 @@ router.get('/citas', async (req, res) => {
         }
         return {
           ...row,
+          sin_respuesta_llamadas: unansweredCalls.has(String(row.id)),
           visit_registered: Boolean(visit),
           ...(fecha && visit ? {
             visit_ticket_id: visit.ticket_id,

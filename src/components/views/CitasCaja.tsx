@@ -46,6 +46,9 @@ const CitaCard: React.FC<{
                   {cita.status_cita}
                 </span>
               )}
+              {cita.sin_respuesta_llamadas && cita.status_cita === 'pendiente' && !cita.visit_registered && (
+                <span className="rounded-full bg-zinc-600 px-2 py-1 text-[10px] font-bold text-white">No contestó, puede faltar</span>
+              )}
             </div>
             <p className="mt-1 break-words text-sm font-semibold text-zinc-800">{cita.cliente_nombre || 'Cliente'}</p>
             {admin && cita.cliente_telefono && (
