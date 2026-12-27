@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, CheckCircle2, ChevronRight, MessageCircle } from 'lucide-react'
 import type { ChatAppointmentAttention, CitaAdmin, Ticket } from '../../types'
 import { getCitasPorFecha, markChatAppointmentAttended } from '../../utils/adminApi'
+import { useActualizacionAutomatica } from '../../utils/useActualizacionAutomatica'
 import { esAdmin } from '../../utils/adminAuth'
 import { useChatAttention } from '../../context/ChatAttentionContext'
 import { formatTimeMexico } from '../../utils/fechas'
@@ -133,10 +134,10 @@ export const CitasCaja: React.FC<CitasCajaProps> = ({ date, tickets, refreshToke
 
   useEffect(() => { void load() }, [load, refreshToken])
   useEffect(() => {
-    const refreshId = setInterval(() => { void load() }, 30000)
     const clockId = setInterval(() => setNow(Date.now()), 30000)
-    return () => { clearInterval(refreshId); clearInterval(clockId) }
-  }, [load])
+    return () => clearInterval(clockId)
+  }, [])
+  useActualizacionAutomatica(load)
 
   const ticketedAppointmentIds = useMemo(() => new Set(
     tickets.map((ticket) => ticket.appointmentId).filter((id): id is number => Number.isInteger(id))

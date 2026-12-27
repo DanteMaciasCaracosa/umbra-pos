@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Phone, Search, Scissors, UserRound, XCircle } from 'lucide-react'
 import { CrearTicketModal } from '../Modals/CrearTicketModal'
 import { usePos } from '../../context/PosContext'
@@ -15,6 +15,7 @@ import type { VisitDeletionResult } from '../../utils/adminApi'
 import { pareceTelefono } from '../../utils/gerente'
 import { useChatAttention } from '../../context/ChatAttentionContext'
 import { formatDateMexico, formatTimeMexico } from '../../utils/fechas'
+import { useActualizacionAutomatica } from '../../utils/useActualizacionAutomatica'
 
 const formatDateInputValue = (dateKey: string) => {
   const date = new Date(`${dateKey}T12:00:00`)
@@ -78,9 +79,14 @@ export const CitasAdministracion: React.FC<CitasAdministracionProps> = ({
   const viewingOtherDate = selectedDate !== today
   const maxDate = addDateDays(today, 7)
 
-  const load = useCallback(async (date: string, nombre = '') => {
-    setLoading(true)
-    setError('')
+  const pedido = useRef(0)
+  // `silencioso`: actualización de fondo. No borra la lista ni muestra «Cargando» y, si falla, deja lo que ya se veía.
+  const load = useCallback(async (date: string, nombre = '', silencioso = false) => {
+    const turno = ++pedido.current
+    if (!silencioso) {
+      setLoading(true)
+      setError('')
+    }
     if (!admin && pareceTelefono(nombre)) {
       setCitas([])
       setLoading(false)
@@ -100,14 +106,20 @@ export const CitasAdministracion: React.FC<CitasAdministracionProps> = ({
         totalPages = response.pagination.totalPages
         page += 1
       } while (page <= totalPages)
+      if (turno !== pedido.current) return
       setCitas(all)
+      setError('')
     } catch (cause) {
+      if (turno !== pedido.current || silencioso) return
       setCitas([])
       setError(cause instanceof Error ? cause.message : 'No se pudieron cargar las citas de ese día.')
     } finally {
-      setLoading(false)
+      if (turno === pedido.current) setLoading(false)
     }
   }, [admin])
+
+  // Lo que el cliente agenda, cancela o mueve por WhatsApp aparece solo, sin cambiar de día ni recargar.
+  useActualizacionAutomatica(() => load(selectedDate, admin ? '' : nombreFiltroDebounced, true))
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(selectedDate, admin ? '' : nombreFiltroDebounced) }, 250)
@@ -392,6 +404,13 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
       })
     return () => { cancelled = true }
   }, [cita])
+  // Si el cliente la cancela o la mueve por WhatsApp mientras el detalle está abierto, se ve aquí mismo.
+  const editando = saving || modal !== null || correctionOpen
+  useActualizacionAutomatica(async () => {
+    if (editando) return
+    const reciente = await getCita(cita.id)
+    setAppointment((actual) => (actual.id === reciente.id ? reciente : actual))
+  })
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000)
     return () => clearInterval(timer)
