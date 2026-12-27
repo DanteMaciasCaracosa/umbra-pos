@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { getFinancialRange } from '../../utils/adminApi'
+import { usePos } from '../../context/PosContext'
 import type { DailyUmbraFinancialTotal, FinancialRangeResponse } from '../../utils/adminApi'
 import type { FinancialSummary } from '../../utils/calculations'
 
@@ -213,6 +214,8 @@ export const FinancialStatAccordion: React.FC<FinancialStatAccordionProps> = ({
   const [response, setResponse] = useState<FinancialRangeResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const { versionCaja, refrescarCaja } = usePos()
+  const periodoMostrado = useRef('')
 
   useEffect(() => {
     if (preset === 'custom') return
@@ -222,14 +225,20 @@ export const FinancialStatAccordion: React.FC<FinancialStatAccordionProps> = ({
   useEffect(() => {
     if (!expanded) return
     let cancelled = false
-    setLoading(true)
+    // Si solo cambió un número de la caja, se actualiza sin quitar lo que se está viendo.
+    if (periodoMostrado.current !== `${range.from}_${range.to}`) setLoading(true)
     setError('')
+    // La lista de gastos sale de la caja de este aparato: se pone al día junto con los totales.
+    void refrescarCaja().catch(() => undefined)
     getFinancialRange(range.from, range.to, true)
       .then((result) => {
-        if (!cancelled) setResponse(result)
+        if (cancelled) return
+        periodoMostrado.current = `${range.from}_${range.to}`
+        setResponse(result)
       })
       .catch((requestError) => {
         if (!cancelled) {
+          periodoMostrado.current = ''
           setResponse(null)
           setError(requestError instanceof Error
             ? requestError.message
@@ -240,7 +249,7 @@ export const FinancialStatAccordion: React.FC<FinancialStatAccordionProps> = ({
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [expanded, range.from, range.to])
+  }, [expanded, range.from, range.to, versionCaja, refrescarCaja])
 
   const choosePreset = (nextPreset: Exclude<Preset, 'custom'>) => {
     setPreset(nextPreset)

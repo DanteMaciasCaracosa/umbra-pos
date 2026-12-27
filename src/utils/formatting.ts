@@ -32,37 +32,31 @@ export const formatCurrency = (amount: number): string => {
   })} MXN`
 }
 
-export const formatNumberInput = (value: string): string => {
-  if (!value) return ''
-
-  // Solo permitir números y un punto decimal
-  const cleaned = value.replace(/[^\d.]/g, '')
-
-  // Si está vacío después de limpiar, retorna vacío
-  if (!cleaned) return ''
-
-  // Asegurar solo un punto decimal
-  const parts = cleaned.split('.')
-  const integerPart = parts[0]
-  const decimalPart = parts[1] ? parts[1].slice(0, 2) : ''
-
-  // Convertir a número para validar no negativos
-  const num = parseFloat(integerPart) || 0
-  if (num < 0) return ''
-
-  // Formatear con comas
-  const formatted = num.toLocaleString('es-MX', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })
-
-  // Agregar decimales si existen
-  if (decimalPart) {
-    return formatted + '.' + decimalPart
+// Lo que se ve en un campo de dinero mientras se teclea. Conserva el punto y los ceros («12.», «12.50») y pone las comas de miles.
+// Antes cada tecla se convertía a número y se volvía a escribir: «12.50» quedaba en 1,250 y «12500» en 1.25.
+export const teclearMonto = (raw: string, pegado = false): string => {
+  let value = String(raw || '').replace(/[^\d.,]/g, '')
+  if (pegado) {
+    const monto = parseMoneyInput(value)
+    value = monto === null ? '' : String(monto)
+  } else if (value.endsWith(',') && !value.includes('.')) {
+    // Teclados cuyo decimal es la coma. Las demás comas son de miles y las puso este mismo campo.
+    value = `${value.slice(0, -1)}.`
   }
-
-  return formatted
+  const [entero, ...resto] = value.replace(/,/g, '').split('.')
+  const pesos = entero.replace(/^0+(?=\d)/, '').slice(0, 7)
+  if (!pesos && !resto.length) return ''
+  const miles = (pesos || '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return resto.length ? `${miles}.${resto.join('').slice(0, 2)}` : miles
 }
+
+export const montoTecleado = (texto: string): number | null => {
+  if (!texto) return null
+  const monto = Number(texto.replace(/,/g, ''))
+  return Number.isFinite(monto) && monto >= 0 ? Math.round((monto + Number.EPSILON) * 100) / 100 : null
+}
+
+export const montoATexto = (monto: number | null | undefined): string => (monto ? teclearMonto(String(monto)) : '')
 
 // Acepta el separador decimal del teclado (punto o coma) y evita interpretar
 // "1,50" como mil quinientos pesos. El estado siempre conserva un número seguro.

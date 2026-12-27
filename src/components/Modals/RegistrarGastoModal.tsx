@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
 import { Expense } from '../../types'
-import { createRecordId, formatNumberInput, getLocalDateKey, parseMoneyInput } from '../../utils/formatting'
+import { createRecordId, getLocalDateKey, montoATexto, montoTecleado } from '../../utils/formatting'
+import { CampoDinero } from '../CampoDinero'
 
 interface RegistrarGastoModalProps {
   onClose: () => void
-  onSave: (expense: Expense) => void
+  onSave: (expense: Expense) => void | Promise<void>
   editingExpense?: Expense
   defaultDate?: string
 }
@@ -19,17 +20,21 @@ export const RegistrarGastoModal: React.FC<RegistrarGastoModalProps> = ({
 }) => {
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
+  // El mismo identificador en todos los intentos: si se perdió la respuesta, volver a guardar no lo duplica.
+  const [nuevoId] = useState(createRecordId)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   // Precarga los datos del gasto cuando se está editando
   useEffect(() => {
     if (editingExpense) {
       setDescription(editingExpense.description || '')
-      setAmount(editingExpense.amount.toString())
+      setAmount(montoATexto(editingExpense.amount))
     }
   }, [editingExpense])
 
-  const handleSave = () => {
-    const parsedAmount = parseMoneyInput(amount)
+  const handleSave = async () => {
+    const parsedAmount = montoTecleado(amount)
     if (!description.trim()) {
       alert('Escribe una descripción para identificar este gasto.')
       return
@@ -42,14 +47,21 @@ export const RegistrarGastoModal: React.FC<RegistrarGastoModalProps> = ({
     const now = new Date().toISOString()
     const expense: Expense = {
       ...(editingExpense || {} as Expense),
-      id: editingExpense?.id || createRecordId(),
+      id: editingExpense?.id || nuevoId,
       date: editingExpense?.date || defaultDate || getLocalDateKey(),
       timestamp: editingExpense?.timestamp || now,
       description: description.trim(),
       amount: parsedAmount,
     }
 
-    onSave(expense)
+    setSaving(true)
+    setSaveError('')
+    try {
+      await onSave(expense)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'No se pudo guardar el gasto.')
+      setSaving(false)
+    }
   }
 
   return (
@@ -87,15 +99,10 @@ export const RegistrarGastoModal: React.FC<RegistrarGastoModalProps> = ({
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-lg">
                 $
               </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="0.00"
-              value={amount ? formatNumberInput(amount) : ''}
-              onChange={(e) => {
-                const num = parseMoneyInput(e.target.value)
-                setAmount(num === null ? '' : String(num))
-                }}
+              <CampoDinero
+                value={amount}
+                onChange={setAmount}
+                etiqueta="Monto del gasto"
                 className="w-full pl-8 pr-4 py-3 bg-white border-2 border-gray-300 rounded-2xl text-black placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-black font-semibold text-lg"
               />
             </div>
@@ -105,11 +112,13 @@ export const RegistrarGastoModal: React.FC<RegistrarGastoModalProps> = ({
 
         {/* Footer */}
         <div className="border-t-2 border-gray-300 p-6 space-y-3 bg-gray-50">
+          {saveError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{saveError}</p>}
           <button
-            onClick={handleSave}
-            className="w-full py-4 bg-black hover:bg-gray-900 text-white font-bold rounded-2xl transition-all text-lg"
+            onClick={() => void handleSave()}
+            disabled={saving}
+            className="w-full py-4 bg-black hover:bg-gray-900 disabled:bg-zinc-400 text-white font-bold rounded-2xl transition-all text-lg"
           >
-            GUARDAR
+            {saving ? 'GUARDANDO…' : 'GUARDAR'}
           </button>
           <button
             onClick={onClose}

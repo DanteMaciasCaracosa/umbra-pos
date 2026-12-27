@@ -4,11 +4,11 @@ import { usePos } from '../../context/PosContext'
 import { CrearTicketModal } from '../Modals/CrearTicketModal'
 import { RegistrarGastoModal } from '../Modals/RegistrarGastoModal'
 import { RegistrarProductoModal } from '../Modals/RegistrarProductoModal'
-import { SERVICES_LIST, getServicePrice, getTicketBarbers, calculateTicketTotal, calculateTicketTotals, calculateFinancialSummary } from '../../utils/calculations'
-import { formatCurrency, formatDateFull, formatNumberInput, formatTime, parseMoneyInput } from '../../utils/formatting'
-import { Ticket, Expense, RetardoBarbero, CitaAdmin } from '../../types'
+import { SERVICES_LIST, getServicePrice, getTicketBarbers, calculateTicketTotals, calculateFinancialSummary } from '../../utils/calculations'
+import { formatCurrency, formatDateFull, formatTime, montoATexto, montoTecleado } from '../../utils/formatting'
+import { Ticket, Expense, CitaAdmin } from '../../types'
+import { CampoDinero } from '../CampoDinero'
 import { esAdmin } from '../../utils/adminAuth'
-import { getRetardos } from '../../utils/adminApi'
 import { CitasCaja } from './CitasCaja'
 import { CitaAdministracionDetalle } from './CitasAdministracion'
 import { ClientChat } from './ClientChat'
@@ -38,7 +38,7 @@ export const CajaHoy: React.FC = () => {
     updateExpense,
     deleteExpense,
     closeDay,
-    updateClosingCash,
+    retardos,
     setNavHidden,
   } = usePos()
 
@@ -58,15 +58,9 @@ export const CajaHoy: React.FC = () => {
   const [citasRefreshToken, setCitasRefreshToken] = useState(0)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [activeTab, setActiveTab] = useState<ViewTab>('tickets')
-  const [todayRetardos, setTodayRetardos] = useState<RetardoBarbero[]>([])
-
-  useEffect(() => {
-    let cancelled = false
-    getRetardos({ from: currentDate, to: currentDate })
-      .then(({ data }) => { if (!cancelled) setTodayRetardos(data) })
-      .catch(() => { if (!cancelled) setTodayRetardos([]) })
-    return () => { cancelled = true }
-  }, [currentDate])
+  const [closingBusy, setClosingBusy] = useState(false)
+  const [closingError, setClosingError] = useState('')
+  const todayRetardos = (retardos || []).filter((retardo) => retardo.attendanceDate === currentDate)
 
   // El gerente opera la caja pero no ve ni toca nada de gastos.
   const admin = esAdmin()
@@ -94,7 +88,6 @@ export const CajaHoy: React.FC = () => {
 
   const record = getOrCreateRecord(currentDate)
 
-  const totalIncome = record.tickets.reduce((sum, t) => sum + calculateTicketTotal(t, currentDate), 0)
   const dailySummary = calculateFinancialSummary([{ date: currentDate, record }], todayRetardos)
   const serviceTickets = record.tickets.filter((ticket) => !isProductOnlyTicket(ticket))
   const powderSales = record.tickets.filter(isPowderSaleTicket)
@@ -117,23 +110,26 @@ export const CajaHoy: React.FC = () => {
     setEditingProductSale(null)
   }
 
-  const handleSaveExpense = (expense: Expense) => {
-    if (editingExpense) {
-      updateExpense(currentDate, editingExpense.id, expense)
-      setEditingExpense(null)
-    } else {
-      addExpense(currentDate, expense)
-    }
+  const handleSaveExpense = async (expense: Expense) => {
+    if (editingExpense) await updateExpense(currentDate, editingExpense.id, expense)
+    else await addExpense(currentDate, expense)
+    setEditingExpense(null)
     setShowExpenseModal(false)
   }
 
-  const handleCloseDay = () => {
-    const cash = closingCash ? parseMoneyInput(closingCash) : totalIncome
-    if (cash === null) return
-    if (editingClosure) updateClosingCash(currentDate, cash)
-    else closeDay(currentDate, cash)
-    setShowClosing(false)
-    setEditingClosure(false)
+  const handleCloseDay = async () => {
+    setClosingBusy(true)
+    setClosingError('')
+    try {
+      // Vacío = se contó exactamente lo vendido (lo calcula el servidor con los tickets de todos los dispositivos).
+      await closeDay(currentDate, montoTecleado(closingCash))
+      setShowClosing(false)
+      setEditingClosure(false)
+    } catch (error) {
+      setClosingError(error instanceof Error ? error.message : 'No se pudo guardar el cierre.')
+    } finally {
+      setClosingBusy(false)
+    }
   }
 
   const handleEditTicket = (ticket: Ticket) => {
@@ -161,7 +157,9 @@ export const CajaHoy: React.FC = () => {
 
   const handleDeleteExpense = (expense: Expense) => {
     if (!window.confirm(`¿Eliminar el registro "${getExpenseDisplayName(expense)}" por ${formatCurrency(expense.amount)}?`)) return
-    deleteExpense(currentDate, expense.id)
+    deleteExpense(currentDate, expense.id).catch((error) => (
+      window.alert(error instanceof Error ? error.message : 'No se pudo eliminar el gasto.')
+    ))
   }
 
   const getServiceName = (serviceId: string) => {
@@ -627,7 +625,7 @@ export const CajaHoy: React.FC = () => {
       <div className="px-6 mb-8">
         {!record.isClosed && (
           <button
-            onClick={() => { setEditingClosure(false); setClosingCash(''); setShowClosing(true) }}
+            onClick={() => { setEditingClosure(false); setClosingCash(''); setClosingError(''); setShowClosing(true) }}
             className="w-full py-4 bg-zinc-900 text-white font-bold rounded-2xl hover:bg-zinc-800 transition-all flex items-center justify-center gap-2 shadow-sm"
           >
             <Lock className="w-5 h-5" />
@@ -645,7 +643,7 @@ export const CajaHoy: React.FC = () => {
             )}
             <button
               type="button"
-              onClick={() => { setClosingCash(String(record.closingCash ?? '')); setEditingClosure(true); setShowClosing(true) }}
+              onClick={() => { setClosingCash(montoATexto(record.closingCash)); setEditingClosure(true); setClosingError(''); setShowClosing(true) }}
               className="mt-3 rounded-xl border border-emerald-300 bg-white px-4 py-2 text-sm font-bold text-emerald-900"
             >
               Editar cierre
@@ -659,7 +657,7 @@ export const CajaHoy: React.FC = () => {
         <div className="px-6 mb-6">
           <div className="rounded-3xl bg-zinc-900 p-6 text-center text-white shadow-sm">
             <p className="text-sm font-medium opacity-70">GANADO POR UMBRA</p>
-            <p className="mt-2 text-4xl font-bold">{formatCurrency(dailySummary.managerGrossUtility)}</p>
+            <p className="mt-2 text-4xl font-bold">{retardos ? formatCurrency(dailySummary.managerGrossUtility) : 'Calculando…'}</p>
           </div>
         </div>
       )}
@@ -729,26 +727,23 @@ export const CajaHoy: React.FC = () => {
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 font-bold text-lg">
                   $
                 </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={closingCash ? formatNumberInput(closingCash) : ''}
-                  onChange={(e) => {
-                    const parsed = parseMoneyInput(e.target.value)
-                    setClosingCash(parsed === null ? '' : String(parsed))
-                  }}
-                  placeholder="0.00"
+                <CampoDinero
+                  value={closingCash}
+                  onChange={setClosingCash}
+                  etiqueta="Total contado"
                   className="w-full pl-8 pr-4 py-3 bg-zinc-50 border border-zinc-300 rounded-2xl text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 font-bold text-lg"
                 />
               </div>
             </div>
 
+            {closingError && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{closingError}</p>}
             <div className="space-y-3">
               <button
-                onClick={handleCloseDay}
-                className="w-full py-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold transition-all"
+                onClick={() => void handleCloseDay()}
+                disabled={closingBusy}
+                className="w-full py-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:bg-zinc-400 text-white font-bold transition-all"
               >
-                {editingClosure ? 'Guardar cierre' : 'Cerrar Día'}
+                {closingBusy ? 'Guardando…' : editingClosure ? 'Guardar cierre' : 'Cerrar Día'}
               </button>
               <button
                 onClick={() => setShowClosing(false)}

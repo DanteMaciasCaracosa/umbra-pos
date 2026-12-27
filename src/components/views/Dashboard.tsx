@@ -150,7 +150,7 @@ const isFullCalendarMonth = (from: string, to: string) => {
 }
 
 export const Dashboard: React.FC = () => {
-  const { records, currentDate } = usePos()
+  const { records, currentDate, versionCaja } = usePos()
   const admin = esAdmin()
   const [showResetModal, setShowResetModal] = useState(false)
   const [resetPin, setResetPin] = useState('')
@@ -177,7 +177,7 @@ export const Dashboard: React.FC = () => {
     }
   }, [admin, currentDate])
 
-  useEffect(() => { void refreshFinancials() }, [refreshFinancials])
+  useEffect(() => { void refreshFinancials() }, [refreshFinancials, versionCaja])
 
   const handleResetData = async () => {
     if (!admin) return

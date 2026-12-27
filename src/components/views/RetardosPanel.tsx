@@ -17,7 +17,7 @@ const formatRegisteredAt = (value: string) => new Date(value).toLocaleString('es
 })
 
 export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
-  const { currentDate } = usePos()
+  const { currentDate, refrescarCaja, versionCaja } = usePos()
   const [history, setHistory] = useState<RetardoBarbero[]>([])
   const [loadingHistory, setLoadingHistory] = useState(true)
   const [error, setError] = useState('')
@@ -37,7 +37,6 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
   ))
 
   const refreshHistory = useCallback(async () => {
-    setLoadingHistory(true)
     try {
       const result = await getRetardos()
       setHistory(result.data)
@@ -49,7 +48,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
     }
   }, [])
 
-  useEffect(() => { void refreshHistory() }, [refreshHistory])
+  useEffect(() => { void refreshHistory() }, [refreshHistory, versionCaja])
 
   const reset = () => {
     setOpen(false)
@@ -97,6 +96,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
       setNotice(editingRetardo
         ? `Retardo corregido: ${barberId}, ${arrivalTime}, nuevo descuento ${formatCurrency(result.retardo.deductionAmount)}.`
         : `Retardo registrado: ${barberId}, ${arrivalTime}, descuento ${formatCurrency(result.retardo.deductionAmount)}.`)
+      void refrescarCaja().catch(() => undefined)
       onSaved?.()
       reset()
     } catch (err) {
@@ -117,6 +117,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
         : item))
       setNotice(`Retardo de ${pendingVoid.barberId} deshecho; sus pagos se recalcularon.`)
       setPendingVoid(null)
+      void refrescarCaja().catch(() => undefined)
       onSaved?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo deshacer el retardo.')
