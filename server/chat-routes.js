@@ -152,6 +152,7 @@ export function registerChatRoutes(router, service, {
     query: req.query?.q,
     filter: req.query?.filtro,
     role: req.adminRol,
+    fresh: req.query?.fresco === '1',
   })))
   router.get('/chat/atencion', canRead, handle('GET /chat/atencion', () => service.attentionSummary()))
   router.get('/chat/atencion/citas', canRead, handle('GET /chat/atencion/citas', (req) =>

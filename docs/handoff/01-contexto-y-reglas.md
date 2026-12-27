@@ -15,6 +15,11 @@
 
 ## Chat que ya existe
 - `server/chat-routes.js` (rutas `GET /chat`, `GET /chat/atencion`, `GET /chat/:telefono`, `POST /chat/:telefono/mensajes`), `server/chat-service.js` (inbox, getChat, sendReply, attentionSummary, resolveConversation), `server/chat-conversation.js` (funciones puras: autor, ventana de 24 h, pausa del bot, `detectAttention`), `server/chatwoot-client.js` (**solo** `searchContacts`, `getContact`, `contactConversations`, `getConversation`, `listMessages`, `listConversations`, `sendAgentMessage`; todo texto, sin adjuntos).
+- **Bandeja rápida (27-dic-2026).** Chatwoot tarda ≈0.5 s en listar y ≈0.15 s por conversación, así que `chat-service.js` guarda un resumen por
+  conversación y solo relee la que tuvo actividad; `GET /chat` contesta con lo último conocido (`actualizando: true`) y `?fresco=1` espera lo nuevo;
+  `keepWarm()` adelanta la lectura cada minuto. En la pantalla, `src/utils/chatInbox.ts` recuerda la bandeja **solo en memoria** y solo para el
+  administrador. Si agregas algo a la bandeja, no vuelvas a pedir mensajes por conversación en cada consulta. Medido en producción: de 11.5 s y 204
+  consultas al abrir, a 0.05 s.
 - Tabla de auditoría de respuestas: `pos_chat_replies` (en `pos_umbra`; guarda `cliente_telefono`, rol, contenido, estado). Auditoría de fallos: `pos_bot_fallos_auditoria`.
 - `CHAT_SEND_ALLOWLIST` limita envíos reales; **en producción sigue limitado al número de prueba**. Solo el dueño decide abrirlo (`--abrir-envios`).
 - Detección actual de «necesita atención» (`detectAttention`): mensaje del cliente que pide asesor (patrones) o acuse del bot («recibimos tu solicitud/queja/apelación», «no pude enviar tu solicitud al asesor»). Se apaga con la primera respuesta humana no privada ni fallida. Motivos: `asesor`, `problema`, `queja`, `apelacion`. **No** cubre «llego 5 min tarde» (ver etapa 4).

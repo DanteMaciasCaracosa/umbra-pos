@@ -676,3 +676,191 @@ test('el cliente de Chatwoot manda el token en el encabezado y publica como agen
   const unconfigured = createChatwootClient({ baseUrl: 'http://x', accountId: 1, token: '' })
   await assert.rejects(unconfigured.listMessages(1), (error) => error.status === 503)
 })
+
+// ---- Bandeja rápida ----
+// Chatwoot ficticio con muchas conversaciones, reloj que avanza y cuenta de llamadas.
+function busyChatwoot(total = 30, { delay = 0 } = {}) {
+  const clock = { t: T0 }
+  const conversations = new Map()
+  const counts = { listConversations: 0, listMessages: 0, getConversation: 0, simultaneous: 0, max: 0 }
+  const phone = (id) => `+52144300${String(id).padStart(5, '0')}`
+  const say = (id, author, content, at = clock.t) => {
+    const item = conversations.get(id)
+    const created = Math.floor(at / 1000)
+    item.messages.push({
+      id: id * 1000 + item.messages.length + 1,
+      content,
+      message_type: author === 'cliente' ? 0 : 1,
+      created_at: created,
+      private: false,
+      content_attributes: author === 'bot' ? { umbra_bot: true } : {},
+      sender: author === 'cliente'
+        ? { id, name: `Cliente ${id}`, type: 'contact', phone_number: phone(id) }
+        : author === 'bot' ? { id: 1, name: 'UMBRA Bot', type: 'agent_bot' } : { id: 9, name: 'Equipo POS', type: 'user' },
+    })
+    item.last_activity_at = created
+    return item.messages.at(-1)
+  }
+  for (let id = 1; id <= total; id++) {
+    conversations.set(id, { id, inbox_id: 14, can_reply: true, status: 'open', messages: [], last_activity_at: 0,
+      meta: { channel: 'Channel::Whatsapp', sender: { name: `Cliente ${id}`, phone_number: phone(id) } } })
+    say(id, 'cliente', 'hola', T0 - (id + 5) * 60 * 1000)
+    say(id, 'bot', '¿Qué necesitas hacer?', T0 - (id + 5) * 60 * 1000 + 5000)
+  }
+  const track = async (name, value) => {
+    counts[name]++
+    counts.max = Math.max(counts.max, ++counts.simultaneous)
+    await new Promise((resolve) => { setTimeout(resolve, delay) })
+    counts.simultaneous--
+    return structuredClone(value())
+  }
+  const view = ({ messages, ...conversation }) => ({ ...conversation, last_non_activity_message: messages.at(-1) })
+  const chatwoot = {
+    fail: false,
+    async listConversations({ page }) {
+      if (chatwoot.fail) throw new Error('Chatwoot caído')
+      return track('listConversations', () => [...conversations.values()]
+        .sort((a, b) => b.last_activity_at - a.last_activity_at).slice((page - 1) * 25, page * 25).map(view))
+    },
+    async listMessages(id, { before } = {}) {
+      if (chatwoot.fail) throw new Error('Chatwoot caído')
+      return track('listMessages', () => conversations.get(id).messages.filter((item) => !before || item.id < before).slice(-20))
+    },
+    async getConversation(id) { return track('getConversation', () => view(conversations.get(id))) },
+    async getContact(id) { return { id, phone_number: phone(id) } },
+    async searchContacts() { return [] },
+    async contactConversations(id) { return [view(conversations.get(Number(id)))] },
+    async sendAgentMessage(id, content) { return structuredClone(say(id, 'equipo', content)) },
+  }
+  const reads = new Map()
+  const marks = new Map()
+  const clientesPool = { async query(sql, params) {
+    if (/FROM usuarios_chatbot/.test(sql)) {
+      return { rows: [].concat(params[0]).map((key) => ({ telefono: `+521${key}`, nombre: `Cliente ${Number(key.slice(-5))}`, id_chatwoot: String(Number(key.slice(-5))) })) }
+    }
+    return { rows: [] }
+  } }
+  const pool = { async query(sql, params) {
+    if (/INSERT INTO pos_chat_lecturas/.test(sql)) { reads.set(Number(params[1]), params[2]); return { rows: [] } }
+    if (/FROM pos_chat_lecturas/.test(sql)) return { rows: params[1].filter((id) => reads.has(id)).map((id) => ({ conversation_id: id, leido_hasta_msg_id: reads.get(id) })) }
+    if (/INSERT INTO pos_chat_atendidas/.test(sql)) { marks.set(Number(params[0]), { atendida_en: new Date(clock.t).toISOString(), deshecha_en: null }); return { rows: [] } }
+    if (/FROM pos_chat_atendidas/.test(sql)) return { rows: [].concat(params[0]).filter((id) => marks.has(Number(id))).map((id) => ({ conversation_id: id, ...marks.get(Number(id)) })) }
+    if (/INSERT INTO pos_chat_replies/.test(sql)) return { rows: [{ id: 1 }] }
+    return { rows: [] }
+  } }
+  const chat = createChatService({ chatwoot, clientesPool, pool, inboxId: 14, now: () => clock.t, logger: { error() {} } })
+  const reset = () => { for (const key of Object.keys(counts)) counts[key] = 0 }
+  return { chat, chatwoot, clock, counts, say, phone, reset, conversations, wait: (ms) => { clock.t += ms } }
+}
+
+test('la bandeja no vuelve a pedir los mensajes de conversaciones sin actividad', async () => {
+  const w = busyChatwoot()
+  const first = await w.chat.inbox({ role: 'admin' })
+  assert.equal(first.items.length, 25)
+  assert.equal(w.counts.listMessages, 25)
+  w.reset(); w.wait(8000)
+  const second = await w.chat.inbox({ role: 'admin', fresh: true })
+  assert.deepEqual(w.counts, { ...w.counts, listConversations: 1, listMessages: 0 })
+  assert.deepEqual(second.items, first.items)
+  w.say(20, 'cliente', 'quiero hablar con un asesor'); w.reset(); w.wait(8000)
+  const third = await w.chat.inbox({ role: 'admin', fresh: true })
+  assert.equal(w.counts.listMessages, 1, 'solo relee la que tuvo actividad')
+  assert.equal(third.items[0].conversationId, 20)
+  assert.equal(third.items[0].lastMessage.text, 'quiero hablar con un asesor')
+  assert.equal(third.items[0].attention.reason, 'asesor')
+})
+
+test('al entrar contesta al instante con lo último conocido, avisa que se actualiza y la siguiente ya trae lo nuevo', async () => {
+  const w = busyChatwoot(30, { delay: 5 })
+  await w.chat.inbox({ role: 'admin' })
+  w.wait(60 * 1000); w.say(7, 'cliente', 'ya voy para allá'); w.reset()
+  const instant = await w.chat.inbox({ role: 'admin' })
+  assert.equal(instant.actualizando, true)
+  assert.equal(w.counts.listMessages, 0)
+  assert.equal(instant.items.length, 25)
+  const updated = await w.chat.inbox({ role: 'admin', fresh: true })
+  assert.equal(updated.actualizando, undefined)
+  assert.equal(updated.items[0].conversationId, 7)
+  assert.equal(updated.items[0].lastMessage.text, 'ya voy para allá')
+  assert.equal(w.counts.listConversations, 1, 'comparte la lectura que ya iba en camino')
+  w.wait(6 * 60 * 1000)
+  assert.equal((await w.chat.inbox({ role: 'admin' })).actualizando, undefined, 'lo muy viejo no se muestra: espera la lista nueva')
+})
+
+test('la bandeja y el contador abiertos a la vez no leen dos veces la misma conversación ni saturan Chatwoot', async () => {
+  const w = busyChatwoot(120, { delay: 1 })
+  await Promise.all([w.chat.inbox({ role: 'admin' }), w.chat.attentionSummary(), w.chat.inbox({ role: 'admin', filter: 'sin-leer' })])
+  assert.equal(w.counts.listMessages, 100, 'una lectura por conversación')
+  assert.equal(w.counts.listConversations, 4)
+  assert.ok(w.counts.max <= 13, `llamadas simultáneas: ${w.counts.max}`)
+  w.reset(); w.wait(20 * 1000)
+  await w.chat.attentionSummary()
+  assert.deepEqual([w.counts.listConversations, w.counts.listMessages], [1, 0])
+})
+
+test('el contador no pierde avisos cuando la conversación baja de la página 1 a la 2', async () => {
+  const w = busyChatwoot(60)
+  w.say(25, 'cliente', 'quiero hablar con un asesor', T0 - 30 * 60 * 1000 + 6000)
+  assert.deepEqual((await w.chat.attentionSummary()).items.map((item) => item.conversationId), [25])
+  for (let step = 1; step <= 10; step++) {
+    w.wait(20 * 1000); w.say(30 + step, 'cliente', 'hola de nuevo')
+    assert.deepEqual((await w.chat.attentionSummary()).items.map((item) => item.conversationId), [25], `vuelta ${step}`)
+  }
+})
+
+test('leer un chat y marcarlo como atendido se refleja en la siguiente consulta, sin esperar a Chatwoot', async () => {
+  const w = busyChatwoot()
+  w.say(3, 'cliente', 'quiero hablar con un asesor')
+  const item = async () => (await w.chat.inbox({ role: 'admin' })).items.find(({ conversationId }) => conversationId === 3)
+  assert.equal((await item()).unread, true)
+  await w.chat.getChat(w.phone(3), { role: 'admin' })
+  assert.equal((await item()).unread, false)
+  assert.equal((await item()).attention.needsAttention, true)
+  w.wait(1000); await w.chat.markConversationAttended(3, { role: 'admin' }); w.reset()
+  assert.equal((await item()).attention.needsAttention, false)
+  assert.equal((await item()).markedAttended, true)
+  assert.equal(w.counts.listMessages, 0)
+  assert.equal((await w.chat.attentionSummary()).count, 0)
+})
+
+test('al responder desde el POS la bandeja vuelve a leer esa conversación en ese momento', async () => {
+  const w = busyChatwoot()
+  await w.chat.inbox({ role: 'admin' })
+  await w.chat.sendReply({ telefono: w.phone(9), content: 'Te esperamos', role: 'admin' })
+  const [top] = (await w.chat.inbox({ role: 'admin' })).items
+  assert.equal(top.conversationId, 9)
+  assert.equal(top.lastMessage.text, 'Te esperamos')
+  assert.equal(top.attended, true)
+})
+
+test('si WhatsApp rechaza un mensaje segundos después, la bandeja deja de contarlo como respondido', async () => {
+  const w = busyChatwoot()
+  w.wait(10 * 60 * 1000)
+  const sent = w.say(4, 'equipo', 'Hola, te ayudo')
+  const attended = async () => (await w.chat.inbox({ role: 'admin', fresh: true })).items.find(({ conversationId }) => conversationId === 4).attended
+  assert.equal(await attended(), true)
+  sent.status = 'failed'; w.wait(8000)
+  assert.equal(await attended(), false)
+  w.wait(2 * 60 * 1000); await attended(); w.reset(); w.wait(8000); await attended()
+  assert.equal(w.counts.listMessages, 0, 'pasado un minuto ya no se vuelve a preguntar')
+})
+
+test('si Chatwoot se cae, la bandeja sigue mostrando lo último y se recupera sola', async () => {
+  const w = busyChatwoot()
+  await w.chat.inbox({ role: 'admin' })
+  w.wait(30 * 1000); w.chatwoot.fail = true
+  assert.equal((await w.chat.inbox({ role: 'admin' })).items.length, 25)
+  await assert.rejects(w.chat.inbox({ role: 'admin', fresh: true }))
+  w.chatwoot.fail = false; w.say(12, 'cliente', 'sigues ahí?')
+  assert.equal((await w.chat.inbox({ role: 'admin', fresh: true })).items[0].conversationId, 12)
+})
+
+test('adelantar la lectura deja lista la primera entrada y se puede detener', async () => {
+  const w = busyChatwoot(40)
+  const stop = w.chat.keepWarm({ everyMs: 20, startMs: 0 })
+  await new Promise((resolve) => { setTimeout(resolve, 120) })
+  stop(); w.reset(); w.wait(20 * 1000)
+  const result = await w.chat.inbox({ role: 'admin' })
+  assert.equal(result.items.length, 25)
+  assert.equal(w.counts.listMessages, 0)
+})
