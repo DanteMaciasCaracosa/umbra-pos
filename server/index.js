@@ -1,3 +1,6 @@
+import {
+  CAJA_SCHEMA_SQL, centavos, createCajaService, registerCajaRoutes,
+} from './caja.js'
 import express from 'express'
 import cors from 'cors'
 import pkg from 'pg'
@@ -18,15 +21,11 @@ import {
   appendTicketToDailyRecord,
   normalizeTicketParticipants,
   replaceTicketInState,
-  validateTicketParticipantState,
 } from './ticket-participants.js'
 import {
-  mergeManagerPosState,
-  preserveMissingBarberMetadata,
   redactPosStateForManager,
   removeTicketsByIdFromPosState,
   stripBarberAssignmentsFromPosState,
-  isPosStateResetEpochCurrent,
 } from './pos-state.js'
 import {
   canCorrectAttendanceForRole,
@@ -381,6 +380,7 @@ async function initDb(retries = 10) {
         CREATE INDEX IF NOT EXISTS no_show_appeal_initiations_cliente_created_idx
           ON no_show_appeal_initiations (cliente_telefono, initiated_at DESC);
       `)
+      await pool.query(CAJA_SCHEMA_SQL)
       await pool.query(CHAT_SCHEMA_SQL)
       await pool.query(AUDIT_SCHEMA_SQL)
       await pool.query(AI_SCHEMA_SQL)
@@ -486,53 +486,7 @@ function dateKeyMexico(value = new Date()) {
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
-function validateExpenseState(state) {
-  for (const [date, record] of Object.entries(state || {})) {
-    if (!record || typeof record !== 'object' || Array.isArray(record)) {
-      return `El registro de ${date} no tiene un formato válido.`
-    }
-    if (record.expenses !== undefined && record.expenses !== null && !Array.isArray(record.expenses)) {
-      return `Los gastos de ${date} no tienen un formato válido.`
-    }
-    const expenseIds = new Set()
-    for (const expense of Array.isArray(record.expenses) ? record.expenses : []) {
-      const id = String(expense?.id || '').trim()
-      const amount = Number(expense?.amount)
-      if (!id || expenseIds.has(id)) return `Hay un ID de gasto vacío o repetido en ${date}.`
-      if (!Number.isFinite(amount) || amount < 0) return `El monto de un gasto de ${date} no es válido.`
-      if (expense.date && expense.date !== date) return `La fecha de un gasto no coincide con ${date}.`
-      if (expense.affectedWorkers !== undefined && expense.affectedWorkers !== null
-          && !Array.isArray(expense.affectedWorkers)) return `La asignación de un gasto de ${date} no es válida.`
-      const workers = Array.isArray(expense.affectedWorkers) ? expense.affectedWorkers : []
-      if (workers.some((worker) => ![...BARBER_IDS, 'UMBRA'].includes(worker))
-          || new Set(workers).size !== workers.length) {
-        return `La asignación de un gasto de ${date} contiene una entidad inválida o repetida.`
-      }
-      expenseIds.add(id)
-    }
-  }
-  return null
-}
 
-function normalizeClosingTotals(state) {
-  for (const [date, record] of Object.entries(state || {})) {
-    if (record.closingCash === undefined || record.closingCash === null) continue
-    const closingCash = Number(record.closingCash)
-    if (!Number.isFinite(closingCash) || closingCash < 0) return `El total contado de ${date} no es válido.`
-    const totalSales = (Array.isArray(record.tickets) ? record.tickets : []).reduce((sum, ticket) => {
-      const amounts = calculateTicketAmounts(
-        Array.isArray(ticket?.items) ? ticket.items : [],
-        Array.isArray(ticket?.products) ? ticket.products : [],
-        Number(ticket?.tip || 0), date,
-      )
-      return sum + amounts.total
-    }, 0)
-    const roundedCash = Math.round((closingCash + Number.EPSILON) * 100) / 100
-    record.closingCash = roundedCash
-    record.discrepancy = Math.round((roundedCash - totalSales + Number.EPSILON) * 100) / 100
-  }
-  return null
-}
 
 async function addVisitRegistrationMetadata(state) {
   const result = await pool.query(
@@ -564,19 +518,7 @@ async function addVisitRegistrationMetadata(state) {
   }]))
 }
 
-function stableJson(value) {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(',')}}`
-  }
-  return JSON.stringify(value)
-}
 
-function visitTicketSignature(ticket) {
-  const value = { ...ticket }
-  for (const key of ['registeredBy', 'registeredAt', 'barberId', 'barberAssignmentHidden']) delete value[key]
-  return stableJson(value)
-}
 
 function findTicketInState(state, ticketId) {
   for (const record of Object.values(state || {})) {
@@ -587,38 +529,6 @@ function findTicketInState(state, ticketId) {
   return null
 }
 
-async function validateVisitCorrections(state, role) {
-  const visits = await pool.query(
-    `SELECT ticket_id, appointment_id::text AS appointment_id, registered_by, ticket_data
-     FROM pos_visits WHERE voided_at IS NULL`
-  )
-  if (!visits.rows.length) return ''
-  const appointmentIds = [...new Set(visits.rows.map((row) => row.appointment_id).filter(Boolean))]
-  const statuses = new Map()
-  if (appointmentIds.length) {
-    const appointments = await clientesPool.query(
-      `SELECT id::text AS id, status_cita FROM citas WHERE id = ANY($1::bigint[])`, [appointmentIds]
-    )
-    appointments.rows.forEach((row) => statuses.set(row.id, row.status_cita))
-  }
-  for (const visit of visits.rows) {
-    const current = visit.ticket_data || {}
-    const incoming = findTicketInState(state, visit.ticket_id)
-    if (!incoming) return 'Deshaz la visita desde Historial para conservar el registro de auditoría.'
-    if (visitTicketSignature(current) === visitTicketSignature(incoming)) continue
-    if (visit.appointment_id && !['pendiente', 'finalizada'].includes(statuses.get(visit.appointment_id))) {
-      return 'La cita ya no admite correcciones.'
-    }
-    if (!canEditRegisteredVisitForRole(
-      role,
-      visit.registered_by,
-      Boolean(visit.appointment_id || incoming.appointmentId),
-    )) {
-      return 'Solo puedes corregir visitas que registraste tú.'
-    }
-  }
-  return ''
-}
 
 async function correctNoShowAppointmentInTransaction(client, cita, role, ticketId, correctionReason) {
   const userResult = await client.query(
@@ -1500,10 +1410,19 @@ app.post('/api/auth', async (req, res) => {
   return res.status(401).json({ error: 'PIN incorrecto.' })
 })
 
+const cajaService = createCajaService({
+  pool,
+  prepararEstado: async (state, role) => {
+    const data = await addVisitRegistrationMetadata(state)
+    return role === 'gerente' ? redactPosStateForManager(data) : data
+  },
+})
+
 app.get('/api/state', requireAdmin, managerHoursGuard, sanitizeManagerResponse, async (req, res) => {
   try {
     const result = await pool.query('SELECT data, reset_epoch FROM pos_state WHERE id = 1')
-    let data = await addVisitRegistrationMetadata(result.rows[0]?.data ?? {})
+    const state = await cajaService.cerrarPendientes(result.rows[0]?.data ?? {})
+    let data = await addVisitRegistrationMetadata(state)
     if (req.adminRol === 'gerente') data = redactPosStateForManager(data)
     res.set('x-pos-reset-epoch', String(result.rows[0]?.reset_epoch ?? 0))
     res.json(data)
@@ -1513,80 +1432,20 @@ app.get('/api/state', requireAdmin, managerHoursGuard, sanitizeManagerResponse, 
   }
 })
 
+// Solo lo usan las pantallas abiertas con la versión anterior. Ya no reemplaza la caja: rescata lo nuevo y pide recargar.
 app.put('/api/state', requireAdmin, managerHoursGuard, sanitizeManagerRequest, sanitizeManagerResponse, async (req, res) => {
   try {
-    let data = req.body ?? {}
+    const data = req.body ?? {}
     if (typeof data !== 'object' || Array.isArray(data)) {
       return res.status(400).json({ error: 'El cuerpo debe ser un objeto JSON' })
     }
-
-    // El gerente opera tickets y cierres, pero no recibe ni modifica gastos o
-    // atribuciones individuales históricas; conserva los participantes de servicio.
-    const current = await pool.query('SELECT data FROM pos_state WHERE id = 1')
-    const prevData = current.rows[0]?.data ?? {}
-    if (req.adminRol === 'gerente') data = mergeManagerPosState(prevData, data)
-    data = preserveMissingBarberMetadata(prevData, data)
-    const voidedVisits = await pool.query('SELECT ticket_id FROM pos_visits WHERE voided_at IS NOT NULL')
-    data = removeTicketsByIdFromPosState(data, new Set(voidedVisits.rows.map((row) => String(row.ticket_id))))
-    data = stripBarberAssignmentsFromPosState(data)
-    const barberSelectionError = validateTicketParticipantState(data)
-    if (barberSelectionError) return res.status(400).json({ error: barberSelectionError })
-    const expenseError = validateExpenseState(data)
-    if (expenseError) return res.status(400).json({ error: expenseError })
-    const closingError = normalizeClosingTotals(data)
-    if (closingError) return res.status(400).json({ error: closingError })
-    const correctionError = await validateVisitCorrections(data, req.adminRol)
-    if (correctionError) return res.status(409).json({ error: correctionError })
-
-    const client = await pool.connect()
-    try {
-      await client.query('BEGIN')
-      const epochResult = await client.query('SELECT reset_epoch FROM pos_state WHERE id=1 FOR UPDATE')
-      const resetEpoch = Number(epochResult.rows[0]?.reset_epoch ?? 0)
-      if (!isPosStateResetEpochCurrent(req.headers['x-pos-reset-epoch'], resetEpoch)) {
-        await client.query('ROLLBACK')
-        return res.status(409).json({
-          code: 'STATE_RESET',
-          error: 'Caja se reinició en otra sesión. Recarga para cargar los datos actuales.',
-        })
-      }
-      const serialized = JSON.stringify(data)
-      await client.query(
-        `UPDATE pos_state SET data=$1::jsonb, updated_at=now() WHERE id=1`,
-        [serialized]
-      )
-      await client.query(
-        `WITH ticket_rows AS (
-           SELECT entry.key AS visit_date, ticket.value AS ticket
-           FROM jsonb_each($1::jsonb) AS entry
-           CROSS JOIN LATERAL jsonb_array_elements(COALESCE(entry.value->'tickets', '[]'::jsonb)) AS ticket(value)
-           WHERE NULLIF(ticket.value->>'id', '') IS NOT NULL
-         )
-          UPDATE pos_visits visit
-          SET visit_date=ticket_rows.visit_date::date,
-             appointment_id=COALESCE(visit.appointment_id, NULLIF(ticket_rows.ticket->>'appointmentId', '')::bigint),
-             client_phone=COALESCE(NULLIF(ticket_rows.ticket->>'clientPhone', ''), visit.client_phone),
-             client_name=COALESCE(NULLIF(ticket_rows.ticket->>'clientName', ''), visit.client_name),
-             ticket_data=ticket_rows.ticket
-          FROM ticket_rows
-          WHERE visit.ticket_id=ticket_rows.ticket->>'id'
-            AND visit.voided_at IS NULL
-           AND (visit.ticket_data IS DISTINCT FROM ticket_rows.ticket
-             OR visit.visit_date IS DISTINCT FROM ticket_rows.visit_date::date)`,
-        [serialized]
-      )
-      await client.query('COMMIT')
-      res.set('x-pos-reset-epoch', String(resetEpoch))
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => {})
-      throw err
-    } finally {
-      client.release()
-    }
-    res.json({ ok: true })
+    const result = await cajaService.rescatar(req.adminRol, req.headers['x-pos-reset-epoch'], data)
+    if (result.error) return res.status(result.status).json({ code: result.code, error: result.error })
+    res.set('x-pos-reset-epoch', String(result.epoch))
+    return res.json({ ok: true })
   } catch (err) {
     console.error('PUT /api/state error:', err.message)
-    res.status(500).json({ error: 'No se pudo guardar el estado' })
+    return res.status(500).json({ error: 'No se pudo guardar el estado' })
   }
 })
 
@@ -1654,6 +1513,8 @@ app.post('/webhooks/chatwoot/:token', createChatwootWebhookHandler({
 
 // Fallos del bot (solo administrador): lee el monitor de n8n y cambia el estado de los casos.
 registerBotFallosRoutes(router, createBotFallosService({ clientesPool, pool }))
+
+registerCajaRoutes(router, cajaService)
 
 router.post('/reset-state', async (req, res) => {
   if (req.adminRol !== 'admin') return res.status(403).json({error: 'Solo admin puede reiniciar Caja.'})
@@ -2504,7 +2365,7 @@ router.post('/citas/:id/corregir-asistencia', async (req, res) => {
           const total = (record.tickets || []).reduce((sum, ticket) => (
             sum + calculateTicketAmounts(ticket.items || [], ticket.products || [], ticket.tip || 0, recordDate).total
           ), 0)
-          record.discrepancy = Number(previousRecord.closingCash) - total
+          record.discrepancy = centavos(Number(previousRecord.closingCash) - total)
         }
         await posClient.query(
           `UPDATE pos_state SET data=$1::jsonb, updated_at=now() WHERE id=1`,
@@ -2533,7 +2394,7 @@ router.post('/citas/:id/corregir-asistencia', async (req, res) => {
         const total = nextRecord.tickets.reduce((sum, ticket) => (
           sum + calculateTicketAmounts(ticket.items || [], ticket.products || [], ticket.tip || 0, date).total
         ), 0)
-        nextRecord.discrepancy = Number(nextRecord.closingCash) - total
+        nextRecord.discrepancy = centavos(Number(nextRecord.closingCash) - total)
       }
       const nextState = {...state, [date]: nextRecord}
       await posClient.query(
@@ -2807,7 +2668,7 @@ router.post('/visitas', async (req, res) => {
     return res.status(400).json({ error: 'El ticket debe conservar al menos un servicio, producto o propina.' })
   }
   const itemsNormalized = items.map((item) => ({ serviceId: item.serviceId, quantity: Number(item.quantity) }))
-  const productsNormalized = products.map((product) => ({ ...product, amount: Number(product.amount) }))
+  const productsNormalized = products.map((product) => ({ ...product, amount: centavos(product.amount) }))
   const totals = calculateTicketAmounts(itemsNormalized, productsNormalized, tip, date)
   const participantResult = normalizeTicketParticipants(
     input.participatingBarbers, date, itemsNormalized.length > 0
@@ -3013,6 +2874,18 @@ router.post('/visitas', async (req, res) => {
       return res.status(409).json({ error: 'La caja de ese día está cerrada.' })
     }
     const previousTickets = Array.isArray(previousRecord.tickets) ? previousRecord.tickets : []
+    const repeated = appointmentId === null
+      ? previousTickets.find((ticket) => String(ticket.id) === ticketId && !ticket.appointmentId) : null
+    if (repeated) {
+      await posClient.query('ROLLBACK')
+      posTransactionOpen = false
+      const same = Number(repeated.total) === visitTicket.total && Number(repeated.tip || 0) === visitTicket.tip
+        && JSON.stringify((repeated.items || []).map((item) => [item.serviceId, Number(item.quantity)]))
+          === JSON.stringify(itemsNormalized.map((item) => [item.serviceId, item.quantity]))
+      return same
+        ? res.json({ ok: true, alreadyRegistered: true, ticket: repeated })
+        : res.status(409).json({ error: 'Este ticket ya se había guardado con otros datos. Revísalo en la lista y corrígelo ahí.' })
+    }
     if (previousTickets.some((ticket) => String(ticket.id) === ticketId ||
         appointmentId !== null && Number(ticket.appointmentId) === appointmentId)) {
       await posClient.query('ROLLBACK')
@@ -3047,7 +2920,7 @@ router.post('/visitas', async (req, res) => {
       const total = nextRecord.tickets.reduce((sum, ticket) => (
         sum + calculateTicketAmounts(ticket.items || [], ticket.products || [], ticket.tip || 0, date).total
       ), 0)
-      nextRecord.discrepancy = Number(nextRecord.closingCash) - total
+      nextRecord.discrepancy = centavos(Number(nextRecord.closingCash) - total)
     }
     const nextState = { ...state, [date]: nextRecord }
     await posClient.query(
@@ -3204,7 +3077,7 @@ router.put('/visitas/:ticketId', async (req, res) => {
       return res.status(400).json({ error: 'Los servicios del ticket no son válidos.' })
     }
     const normalizedItems = items.map((item) => ({ serviceId: item.serviceId, quantity: Number(item.quantity) }))
-    const normalizedProducts = products.map((item) => ({ ...item, amount: Number(item.amount) }))
+    const normalizedProducts = products.map((item) => ({ ...item, amount: centavos(item.amount) }))
     const totals = calculateTicketAmounts(normalizedItems, normalizedProducts, tip, currentDate)
     const participantFallback = currentTicket.participatingBarbers
     const participantResult = normalizeTicketParticipants(
@@ -3249,7 +3122,7 @@ router.put('/visitas/:ticketId', async (req, res) => {
       const total = targetRecord.tickets.reduce((sum, ticket) => (
         sum + calculateTicketAmounts(ticket.items || [], ticket.products || [], ticket.tip || 0, currentDate).total
       ), 0)
-      targetRecord.discrepancy = Number(targetRecord.closingCash) - total
+      targetRecord.discrepancy = centavos(Number(targetRecord.closingCash) - total)
     }
     await client.query('UPDATE pos_state SET data=$1::jsonb, updated_at=now() WHERE id=1', [JSON.stringify(nextState)])
     if (visit) {
@@ -3384,7 +3257,7 @@ router.delete('/visitas/:ticketId', async (req, res) => {
       const total = (record.tickets || []).reduce((sum, ticket) => (
         sum + calculateTicketAmounts(ticket.items || [], ticket.products || [], ticket.tip || 0, date).total
       ), 0)
-      record.discrepancy = Number(previousRecord.closingCash) - total
+      record.discrepancy = centavos(Number(previousRecord.closingCash) - total)
     }
     await client.query(
       `UPDATE pos_state SET data=$1::jsonb, updated_at=now() WHERE id=1`,

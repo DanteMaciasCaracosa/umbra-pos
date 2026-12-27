@@ -70,6 +70,12 @@ const ROLE_PERMISSIONS = Object.freeze({
 // aquí; una ruta nueva sin clasificación queda cerrada para el gerente.
 export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'POST', path: '/reset-state' },
+  { method: 'POST', path: '/caja/cambios', managerPermission: PERMISSIONS.VISIT_CREATE },
+  { method: 'POST', path: '/caja/cierre', managerPermission: PERMISSIONS.VISIT_CREATE },
+  { method: 'POST', path: '/caja/reabrir', managerPermission: PERMISSIONS.VISIT_EDIT },
+  { method: 'POST', path: '/caja/gastos' },
+  { method: 'PUT', path: '/caja/gastos/:gastoId' },
+  { method: 'DELETE', path: '/caja/gastos/:gastoId' },
   { method: 'GET', path: '/waitlist', managerPermission: PERMISSIONS.WAITLIST_READ },
   { method: 'GET', path: '/clientes' },
   { method: 'GET', path: '/clientes/:telefono' },

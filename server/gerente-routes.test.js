@@ -7,7 +7,7 @@ import { ADMIN_ROUTE_POLICIES, isAdminRouteAllowed } from './auth.js'
 import { createAdminRouteGuard } from './gerente-access.js'
 
 const directory = path.dirname(fileURLToPath(import.meta.url))
-const routeSources = ['index.js', 'chat-routes.js', 'ai-routes.js', 'bot-fallos-routes.js']
+const routeSources = ['index.js', 'chat-routes.js', 'ai-routes.js', 'bot-fallos-routes.js', 'caja.js']
 
 async function declaredRoutes() {
   const declarations = []

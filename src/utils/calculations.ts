@@ -230,17 +230,18 @@ export const calculateDailyEarnings = (
     const retainedPercent = isNewModel
       ? 100 - getBarberKeepPercent(barber, ticketDate)
       : (OLD_BARBER_RETAINED_PERCENT[barber] ?? 0)
-    const deductions = serviceShare * (retainedPercent / 100)
+    // El pago del día se redondea a centavos: la semana y el mes son la suma exacta de lo que se pagó cada día.
+    const deductions = roundMoney(serviceShare * (retainedPercent / 100))
     const lateDeductions = lateByBarber[barber] || 0
     const tipsShare = tipsByBarber[barber] || 0
     earnings[barber] = {
       barber,
-      grossEarnings: serviceShare + tipsShare,
+      grossEarnings: roundMoney(serviceShare + tipsShare),
       retainedPercent,
       deductions,
       lateDeductions,
-      umbraGenerated: deductions + lateDeductions,
-      netEarnings: serviceShare - deductions + tipsShare - lateDeductions,
+      umbraGenerated: roundMoney(deductions + lateDeductions),
+      netEarnings: roundMoney(serviceShare - deductions + tipsShare - lateDeductions),
     }
   })
 
@@ -340,7 +341,7 @@ export const calculateFinancialSummary = (
   summary.managerGrossUtility = roundMoney(summary.totalIncome - summary.barberPayout)
   summary.ownerUtility = roundMoney(summary.totalIncome - summary.expenses - summary.barberPayout)
   summary.averageTicket = summary.ticketCount > 0
-    ? roundMoney(summary.totalIncome / summary.ticketCount)
+    ? Math.round(Math.round(summary.totalIncome * 100) / summary.ticketCount) / 100
     : 0
 
   return summary

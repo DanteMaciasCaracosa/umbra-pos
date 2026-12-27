@@ -135,17 +135,17 @@ function calculateDailyFinance(record, date, retardos) {
       ? 100 - getBarberKeepPercent(barber, date)
       : (OLD_BARBER_RETAINED_PERCENT[barber] || 0)
     const serviceShare = servicesByBarber[barber] || 0
-    const deductions = serviceShare * retainedPercent / 100
+    const deductions = roundMoney(serviceShare * retainedPercent / 100)
     const lateDeductions = lateByBarber[barber] || 0
     const tipsShare = tipsByBarber[barber] || 0
     barbers[barber] = {
       barber,
-      grossEarnings: serviceShare + tipsShare,
+      grossEarnings: roundMoney(serviceShare + tipsShare),
       retainedPercent,
       deductions,
       lateDeductions,
-      umbraGenerated: deductions + lateDeductions,
-      netEarnings: serviceShare - deductions + tipsShare - lateDeductions,
+      umbraGenerated: roundMoney(deductions + lateDeductions),
+      netEarnings: roundMoney(serviceShare - deductions + tipsShare - lateDeductions),
     }
   }
 
@@ -234,7 +234,8 @@ export function calculateFinancialSummary(records, retardos = [], from, to) {
   summary.barberPayout = roundMoney(Object.values(summary.barbers).reduce((sum, item) => sum + item.netEarnings, 0))
   summary.managerGrossUtility = roundMoney(summary.totalIncome - summary.barberPayout)
   summary.ownerUtility = roundMoney(summary.totalIncome - summary.expenses - summary.barberPayout)
-  summary.averageTicket = summary.ticketCount ? roundMoney(summary.totalIncome / summary.ticketCount) : 0
+  summary.averageTicket = summary.ticketCount
+    ? Math.round(Math.round(summary.totalIncome * 100) / summary.ticketCount) / 100 : 0
   return summary
 }
 

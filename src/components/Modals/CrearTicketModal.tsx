@@ -3,7 +3,8 @@ import { ChevronDown, Minus, Plus, X } from 'lucide-react'
 import { Ticket, CitaAdmin, BarberId } from '../../types'
 import { SERVICES_LIST, calculateTicketTotals, getBarbersForDate, getServicePrice, normalizeBarberSelection } from '../../utils/calculations'
 import { createFixedProductLine, getProductQuantity } from '../../utils/productCatalog'
-import { createRecordId, formatCurrency, formatDateFull, formatNumberInput, formatTime, getLocalDateKey, parseMoneyInput } from '../../utils/formatting'
+import { createRecordId, formatCurrency, formatDateFull, formatTime, getLocalDateKey, montoATexto, montoTecleado } from '../../utils/formatting'
+import { CampoDinero } from '../CampoDinero'
 import { esAdmin } from '../../utils/adminAuth'
 
 interface CrearTicketModalProps {
@@ -45,7 +46,10 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
   const [showBarbers, setShowBarbers] = useState(false)
   const [applyBarbersToDay, setApplyBarbersToDay] = useState(false)
   const [powderQuantity, setPowderQuantity] = useState(0)
-  const [tip, setTip] = useState(0)
+  const [tipText, setTipText] = useState('')
+  const tip = montoTecleado(tipText) || 0
+  // El mismo identificador en todos los intentos: si se perdió la respuesta, volver a guardar no cobra dos veces.
+  const [nuevoId] = useState(createRecordId)
   const [notes, setNotes] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -63,7 +67,7 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
       })
       setSelectedServices(services)
       // Cargar propina y notas
-      setTip(editingTicket.tip)
+      setTipText(montoATexto(editingTicket.tip))
       setNotes(editingTicket.notes || '')
     }
   }, [editingTicket, initialBarbers, selectionKey])
@@ -103,7 +107,7 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
 
     const now = new Date().toISOString()
     const ticket: Ticket = {
-      id: editingTicket?.id || createRecordId(),
+      id: editingTicket?.id || nuevoId,
       date: calculationDate,
       timestamp: editingTicket?.timestamp || (appointment?.status_cita === 'inasistencia' ? appointment.inicio : now),
       items,
@@ -308,16 +312,12 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-lg">
                 $
               </span>
-              <input
-                type="text"
-                inputMode="decimal"
-                 value={tip > 0 ? formatNumberInput(String(tip)) : ''}
-                 onChange={(e) => {
-                   const num = parseMoneyInput(e.target.value)
-                   setTip(num || 0)
-                }}
-                className="w-full pl-8 pr-4 py-3 bg-white border-2 border-gray-300 rounded-2xl text-black placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-black font-semibold text-lg"
+              <CampoDinero
+                value={tipText}
+                onChange={setTipText}
+                etiqueta="Propina"
                 placeholder="0"
+                className="w-full pl-8 pr-4 py-3 bg-white border-2 border-gray-300 rounded-2xl text-black placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-black font-semibold text-lg"
               />
             </div>
           </div>

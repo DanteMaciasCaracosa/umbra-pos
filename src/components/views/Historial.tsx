@@ -16,8 +16,6 @@ import { RegistrarGastoModal } from '../Modals/RegistrarGastoModal'
 import { RegistrarProductoModal } from '../Modals/RegistrarProductoModal'
 import { Ticket, Expense } from '../../types'
 import { esAdmin } from '../../utils/adminAuth'
-import { getRetardos } from '../../utils/adminApi'
-import type { RetardoBarbero } from '../../types'
 import {
   calculateProductCost,
   calculateProductGrossMargin,
@@ -74,7 +72,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
     records,
     currentDate,
     closeDay,
-    updateClosingCash,
+    retardos: retardosGuardados,
     reopenDay,
     addTicket,
     updateTicket,
@@ -98,7 +96,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null)
   const [editingProductSale, setEditingProductSale] = useState<{date: string; ticket: Ticket} | null>(null)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
-  const [retardos, setRetardos] = useState<RetardoBarbero[]>([])
+  const retardos = retardosGuardados || []
   const [searchText, setSearchText] = useState('')
 
   const sortedDates = useMemo(() => {
@@ -124,16 +122,6 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
     setNavHidden(showTicketModal || showProductModal || showExpenseModal || !!reopenConfirmDate)
     return () => setNavHidden(false)
   }, [showTicketModal, showProductModal, showExpenseModal, reopenConfirmDate, setNavHidden])
-
-  useEffect(() => {
-    let cancelled = false
-    getRetardos().then(({ data }) => {
-      if (!cancelled) setRetardos(data)
-    }).catch(() => {
-      if (!cancelled) setRetardos([])
-    })
-    return () => { cancelled = true }
-  }, [])
 
   const capitalizeDate = (date: string) => {
     const texto = formatDateFull(date + 'T00:00:00')
@@ -208,19 +196,27 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
       window.alert(error instanceof Error ? error.message : 'No se pudo eliminar el registro.')
     }
   }
-  const handleSaveExpense = (expense: Expense) => {
+  const handleSaveExpense = async (expense: Expense) => {
     if (!modalDate) return
-    if (editingExpense) updateExpense(modalDate, editingExpense.id, expense)
-    else addExpense(modalDate, expense)
+    if (editingExpense) await updateExpense(modalDate, editingExpense.id, expense)
+    else await addExpense(modalDate, expense)
     setShowExpenseModal(false)
     setEditingExpense(null)
     onSaved?.()
   }
 
+  const guardar = async (movimiento: () => Promise<void>) => {
+    try {
+      await movimiento()
+      onSaved?.()
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'No se pudo guardar el cambio.')
+    }
+  }
+
   const handleDeleteExpense = (date: string, expense: Expense) => {
     if (!window.confirm(`¿Eliminar "${getExpenseDisplayName(expense)}" por ${formatCurrency(expense.amount)}?`)) return
-    deleteExpense(date, expense.id)
-    onSaved?.()
+    void guardar(() => deleteExpense(date, expense.id))
   }
 
   const handleEditClosingCash = (date: string, currentAmount: number) => {
@@ -231,8 +227,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
       window.alert('Ingresa un total contado válido, por ejemplo 1250.00.')
       return
     }
-    updateClosingCash(date, amount)
-    onSaved?.()
+    void guardar(() => closeDay(date, amount))
   }
 
   const handleCloseHistoricalDay = (date: string) => {
@@ -246,8 +241,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
       window.alert('Ingresa un total contado válido, por ejemplo 1250.00.')
       return
     }
-    closeDay(date, amount)
-    onSaved?.()
+    void guardar(() => closeDay(date, amount))
   }
 
   return (
@@ -705,9 +699,8 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
               </button>
               <button
                 onClick={() => {
-                  reopenDay(reopenConfirmDate)
+                  void guardar(() => reopenDay(reopenConfirmDate))
                   setReopenConfirmDate(null)
-                  onSaved?.()
                 }}
                 className="flex-1 py-4 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold transition-all"
               >

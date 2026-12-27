@@ -17,6 +17,7 @@ export const RegistrarProductoModal: React.FC<RegistrarProductoModalProps> = ({
   onClose, onSave, defaultDate, editingTicket,
 }) => {
   const [quantity, setQuantity] = useState(0)
+  const [nuevoId] = useState(createRecordId)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const admin = esAdmin()
@@ -44,7 +45,7 @@ export const RegistrarProductoModal: React.FC<RegistrarProductoModalProps> = ({
     }
     const now = new Date().toISOString()
     const ticket: Ticket = {
-      id: editingTicket?.id || createRecordId(),
+      id: editingTicket?.id || nuevoId,
       date,
       timestamp: editingTicket?.timestamp || now,
       items,
