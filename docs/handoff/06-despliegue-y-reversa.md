@@ -7,6 +7,15 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
+## Qué está publicado (27-dic-2026)
+- Código: rama **`produccion-20261227`** = `7c536b9` + corte a $200 (`2f61db3`) + bandeja rápida de Chats. Sin publicar en `main`: `c97d187` (diseño en
+  celular) y `1409c56` (marca gris en la agenda).
+- Se publicó **dentro de los contenedores** (`docker cp` + reinicio), porque `server/`, `.env` y `docker-compose.yml` del VPS son de root. Aguanta
+  reinicios, pero una reconstrucción desde `/var/www/pos-umbra` regresaría a la versión vieja: hay que subir antes el código de `main` y vaciar
+  `CHAT_SEND_ALLOWLIST` (ver 01).
+- Respaldos en el VPS, en `/home/admin/pos-backups/`: `p200_20261224_165212`, `envios_20261227_162028`, `chats_20261227_164416`. Para regresar Chats:
+  copiar `index.js`, `chat-service.js` y `chat-routes.js` a `pos-api:/app/`, `index.html` a `pos-umbra:/usr/share/nginx/html/` y reiniciar `pos-api`.
+
 ## Opciones disponibles (`python deploy_chat_pos.py <opción>`)
 | Opción | Qué hace | Estado |
 |---|---|---|
