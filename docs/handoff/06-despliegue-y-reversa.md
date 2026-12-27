@@ -8,12 +8,13 @@
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
 ## Qué está publicado (27-dic-2026)
-- Código: rama **`produccion-20261227`** = `7c536b9` + corte a $200 (`2f61db3`) + bandeja rápida de Chats + Agenda que se actualiza sola (`c27057f`). Sin publicar en `main`: `c97d187` (diseño en
+- Código: rama **`produccion-20261227`** = `7c536b9` + corte a $200 (`2f61db3`) + bandeja rápida de Chats + Agenda que se actualiza sola (`c27057f`) + correcciones de dinero (27-dic-2026). Sin publicar en `main`: `c97d187` (diseño en
   celular) y `1409c56` (marca gris en la agenda).
 - Se publicó **dentro de los contenedores** (`docker cp` + reinicio), porque `server/`, `.env` y `docker-compose.yml` del VPS son de root. Aguanta
   reinicios, pero una reconstrucción desde `/var/www/pos-umbra` regresaría a la versión vieja: hay que subir antes el código de `main` y vaciar
   `CHAT_SEND_ALLOWLIST` (ver 01).
-- Respaldos en el VPS, en `/home/admin/pos-backups/`: `p200_20261224_165212`, `envios_20261227_162028`, `chats_20261227_164416`, `agenda_20261227_183529` (solo pantalla, antes de la Agenda automática). Para regresar Chats:
+- Respaldos en el VPS, en `/home/admin/pos-backups/`: `p200_20261224_165212`, `envios_20261227_162028`, `chats_20261227_164416`, `agenda_20261227_183529` (solo pantalla, antes de la Agenda automática), `dinero_20261227_193228` (antes de las correcciones de dinero: `index.js`, `auth.js`,
+  `payroll.js`, `html/` y `datos.json` con la caja completa; al regresar el servidor hay que regresar también la pantalla). Para regresar Chats:
   copiar `index.js`, `chat-service.js` y `chat-routes.js` a `pos-api:/app/`, `index.html` a `pos-umbra:/usr/share/nginx/html/` y reiniciar `pos-api`.
 
 ## Opciones disponibles (`python deploy_chat_pos.py <opción>`)
@@ -57,3 +58,11 @@ Para cada cambio de servidor, crea una opción **`--deploy-<nombre>` / `--rollba
 - No hagas `git add .`: la raíz tiene scripts `.py` con secretos y `docker-compose.yml` con valores reales. Añade archivos por nombre.
 - Los PIN viejos siguen en el historial local de git (commit `e252c26`). No hay remoto. **No agregues un remoto sin antes rotar los PIN o reescribir el historial** (el dueño decide).
 - `deploy_remote_snapshot/` y `Claude outputs/` pueden contener código/datos de producción: no se commitean.
+
+## Caja (desde el 27-dic-2026)
+
+- Cada gasto, cierre y reapertura es una operación propia (`server/caja.js`, `/api/admin/caja/*`) con bitácora en `pos_movimientos_caja`. Las pantallas piden cada
+  10 s solo los días que cambiaron (`POST /caja/cambios`). `PUT /api/state` solo rescata lo nuevo de pantallas viejas; nunca reemplaza la caja.
+- El pago diario de cada barbero se redondea a centavos y la semana y el mes son la suma de los días. La regla está en `server/payroll.js` y en `src/utils/calculations.ts`: se cambian juntas.
+- Antes de publicar algo que toque dinero: `pruebas/dinero/LEEME.md`.
+- Pendiente de decisión del dueño: 11 tickets (8 del 1-dic y 3 del 24-dic) se registraron con el precio anterior y el sistema los cuenta con el nuevo (+$300 en ventas).
