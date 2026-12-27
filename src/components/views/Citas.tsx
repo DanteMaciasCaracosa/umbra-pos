@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Waitlist } from './Waitlist'
 import { ClientSearch } from './ClientSearch'
 import { ClientProfile } from './ClientProfile'
@@ -9,6 +9,7 @@ import { ChatInbox } from './ChatInbox'
 import { ClientChat } from './ClientChat'
 import { useChatAttention } from '../../context/ChatAttentionContext'
 import { esAdmin } from '../../utils/adminAuth'
+import { precargarBandeja } from '../../utils/chatInbox'
 
 export const Citas: React.FC = () => {
   const admin = esAdmin()
@@ -23,6 +24,10 @@ export const Citas: React.FC = () => {
   const { enabled: chatEnabled, count: chatAttentionCount } = useChatAttention()
   const [agendaDate, setAgendaDate] = useState(() => getMexicoDateKey(Date.now()))
   const [agendaRefreshKey, setAgendaRefreshKey] = useState(0)
+
+  useEffect(() => {
+    if (chatEnabled) void precargarBandeja()
+  }, [chatEnabled])
 
   if (selectedChat) {
     return (

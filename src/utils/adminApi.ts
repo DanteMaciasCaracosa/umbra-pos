@@ -443,13 +443,14 @@ export const corregirRetardo = (id: number, arrivalTime: string) =>
 // ---- Chat con clientes (el servidor habla con Chatwoot; el navegador nunca) ----
 export const getChatInbox = (
   page = 1,
-  params: { query?: string; filter?: ChatInboxFilter } = {},
+  params: { query?: string; filter?: ChatInboxFilter; fresco?: boolean } = {},
 ) => {
   if (!esAdmin() && pareceTelefono(params.query || '')) {
     throw new Error('El gerente solo puede buscar por nombre registrado.')
   }
-  return request<{ items: ChatInboxItem[]; page: number; hasMore: boolean }>(
-    `/chat${qs({ page, q: params.query?.trim(), filtro: params.filter })}`,
+  // Sin `fresco` el servidor contesta al instante con lo último que sabe; `actualizando` indica que ya viene lo nuevo.
+  return request<{ items: ChatInboxItem[]; page: number; hasMore: boolean; actualizando?: boolean }>(
+    `/chat${qs({ page, q: params.query?.trim(), filtro: params.filter, fresco: params.fresco ? 1 : undefined })}`,
   )
 }
 

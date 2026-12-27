@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Loader2, MessageCircle, User, Wifi, WifiOff } from 'lucide-react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Check, Loader2, MessageCircle, User } from 'lucide-react'
 import type { ChatInboxFilter, ChatInboxItem, ChatLiveEvent } from '../../types'
 import {
   abrirEventosChat,
@@ -10,6 +10,16 @@ import {
 import { esAdmin } from '../../utils/adminAuth'
 import { useChatAttention } from '../../context/ChatAttentionContext'
 import { relativeChatTime } from '../../utils/chat'
+import {
+  agregarPagina,
+  bandejaInicial,
+  coincideConFiltro,
+  guardarBandeja,
+  recordarApertura,
+  refrescarBandeja,
+  tomarPosicion,
+  type BandejaChat,
+} from '../../utils/chatInbox'
 
 const POLL_MS = 8_000
 const FILTERS: Array<{ id: ChatInboxFilter; label: string }> = [
@@ -29,8 +39,6 @@ interface ChatInboxProps {
   onOpen: (item: ChatInboxItem) => void
 }
 
-type LiveState = 'conectando' | 'en-vivo' | 'reconectando' | 'consulta'
-
 const parseEventBlock = (block: string): ChatLiveEvent | null => {
   const data = block.split(/\r?\n/)
     .filter((line) => line.startsWith('data:'))
@@ -48,89 +56,111 @@ const parseEventBlock = (block: string): ChatLiveEvent | null => {
 export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
   const { refresh: refreshAttention, refreshAppointments } = useChatAttention()
   const admin = esAdmin()
-  const [items, setItems] = useState<ChatInboxItem[]>([])
-  const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(false)
-  const [loading, setLoading] = useState(true)
+  // Lista completa (lo último visto aparece de inmediato) y, aparte, los resultados de la búsqueda.
+  const [bandeja, setBandeja] = useState<BandejaChat | null>(bandejaInicial)
+  const [encontrados, setEncontrados] = useState<BandejaChat | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [autoLoad, setAutoLoad] = useState(true)
   const [workingOn, setWorkingOn] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [actionMessage, setActionMessage] = useState('')
   const [filter, setFilter] = useState<ChatInboxFilter>('todas')
   const [search, setSearch] = useState('')
-  const [live, setLive] = useState<LiveState>('conectando')
+  const [live, setLive] = useState(false)
+  const query = search.trim()
+  const section = useRef<HTMLElement>(null)
+  const listEnd = useRef<HTMLDivElement>(null)
   const inFlight = useRef(false)
   const refreshQueued = useRef(false)
-  const refreshLatest = useRef<() => Promise<void>>(async () => undefined)
+  const currentQuery = useRef(query)
+  const refreshLatest = useRef<(fresh?: boolean) => Promise<void>>(async () => undefined)
+  const loadMoreLatest = useRef<() => Promise<void>>(async () => undefined)
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (fresh = true) => {
     if (inFlight.current) {
       refreshQueued.current = true
       return
     }
     inFlight.current = true
     try {
-      const data = await getChatInbox(1, { query: search, filter })
-      setItems(data.items)
-      setPage(data.page)
-      setHasMore(data.hasMore)
-      setError('')
+      const data = await getChatInbox(1, { query, fresco: fresh })
+      if (data.actualizando) refreshQueued.current = true
+      // Si mientras tanto se escribió otra búsqueda, este resultado ya no aplica.
+      if (query === currentQuery.current) {
+        if (query) setEncontrados({ items: data.items, page: data.page, hasMore: data.hasMore })
+        else setBandeja((previous) => refrescarBandeja(admin ? previous : null, data))
+        setError('')
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo cargar la bandeja.')
+      if (query === currentQuery.current) {
+        setError(cause instanceof Error ? cause.message : 'No se pudo cargar la bandeja.')
+      }
     } finally {
       inFlight.current = false
-      setLoading(false)
       if (refreshQueued.current) {
         refreshQueued.current = false
         queueMicrotask(() => { void refreshLatest.current() })
       }
     }
-  }, [filter, search])
+  }, [admin, query])
 
   useEffect(() => {
     refreshLatest.current = refresh
-  }, [refresh])
+    currentQuery.current = query
+  }, [query, refresh])
 
   useEffect(() => {
-    setLoading(true)
-    const debounce = window.setTimeout(() => { void refresh() }, search ? 250 : 0)
+    setEncontrados(null)
+    setAutoLoad(true)
+    const debounce = window.setTimeout(() => { void refreshLatest.current(Boolean(query)) }, query ? 250 : 0)
     return () => window.clearTimeout(debounce)
-  }, [refresh, search])
+  }, [query])
+
+  useEffect(() => {
+    if (bandeja) guardarBandeja(bandeja)
+  }, [bandeja])
+
+  // Al regresar de una conversación, la lista sigue en el mismo lugar.
+  useLayoutEffect(() => {
+    const scroller = section.current?.closest('main')
+    const position = tomarPosicion()
+    if (scroller && position) scroller.scrollTop = position
+  }, [])
 
   useEffect(() => {
     const poll = window.setInterval(() => {
-      if (!document.hidden && live !== 'en-vivo') void refresh()
+      if (!document.hidden && !live) void refreshLatest.current()
     }, POLL_MS)
     const onVisible = () => {
-      if (!document.hidden && live !== 'en-vivo') void refresh()
+      if (!document.hidden && !live) void refreshLatest.current()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       window.clearInterval(poll)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [live, refresh])
+  }, [live])
 
   useEffect(() => {
     let stopped = false
     let controller: AbortController | null = null
     let retryTimer: number | null = null
     let retryMs = 1_000
+    // El servidor avisa si no tiene eventos en vivo: entonces basta la consulta periódica y no se deja una conexión abierta.
+    let unavailable = false
 
     const connect = async () => {
-      if (stopped || document.hidden) return
+      if (stopped || unavailable || document.hidden) return
       controller = new AbortController()
       let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
       try {
-        setLive((current) => current === 'en-vivo' ? current : 'conectando')
         const response = await abrirEventosChat(controller.signal)
         if (!response.ok || !response.body) throw new Error('No se pudo abrir el canal en vivo.')
         reader = response.body.getReader()
-        setLive('en-vivo')
         retryMs = 1_000
         const decoder = new TextDecoder()
         let buffer = ''
-        while (!stopped) {
+        while (!stopped && !unavailable) {
           const { value, done } = await reader.read()
           if (done) break
           buffer += decoder.decode(value, { stream: true })
@@ -140,23 +170,21 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
             const event = parseEventBlock(block)
             if (!event) continue
             if (event.tipo === 'canal_sin_webhook') {
-              setLive('consulta')
-              continue
+              unavailable = true
+              break
             }
-            if (event.tipo === 'canal_listo') {
-              setLive('en-vivo')
-              void refresh()
-              continue
-            }
-            void refresh()
+            if (event.tipo === 'canal_listo') setLive(true)
+            void refreshLatest.current()
+            if (event.tipo === 'canal_listo') continue
             refreshAttention()
             refreshAppointments()
           }
         }
-        if (!stopped && !document.hidden) throw new Error('El canal en vivo se cerró.')
+        if (unavailable) controller.abort()
+        else if (!stopped && !document.hidden) throw new Error('El canal en vivo se cerró.')
       } catch {
-        if (!stopped && !document.hidden) {
-          setLive('reconectando')
+        if (!stopped && !unavailable && !document.hidden) {
+          setLive(false)
           retryTimer = window.setTimeout(() => { void connect() }, retryMs)
           retryMs = Math.min(30_000, retryMs * 2)
         }
@@ -165,14 +193,12 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
       }
     }
     const onVisibility = () => {
+      if (retryTimer !== null) window.clearTimeout(retryTimer)
+      retryTimer = null
       if (document.hidden) {
         controller?.abort()
-        if (retryTimer !== null) window.clearTimeout(retryTimer)
-        retryTimer = null
-        setLive('consulta')
+        setLive(false)
       } else {
-        if (retryTimer !== null) window.clearTimeout(retryTimer)
-        retryTimer = null
         void connect()
       }
     }
@@ -184,27 +210,51 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
       if (retryTimer !== null) window.clearTimeout(retryTimer)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [refresh, refreshAttention, refreshAppointments])
+  }, [refreshAttention, refreshAppointments])
+
+  const visible = query ? encontrados : bandeja
+  const loading = !visible && !error
 
   const loadMore = async () => {
-    if (loadingMore) return
+    if (loadingMore || !visible?.hasMore) return
     setLoadingMore(true)
     try {
-      const data = await getChatInbox(page + 1, { query: search, filter })
-      setItems((current) => {
-        const byId = new Map(current.map((item) => [item.conversationId, item]))
-        for (const item of data.items) byId.set(item.conversationId, item)
-        return [...byId.values()].sort((a, b) =>
-          (Date.parse(b.lastActivityAt || '') || 0) - (Date.parse(a.lastActivityAt || '') || 0))
-      })
-      setPage(data.page)
-      setHasMore(data.hasMore)
+      const data = await getChatInbox(visible.page + 1, { query })
+      if (query !== currentQuery.current) return
+      const append = (previous: BandejaChat | null) => agregarPagina(previous, data)
+      if (query) setEncontrados(append)
+      else setBandeja(append)
       setError('')
+      setAutoLoad(true)
     } catch (cause) {
+      setAutoLoad(false)
       setError(cause instanceof Error ? cause.message : 'No se pudieron cargar más chats.')
     } finally {
       setLoadingMore(false)
     }
+  }
+
+  useEffect(() => {
+    loadMoreLatest.current = loadMore
+  })
+
+  // Carga la siguiente página un poco antes de llegar al final. Con filtro o búsqueda se usa el botón, para no recorrer todo el
+  // historial cuando hay pocas coincidencias.
+  const hasMore = Boolean(visible?.hasMore)
+  const loadsOnScroll = autoLoad && hasMore && !query && filter === 'todas'
+  useEffect(() => {
+    const end = listEnd.current
+    if (!loadsOnScroll || loadingMore || !end || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMoreLatest.current()
+    }, { root: end.closest('main'), rootMargin: '0px 0px 800px 0px' })
+    observer.observe(end)
+    return () => observer.disconnect()
+  }, [loadsOnScroll, loadingMore])
+
+  const open = (item: ChatInboxItem) => {
+    recordarApertura(item.conversationId, section.current?.closest('main')?.scrollTop || 0)
+    onOpen(item)
   }
 
   const toggleAttended = async (item: ChatInboxItem) => {
@@ -219,7 +269,7 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
         await marcarChatInboxAtendido(item)
         setActionMessage('Conversación marcada como atendida.')
       }
-      await refresh()
+      await refresh(false)
       refreshAttention()
       refreshAppointments()
     } catch (cause) {
@@ -229,34 +279,16 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
     }
   }
 
-  const pendingCount = items.filter((item) => item.attention.needsAttention).length
-  const unreadCount = items.filter((item) => item.unread).length
-  const liveLabel: Record<LiveState, string> = {
-    conectando: 'Conectando',
-    'en-vivo': 'En vivo',
-    reconectando: 'Reconectando',
-    consulta: 'Consulta periódica',
-  }
-  const liveIsUp = live === 'en-vivo'
+  const all = visible?.items || []
+  const items = all.filter((item) => coincideConFiltro(item, filter))
+  const pendingCount = all.filter((item) => item.attention.needsAttention).length
+  const unreadCount = all.filter((item) => item.unread).length
 
   return (
-    <section className="px-4 pb-6 pt-4 sm:px-6">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold leading-tight text-zinc-900">Chats</h2>
-          {!admin && <p className="mt-1 text-xs text-zinc-500">Chats de citas de hoy dentro de su ventana</p>}
-        </div>
-        <span
-          role="status"
-          aria-label={`Actualización: ${liveLabel[live]}`}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 text-xs font-semibold text-zinc-500"
-        >
-          {liveIsUp
-            ? <Wifi className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-            : <WifiOff className="h-4 w-4" aria-hidden="true" />}
-          <span className="hidden sm:inline">{liveLabel[live]}</span>
-          <span className="sr-only sm:hidden">{liveLabel[live]}</span>
-        </span>
+    <section ref={section} className="px-4 pb-6 pt-4 sm:px-6">
+      <div className="mb-3">
+        <h2 className="text-lg font-bold leading-tight text-zinc-900">Chats</h2>
+        {!admin && <p className="mt-1 text-xs text-zinc-500">Chats de citas de hoy dentro de su ventana</p>}
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1">
@@ -311,7 +343,7 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
             <div key={row} className="rounded-2xl h-20 animate-pulse bg-zinc-100" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : !visible ? null : items.length === 0 ? (
         <div role="status" className="rounded-2xl border border-zinc-200 bg-white px-4 py-10 text-left">
           <MessageCircle className="mb-3 h-6 w-6 text-zinc-500" aria-hidden="true" />
           <p className="font-semibold text-zinc-900">
@@ -345,7 +377,7 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
                   <div className="min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => onOpen(item)}
+                      onClick={() => open(item)}
                       className="block min-h-11 w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -406,14 +438,16 @@ export const ChatInbox: React.FC<ChatInboxProps> = ({ onOpen }) => {
       )}
 
       {hasMore && (
-        <button
-          type="button"
-          onClick={() => { void loadMore() }}
-          disabled={loadingMore}
-          className="rounded-xl mt-4 min-h-11 w-full border border-zinc-200 bg-white px-4 py-3 text-sm font-bold text-zinc-900 hover:border-zinc-500 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
-        >
-          {loadingMore ? 'Cargando…' : 'Cargar más conversaciones'}
-        </button>
+        <div ref={listEnd}>
+          <button
+            type="button"
+            onClick={() => { void loadMore() }}
+            disabled={loadingMore}
+            className="rounded-xl mt-4 min-h-11 w-full border border-zinc-200 bg-white px-4 py-3 text-sm font-bold text-zinc-900 hover:border-zinc-500 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+          >
+            {loadingMore ? 'Cargando…' : 'Cargar más conversaciones'}
+          </button>
+        </div>
       )}
     </section>
   )

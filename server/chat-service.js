@@ -74,6 +74,27 @@ const MAX_SUMMARY_PAGES = 4
 const MAX_MESSAGE_LENGTH = 4000
 const NO_ATTENTION = Object.freeze({ needsAttention: false, reason: null, label: null, since: null })
 
+// ---- Bandeja rápida ----
+// Chatwoot tarda ≈0.5 s en listar y ≈0.15 s por conversación. Antes cada consulta pedía los mensajes de las 25 conversaciones: 65
+// llamadas al abrir, 26 más cada 8 s y, junto con el contador rojo, más de 200 (12 s). Ahora:
+//  · se guarda un resumen por conversación y solo se relee la que tuvo actividad;
+//  · la lista se contesta con lo último conocido y se actualiza por detrás;
+//  · dos consultas a la vez comparten la misma lectura.
+const LIST_FRESH_MS = 4 * 1000 // hasta aquí la lista se considera al día
+const LIST_STALE_MS = 5 * 60 * 1000 // hasta aquí se puede mostrar mientras se actualiza
+const OLDER_PAGES_MS = 30 * 1000
+const FULL_PASS_MS = 2 * 60 * 1000 // cada cuánto se repasan las páginas 2 en adelante para el contador
+const DIGEST_SETTLE_MS = 60 * 1000 // un mensaje recién enviado todavía puede cambiar a «falló»
+const DIGEST_RECHECK_MS = 5 * 1000
+const MAX_DIGESTS = 1000
+const EMPTY_DIGEST = Object.freeze({
+  lastIncomingId: 0,
+  lastIncomingAt: null,
+  lastHumanAt: null,
+  last: null,
+  attention: Object.freeze({ general: NO_ATTENTION, cita: NO_ATTENTION }),
+})
+
 // CHAT_SEND_ALLOWLIST="+5214431313805,..." limita los envíos (desarrollo).
 export function parseAllowlist(raw) {
   return new Set(String(raw || '').split(',').map(phoneKey).filter(Boolean))
@@ -119,10 +140,14 @@ export function createChatService({
   summaryCacheMs = 15 * 1000,
 } = {}) {
   const conversationCache = new Map()
-  const attentionCache = new Map()
   const readCursorCache = new Map()
+  const pages = new Map() // página → { value, at, inflight }
+  const digests = new Map() // conversación → { activity, at, value, inflight }
+  let recents = new Map() // conversación → su versión más nueva
+  let fullPassAt = -Infinity
   let summaryCache = null
   let summaryInflight = null
+  let summaryVersion = 0
 
   const isWhatsappConversation = (conversation) => {
     if (!conversation) return false
@@ -132,6 +157,67 @@ export function createChatService({
   const conversationPhone = (conversation) =>
     String(conversation?.meta?.sender?.phone_number || conversation?.contact_inbox?.source_id || '')
   const lastActivityMs = (conversation) => toEpochMs(conversation?.last_activity_at ?? conversation?.timestamp) ?? 0
+
+  function remember(conversations) {
+    for (const conversation of conversations) {
+      if (!isWhatsappConversation(conversation)) continue
+      const id = Number(conversation.id)
+      const known = recents.get(id)
+      if (!known || lastActivityMs(conversation) >= lastActivityMs(known)) recents.set(id, conversation)
+    }
+  }
+
+  function fetchPage(page) {
+    if (!pages.has(page)) pages.set(page, { value: null, at: -Infinity, inflight: null })
+    const entry = pages.get(page)
+    if (!entry.inflight) {
+      entry.inflight = chatwoot.listConversations({ inboxId, page })
+        .then((value) => {
+          entry.value = value
+          entry.at = now()
+          remember(value)
+          return value
+        })
+        .finally(() => { entry.inflight = null })
+    }
+    return entry.inflight
+  }
+
+  async function conversationPage(page, { maxAgeMs = LIST_FRESH_MS, staleOk = false } = {}) {
+    const entry = pages.get(page)
+    const age = entry?.value ? now() - entry.at : Infinity
+    if (age <= maxAgeMs) return { raw: entry.value, stale: false }
+    if (staleOk && age <= LIST_STALE_MS) {
+      fetchPage(page).catch(() => undefined)
+      return { raw: entry.value, stale: true }
+    }
+    return { raw: await fetchPage(page), stale: false }
+  }
+
+  // Conversaciones con actividad reciente. La página 1 siempre va al día y cualquier mensaje nuevo sube su conversación a ella, así
+  // que las demás páginas basta repasarlas cada par de minutos.
+  async function recentConversations() {
+    const cutoff = now() - ATTENTION_LOOKBACK_MS
+    let { raw } = await conversationPage(1)
+    if (now() - fullPassAt >= FULL_PASS_MS) {
+      const all = [...raw]
+      for (let page = 2; page <= MAX_SUMMARY_PAGES; page++) {
+        if (raw.length < INBOX_PAGE_SIZE || Math.min(...raw.map(lastActivityMs)) < cutoff) break
+        raw = (await conversationPage(page)).raw
+        all.push(...raw)
+      }
+      recents = new Map()
+      remember(all)
+      fullPassAt = now()
+      for (const [page, entry] of pages) {
+        if (page > MAX_SUMMARY_PAGES && now() - entry.at > LIST_STALE_MS) pages.delete(page)
+      }
+    }
+    return [...recents.values()]
+      .filter((conversation) => lastActivityMs(conversation) >= cutoff)
+      .sort((a, b) => lastActivityMs(b) - lastActivityMs(a))
+      .slice(0, MAX_SUMMARY_PAGES * INBOX_PAGE_SIZE)
+  }
 
   async function eligibleManagerAppointments() {
     const instant = now()
@@ -212,9 +298,8 @@ export function createChatService({
     return new Map(result.rows.map((row) => [Number(row.conversation_id), row]))
   }
 
-  async function markReadForConversation(conversationId, role) {
+  async function markReadForConversation(conversationId, role, messages) {
     if (!['admin', 'gerente'].includes(role)) return
-    const messages = await chatwoot.listMessages(conversationId)
     const latestIncomingId = messages
       .filter((message) => classifyAuthor(message) === 'cliente' && message?.private !== true)
       .map((message) => Number(message?.id))
@@ -419,7 +504,8 @@ export function createChatService({
   // Últimos mensajes; si en la página más reciente no hay mensajes del cliente,
   // busca unas páginas más atrás para poder calcular la ventana de 24 h.
   async function loadLatestMessages(conversationId) {
-    let raw = await chatwoot.listMessages(conversationId)
+    const latest = await chatwoot.listMessages(conversationId)
+    let raw = latest
     let lastPage = raw
     for (let guard = 0; guard < MAX_WINDOW_LOOKBACK_PAGES; guard++) {
       if (lastPage.length < MESSAGE_PAGE_SIZE) break
@@ -427,47 +513,98 @@ export function createChatService({
       lastPage = await chatwoot.listMessages(conversationId, { before: minMessageId(raw) })
       raw = [...lastPage, ...raw]
     }
-    return { raw, hasMore: lastPage.length >= MESSAGE_PAGE_SIZE }
+    return { raw, latest, hasMore: lastPage.length >= MESSAGE_PAGE_SIZE }
   }
 
-  async function computeAttention(conversationId, { appointmentToday = false } = {}) {
+  // Lo necesario para saber si una conversación requiere atención, a partir de su página más reciente.
+  async function attentionHistory(conversationId, latest) {
     const cutoff = now() - ATTENTION_LOOKBACK_MS
     const collected = []
-    let before
-    for (let page = 0; page < MAX_ATTENTION_PAGES; page++) {
-      const batch = await chatwoot.listMessages(conversationId, { before })
-      if (!batch.length) break
+    let batch = latest
+    for (let page = 1; batch.length; page++) {
       collected.push(...batch)
       const items = buildConversation(batch)
       // Una respuesta humana apaga todo lo anterior: no hace falta ir más atrás.
       if (items.some((item) => item.author === 'equipo' && !item.private && !item.failed)) break
       if (!items.length || Date.parse(items[0].at || 0) < cutoff) break
-      if (batch.length < MESSAGE_PAGE_SIZE) break
-      before = minMessageId(batch)
+      if (batch.length < MESSAGE_PAGE_SIZE || page >= MAX_ATTENTION_PAGES) break
+      batch = await chatwoot.listMessages(conversationId, { before: minMessageId(batch) })
     }
-    const attention = detectAttention(buildConversation(collected), { appointmentToday })
-    if (attention.needsAttention && Date.parse(attention.since || 0) < cutoff) return NO_ATTENTION
-    return attention
+    return buildConversation(collected)
   }
 
-  async function attentionFor(conversation, { appointmentToday = false } = {}) {
-    const conversationId = Number(conversation?.id)
-    const activity = lastActivityMs(conversation)
-    if (!Number.isSafeInteger(conversationId) || activity < now() - ATTENTION_LOOKBACK_MS) return NO_ATTENTION
-    const cacheKey = `${conversationId}:${appointmentToday ? 'cita' : 'general'}`
-    const cached = attentionCache.get(cacheKey)
-    if (cached && cached.activity === activity) return cached.result
-    const result = await computeAttention(conversationId, { appointmentToday })
-    if (attentionCache.size > 2000) attentionCache.clear()
-    attentionCache.set(cacheKey, { activity, result })
-    return result
+  async function readDigest(conversationId, activity, knownLatest) {
+    const latest = knownLatest || await chatwoot.listMessages(conversationId)
+    const items = buildConversation(latest)
+    const incoming = items.filter((item) => item.author === 'cliente' && !item.private).at(-1)
+    const human = items.filter((item) => item.author === 'equipo' && !item.private && !item.failed).at(-1)
+    const last = items.at(-1)
+    const history = activity >= now() - ATTENTION_LOOKBACK_MS ? await attentionHistory(conversationId, latest) : []
+    return {
+      lastIncomingId: incoming?.id || 0,
+      lastIncomingAt: incoming?.at || null,
+      lastHumanAt: human?.at || null,
+      last: last ? { author: last.author, text: last.text } : null,
+      attention: {
+        general: detectAttention(history),
+        cita: detectAttention(history, { appointmentToday: true }),
+      },
+    }
   }
 
-  function invalidate(conversationId) {
-    attentionCache.delete(Number(conversationId))
-    attentionCache.delete(`${Number(conversationId)}:general`)
-    attentionCache.delete(`${Number(conversationId)}:cita`)
+  // Resumen de la conversación. Mientras no haya actividad nueva se contesta de memoria. `quick` acepta lo que ya se sabe aunque el
+  // último mensaje sea de hace unos segundos.
+  async function digestOf(conversation, { quick = false, latest } = {}) {
+    const id = Number(conversation.id)
+    const known = digests.get(id)
+    const activity = Math.max(lastActivityMs(conversation), known?.activity || 0)
+    if (known && known.activity === activity) {
+      if (known.inflight) return known.inflight
+      const settled = known.at - activity >= DIGEST_SETTLE_MS
+      if (known.value && (quick || settled || now() - known.at < DIGEST_RECHECK_MS)) return known.value
+    }
+    const entry = { activity, at: now(), value: null, inflight: null }
+    entry.inflight = readDigest(id, activity, latest)
+      .then((value) => {
+        entry.value = value
+        entry.at = now()
+        return value
+      })
+      .catch((error) => {
+        if (digests.get(id) === entry) digests.delete(id)
+        throw error
+      })
+      .finally(() => { entry.inflight = null })
+    digests.delete(id)
+    digests.set(id, entry)
+    if (digests.size > MAX_DIGESTS) digests.delete(digests.keys().next().value)
+    return entry.inflight
+  }
+
+  function attentionIn(digest, conversation, appointmentToday) {
+    const cutoff = now() - ATTENTION_LOOKBACK_MS
+    const attention = digest.attention[appointmentToday ? 'cita' : 'general']
+    if (lastActivityMs(conversation) < cutoff) return NO_ATTENTION
+    return attention.needsAttention && Date.parse(attention.since || 0) < cutoff ? NO_ATTENTION : attention
+  }
+
+  async function attentionFor(conversation, { appointmentToday = false, latest } = {}) {
+    if (!Number.isSafeInteger(Number(conversation?.id))) return NO_ATTENTION
+    if (lastActivityMs(conversation) < now() - ATTENTION_LOOKBACK_MS) return NO_ATTENTION
+    return attentionIn(await digestOf(conversation, { latest }), conversation, appointmentToday)
+  }
+
+  // Cambió la marca de «atendida»: vive en la base del POS, así que solo se recalcula el contador.
+  function invalidateSummary() {
     summaryCache = null
+    summaryVersion++
+  }
+
+  // El equipo acaba de escribir: además hay que volver a leer la lista y esa conversación.
+  function invalidate(conversationId) {
+    digests.delete(Number(conversationId))
+    pages.clear()
+    invalidateSummary()
   }
 
   function messagesWithAttachments(rawMessages, posReplies = new Map()) {
@@ -506,11 +643,16 @@ export function createChatService({
       })
     ))
     const phoneKeys = [...new Set(appointments.map((cita) => phoneKey(cita.cliente_telefono)).filter(Boolean))]
-    const attentionByPhone = new Map(await Promise.all(phoneKeys.map(async (key) => {
+    if (phoneKeys.length) await conversationPage(1).catch(() => undefined)
+    const attentionByPhone = new Map(await mapLimit(phoneKeys, 4, async (key) => {
       try {
         const resolved = await resolveConversation(key)
         if (!resolved.conversationId) return [key, null]
-        const conversation = await chatwoot.getConversation(resolved.conversationId)
+        let conversation = recents.get(resolved.conversationId)
+        if (!conversation) {
+          conversation = await chatwoot.getConversation(resolved.conversationId)
+          recents.set(resolved.conversationId, conversation)
+        }
         const attention = await attentionFor(conversation, { appointmentToday: true })
         if (!attention.needsAttention) return [key, null]
         const attended = await pool.query(
@@ -534,7 +676,7 @@ export function createChatService({
         logger.error('No se pudo calcular el aviso de una cita:', error?.code || error?.name || 'error')
         return [key, null]
       }
-    })))
+    }))
 
     const currentNow = now()
     return appointments.flatMap((cita) => {
@@ -575,7 +717,7 @@ export function createChatService({
       throw new ChatError('Esta cita no tiene una conversación para marcar como atendida.', 404, 'sin_conversacion')
     }
     await persistAttended(resolved.conversationId, role)
-    invalidate(resolved.conversationId)
+    invalidateSummary()
     await guardarAuditoria({
       role,
       action: 'marco_atendida',
@@ -612,7 +754,7 @@ export function createChatService({
     if (!Number.isSafeInteger(id) || id <= 0) throw new ChatError('El ID de conversación no es válido.', 400)
     await chatwoot.getConversation(id)
     await persistAttended(id, role)
-    invalidate(id)
+    invalidateSummary()
     await guardarAuditoria({ role, action: 'marco_atendida', conversationId: id })
     return { ok: true }
   }
@@ -624,7 +766,7 @@ export function createChatService({
        WHERE conversation_id=$1 AND deshecha_en IS NULL`,
       [conversationId, role],
     )
-    invalidate(conversationId)
+    invalidateSummary()
     await guardarAuditoria({
       role,
       action: 'deshizo_atendida',
@@ -676,16 +818,16 @@ export function createChatService({
       if (error instanceof ChatwootError && error.status === 404) conversationCache.delete(resolved.key)
       throw error
     }
-    const { raw, hasMore } = await loadLatestMessages(conversationId)
+    const { raw, latest, hasMore } = await loadLatestMessages(conversationId)
     const messages = messagesWithAttachments(raw, await posRepliesFor(raw))
     let attention = NO_ATTENTION
     try {
-      attention = await attentionFor(conversation, { appointmentToday: role === 'gerente' })
+      attention = await attentionFor(conversation, { appointmentToday: role === 'gerente', latest })
     } catch (error) {
       logger.error('No se pudo calcular la atención del chat:', error?.code || 'error')
     }
     if (!before && role) {
-      await markReadForConversation(conversationId, role).catch((error) => {
+      await markReadForConversation(conversationId, role, latest).catch((error) => {
         logger.error('No se pudo actualizar la lectura del chat:', error?.code || 'error')
       })
     }
@@ -923,7 +1065,8 @@ export function createChatService({
     return result
   }
 
-  async function inbox({ page, query = '', filter = 'todas', role = 'admin' } = {}) {
+  // `fresh` espera la lista al día; sin él, contesta al instante con lo último conocido y avisa con `actualizando`.
+  async function inbox({ page, query = '', filter = 'todas', role = 'admin', fresh = false } = {}) {
     const pageNumber = Math.min(Math.max(Number.parseInt(String(page ?? '1'), 10) || 1, 1), 50)
     const search = String(query ?? '').trim()
     const manager = role === 'gerente'
@@ -933,6 +1076,7 @@ export function createChatService({
 
     let candidates = []
     let sourceHasMore = false
+    let refreshing = false
     if (manager) {
       const appointments = await eligibleManagerAppointments()
       const normalizedSearch = normalizeNameSearch(search)
@@ -1032,7 +1176,10 @@ export function createChatService({
       }
       sourceHasMore = candidates.length > pageNumber * INBOX_PAGE_SIZE
     } else {
-      const raw = await chatwoot.listConversations({ inboxId, page: pageNumber })
+      const { raw, stale } = await conversationPage(pageNumber, pageNumber === 1
+        ? { staleOk: !fresh }
+        : { maxAgeMs: OLDER_PAGES_MS })
+      refreshing = stale
       const conversations = raw.filter(isWhatsappConversation)
       let clientes = new Map()
       try {
@@ -1062,29 +1209,17 @@ export function createChatService({
     const baseItems = await mapLimit(candidateValues, 4, async (candidate) => {
       const { conversation, cliente, citaId, ventanaHasta } = candidate
       const conversationId = Number(conversation.id)
-      const rawMessages = await chatwoot.listMessages(conversationId).catch(() => [])
-      const messages = buildConversation(rawMessages)
-      const last = conversation.last_non_activity_message
-        || rawMessages.reduce((latest, item) => (
-          !latest || (toEpochMs(item?.created_at) || 0) > (toEpochMs(latest?.created_at) || 0) ? item : latest
-        ), null)
-      const lastItem = last ? buildConversation([last])[0] : null
-      const incoming = rawMessages
-        .filter((message) => classifyAuthor(message) === 'cliente' && message?.private !== true)
-        .sort((a, b) => (toEpochMs(a?.created_at) || 0) - (toEpochMs(b?.created_at) || 0))
-        .at(-1)
-      const lastHuman = messages
-        .filter((message) => message.author === 'equipo' && !message.private && !message.failed)
-        .at(-1)
-      let attention = NO_ATTENTION
+      let digest = EMPTY_DIGEST
       try {
-        const contactKey = phoneKey(cliente?.telefono || conversationPhone(conversation))
-        attention = await attentionFor(conversation, {
-          appointmentToday: appointmentKeys.has(contactKey),
-        })
+        digest = await digestOf(conversation, { quick: !fresh })
       } catch (error) {
-        logger.error('No se pudo calcular la atención de una conversación:', error?.code || 'error')
+        logger.error('No se pudo leer una conversación de la bandeja:', error?.code || 'error')
       }
+      const lastItem = conversation.last_non_activity_message
+        ? buildConversation([conversation.last_non_activity_message])[0]
+        : digest.last
+      const contactKey = phoneKey(cliente?.telefono || conversationPhone(conversation))
+      const attention = attentionIn(digest, conversation, appointmentKeys.has(contactKey))
       return {
         conversationId,
         ...(manager ? { citaId, ventanaHasta } : { telefono: cliente?.telefono || conversationPhone(conversation) }),
@@ -1097,9 +1232,9 @@ export function createChatService({
         } : {}),
         lastActivityAt: lastActivityMs(conversation) ? new Date(lastActivityMs(conversation)).toISOString() : null,
         lastMessage: lastItem ? { author: lastItem.author, text: previewText(lastItem.text) } : null,
-        lastIncomingId: Number(incoming?.id) || 0,
-        lastIncomingAt: incoming ? new Date(toEpochMs(incoming.created_at)).toISOString() : null,
-        lastHumanAt: lastHuman?.at || null,
+        lastIncomingId: digest.lastIncomingId,
+        lastIncomingAt: digest.lastIncomingAt,
+        lastHumanAt: digest.lastHumanAt,
         attention,
       }
     })
@@ -1137,39 +1272,29 @@ export function createChatService({
     const start = (pageNumber - 1) * INBOX_PAGE_SIZE
     const pageItems = manager || search ? filtered.slice(start, start + INBOX_PAGE_SIZE) : filtered
     const hasMore = manager || search ? filtered.length > start + INBOX_PAGE_SIZE : sourceHasMore
-    return { items: pageItems, page: pageNumber, hasMore }
+    return { items: pageItems, page: pageNumber, hasMore, ...(refreshing ? { actualizando: true } : {}) }
   }
 
   async function attentionSummary() {
     if (summaryCache && summaryCache.expires > now()) return summaryCache.value
     if (summaryInflight) return summaryInflight
     summaryInflight = (async () => {
-      const cutoff = now() - ATTENTION_LOOKBACK_MS
-      const pending = []
-      for (let page = 1; page <= MAX_SUMMARY_PAGES; page++) {
-        const raw = await chatwoot.listConversations({ inboxId, page })
-        const recent = raw.filter(isWhatsappConversation).filter((conversation) => lastActivityMs(conversation) >= cutoff)
-        const results = await mapLimit(recent, 4, async (conversation) => {
-          try {
-            return { conversation, attention: await attentionFor(conversation) }
-          } catch (error) {
-            logger.error('No se pudo calcular la atención de una conversación:', error?.code || 'error')
-            return { conversation, attention: NO_ATTENTION }
-          }
-        })
-        for (const { conversation, attention } of results) {
-          if (!attention.needsAttention) continue
-          pending.push({
-            conversationId: Number(conversation.id),
-            telefonoKey: phoneKey(conversationPhone(conversation)),
-            reason: attention.reason,
-            label: attention.label,
-            since: attention.since,
-          })
+      const version = summaryVersion
+      const results = await mapLimit(await recentConversations(), 4, async (conversation) => {
+        try {
+          return { conversation, attention: await attentionFor(conversation) }
+        } catch (error) {
+          logger.error('No se pudo calcular la atención de una conversación:', error?.code || 'error')
+          return { conversation, attention: NO_ATTENTION }
         }
-        if (raw.length < INBOX_PAGE_SIZE) break
-        if (Math.min(...raw.map(lastActivityMs)) < cutoff) break
-      }
+      })
+      const pending = results.filter(({ attention }) => attention.needsAttention).map(({ conversation, attention }) => ({
+        conversationId: Number(conversation.id),
+        telefonoKey: phoneKey(conversationPhone(conversation)),
+        reason: attention.reason,
+        label: attention.label,
+        since: attention.since,
+      }))
       const attended = await attendedStatesFor(pending.map((item) => item.conversationId))
       const active = pending.filter((item) => {
         const marked = attended.get(item.conversationId)
@@ -1177,12 +1302,43 @@ export function createChatService({
         return Date.parse(marked.atendida_en || '') < Date.parse(item.since || '')
       })
       const value = { count: active.length, items: active }
-      summaryCache = { value, expires: now() + summaryCacheMs }
+      if (version === summaryVersion) summaryCache = { value, expires: now() + summaryCacheMs }
       return value
     })().finally(() => {
       summaryInflight = null
     })
     return summaryInflight
+  }
+
+  // Mantiene la lista y los resúmenes al día aunque nadie tenga el POS abierto, para que la primera entrada también sea inmediata.
+  // Cuesta una consulta a Chatwoot por minuto, y nada si el POS ya la está haciendo.
+  function keepWarm({ everyMs = 60 * 1000, startMs = 2 * 1000 } = {}) {
+    let running = false
+    let started = false
+    const step = async () => {
+      if (running) return
+      running = true
+      try {
+        if (!started) {
+          await attentionSummary()
+          started = true
+        }
+        const { raw } = await conversationPage(1, { maxAgeMs: everyMs / 2 })
+        await mapLimit(raw.filter(isWhatsappConversation), 2, (conversation) => digestOf(conversation).catch(() => null))
+      } catch (error) {
+        logger.error('No se pudo adelantar la lectura de los chats:', error?.code || error?.name || 'error')
+      } finally {
+        running = false
+      }
+    }
+    const first = setTimeout(step, startMs)
+    const timer = setInterval(step, everyMs)
+    first.unref?.()
+    timer.unref?.()
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
   }
 
   async function sendReplyByAppointment(citaId, { content, role } = {}) {
@@ -1209,6 +1365,7 @@ export function createChatService({
     getChatAttachment,
     getChatAttachmentByAppointment,
     inbox,
+    keepWarm,
     attentionSummary,
     appointmentAttentionSummary,
     markAppointmentAttended,

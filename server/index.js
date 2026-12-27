@@ -1626,6 +1626,8 @@ const parseChatUpload = (req, res, next) => express.raw({
     code: tooLarge ? 'archivo_demasiado_grande' : 'archivo_invalido',
   })
 })
+// Adelanta la lectura de los chats para que la bandeja abra al instante.
+if (process.env.CHATWOOT_API_TOKEN) chatService.keepWarm()
 const chatEventSecret = process.env.CHATWOOT_WEBHOOK_SECRET || ''
 const chatEventBroker = createChatEventBroker({
   configured: Buffer.byteLength(chatEventSecret) >= 32,

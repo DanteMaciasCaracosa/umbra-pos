@@ -129,7 +129,7 @@ test('admin y gerente pueden ver el chat y responder (permiso por rol)', async (
     registerChatRoutes(router, service)
     assert.equal((await call(router, 'GET', '/chat', { pin, query: { page: '2' } })).statusCode, 200)
     assert.deepEqual(service.calls.find(([name]) => name === 'inbox'), ['inbox', {
-      page: '2', query: undefined, filter: undefined, role,
+      page: '2', query: undefined, filter: undefined, role, fresh: false,
     }])
     assert.equal((await call(router, 'GET', '/chat/atencion', { pin })).statusCode, 200)
     assert.equal((await call(router, 'GET', '/chat/atencion/citas', { pin })).statusCode, 200)
@@ -169,7 +169,10 @@ test('la bandeja entrega búsqueda, filtro y rol calculado por el servidor', asy
     query: 'Elena sintética',
     filter: 'sin-leer',
     role: 'gerente',
+    fresh: false,
   }])
+  await call(router, 'GET', '/chat', { pin: 'pin-admin', query: { fresco: '1' } })
+  assert.equal(service.calls.at(-1)[1].fresh, true, 'la consulta periódica pide la lista al día')
 })
 
 test('la bandeja admite SSE autenticado, publica eventos mínimos y limpia al cerrar la respuesta', async () => {

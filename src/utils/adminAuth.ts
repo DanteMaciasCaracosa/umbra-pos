@@ -20,12 +20,20 @@ let adminRol: Rol = 'admin'
 let adminPermisos: Permiso[] = []
 let horarioGerente: HorarioSesionGerente | null = null
 
+// Lo que se guarda en memoria de una sesión (por ejemplo, la bandeja de chats) se borra al salir o cambiar de rol.
+const alCambiar = new Set<() => void>()
+export const alCambiarSesion = (limpiar: () => void) => {
+  alCambiar.add(limpiar)
+}
+const avisarCambio = () => alCambiar.forEach((limpiar) => limpiar())
+
 export const setAdminPin = (
   pin: string,
   rol: Rol = 'admin',
   permisos: Permiso[] = [],
   horario?: Omit<HorarioSesionGerente, 'diferenciaRelojMs'>,
 ) => {
+  if (pin !== adminPin || rol !== adminRol) avisarCambio()
   adminPin = pin
   adminRol = rol
   adminPermisos = [...permisos]
@@ -47,6 +55,7 @@ export const esAdmin = (): boolean => adminRol === 'admin'
 export const tienePermiso = (permiso: Permiso): boolean => adminPermisos.includes(permiso)
 
 export const clearAdminPin = () => {
+  avisarCambio()
   adminPin = null
   adminRol = 'admin'
   adminPermisos = []

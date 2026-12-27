@@ -15,6 +15,11 @@
 
 ## Chat que ya existe
 - `server/chat-routes.js` (rutas `GET /chat`, `GET /chat/atencion`, `GET /chat/:telefono`, `POST /chat/:telefono/mensajes`), `server/chat-service.js` (inbox, getChat, sendReply, attentionSummary, resolveConversation), `server/chat-conversation.js` (funciones puras: autor, ventana de 24 h, pausa del bot, `detectAttention`), `server/chatwoot-client.js` (**solo** `searchContacts`, `getContact`, `contactConversations`, `getConversation`, `listMessages`, `listConversations`, `sendAgentMessage`; todo texto, sin adjuntos).
+- **Bandeja rápida (27-dic-2026).** Chatwoot tarda ≈0.5 s en listar y ≈0.15 s por conversación, así que `chat-service.js` guarda un resumen por
+  conversación y solo relee la que tuvo actividad; `GET /chat` contesta con lo último conocido (`actualizando: true`) y `?fresco=1` espera lo nuevo;
+  `keepWarm()` adelanta la lectura cada minuto. En la pantalla, `src/utils/chatInbox.ts` recuerda la bandeja **solo en memoria** y solo para el
+  administrador. Si agregas algo a la bandeja, no vuelvas a pedir mensajes por conversación en cada consulta. Medido en producción: de 11.5 s y 204
+  consultas al abrir, a 0.05 s.
 - Tabla de auditoría de respuestas: `pos_chat_replies` (en `pos_umbra`; guarda `cliente_telefono`, rol, contenido, estado). Auditoría de fallos: `pos_bot_fallos_auditoria`.
 - `CHAT_SEND_ALLOWLIST` limita envíos reales. **Desde el 27-dic-2026 están abiertos a clientes en producción, por orden del dueño.** Se abrió con un
   parche en el contenedor (`/app/index.js` usa `parseAllowlist('')`; respaldo en el VPS: `/home/admin/pos-backups/envios_20261227_162028`), porque
