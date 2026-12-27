@@ -16,7 +16,11 @@
 ## Chat que ya existe
 - `server/chat-routes.js` (rutas `GET /chat`, `GET /chat/atencion`, `GET /chat/:telefono`, `POST /chat/:telefono/mensajes`), `server/chat-service.js` (inbox, getChat, sendReply, attentionSummary, resolveConversation), `server/chat-conversation.js` (funciones puras: autor, ventana de 24 h, pausa del bot, `detectAttention`), `server/chatwoot-client.js` (**solo** `searchContacts`, `getContact`, `contactConversations`, `getConversation`, `listMessages`, `listConversations`, `sendAgentMessage`; todo texto, sin adjuntos).
 - Tabla de auditoría de respuestas: `pos_chat_replies` (en `pos_umbra`; guarda `cliente_telefono`, rol, contenido, estado). Auditoría de fallos: `pos_bot_fallos_auditoria`.
-- `CHAT_SEND_ALLOWLIST` limita envíos reales; **en producción sigue limitado al número de prueba**. Solo el dueño decide abrirlo (`--abrir-envios`).
+- `CHAT_SEND_ALLOWLIST` limita envíos reales. **Desde el 27-dic-2026 están abiertos a clientes en producción, por orden del dueño.** Se abrió con un
+  parche en el contenedor (`/app/index.js` usa `parseAllowlist('')`; respaldo en el VPS: `/home/admin/pos-backups/envios_20261227_162028`), porque
+  `.env` y `docker-compose.yml` son de root. **Antes de reconstruir `pos-api` hay que vaciar `CHAT_SEND_ALLOWLIST` en el `.env` del VPS (pide sudo);
+  si no, vuelve el límite al número de prueba.** El parche de precios del 24 y 31 de diciembre vive igual, solo en el contenedor (commit 2f61db3).
+  Las pruebas siguen yendo solo al número de prueba.
 - Detección actual de «necesita atención» (`detectAttention`): mensaje del cliente que pide asesor (patrones) o acuse del bot («recibimos tu solicitud/queja/apelación», «no pude enviar tu solicitud al asesor»). Se apaga con la primera respuesta humana no privada ni fallida. Motivos: `asesor`, `problema`, `queja`, `apelacion`. **No** cubre «llego 5 min tarde» (ver etapa 4).
 - Mensajes del bot llevan `content_attributes.umbra_bot = true`. Las respuestas del POS **no** lo llevan, y por eso n8n pausa al bot ~15 min (`CHAT_BOT_PAUSE_MINUTES`).
 

@@ -17,7 +17,7 @@
 | `--deploy`, `--rollback RUTA` | despliegue del chat | ya aplicado |
 | `--deploy-fallos`, `--rollback-fallos RUTA`, `--grant-fallos` | «Fallos del bot» | ya aplicado |
 | `--deploy-pins`, `--rollback-pins RUTA` | PIN solo por entorno | ya aplicado |
-| `--abrir-envios` | quita el límite del número de prueba | **solo si el dueño lo dice** |
+| `--abrir-envios` | quita el límite del número de prueba en `.env` | el dueño ya lo autorizó (27-dic-2026); falta para que sobreviva a una reconstrucción |
 | `--deploy-server`, `--rollback-server RUTA` | sube `server/*.js\|sql` completos | **BLOQUEADO**: necesita `UMBRA_DEPLOY_SERVER_REVISADO=si` y el archivo `deploy_remote_snapshot/server_prod/REVISADO`. Léelo en 03 y no lo abras tú |
 
 ## Cómo desplegar cada etapa (patrón a copiar: `--deploy-pins`, líneas ~1585–1780 de `deploy_chat_pos.py`)
@@ -37,7 +37,7 @@ Para cada cambio de servidor, crea una opción **`--deploy-<nombre>` / `--rollba
 - **Webhook de Chatwoot**: configuración en Chatwoot (no en este repo). Requiere OK explícito del dueño y estar presente. Si la entrega en tiempo real falla, el respaldo por consulta periódica mantiene la lista viva.
 - **Frontend**: `npm run build` y publicar `dist/` con el mismo mecanismo de `--deploy-fallos` (respaldo del `dist/` anterior). No hay service worker; el HTML se sirve `no-store`.
 - **Chatwoot y n8n no se tocan** (salvo registrar el webhook, con OK).
-- Los envíos reales siguen limitados por `CHAT_SEND_ALLOWLIST` al número de prueba hasta que el dueño diga otra cosa.
+- Los envíos reales a clientes están abiertos desde el 27-dic-2026 (ver 01). Para volver a limitarlos: restaurar `index.js` del respaldo `envios_20261227_162028` en `pos-api` y reiniciarlo.
 
 ## Reversa mínima que debes poder dar siempre
 1. Comando exacto `python deploy_chat_pos.py --rollback-<nombre> <ruta del respaldo>` y qué restaura.

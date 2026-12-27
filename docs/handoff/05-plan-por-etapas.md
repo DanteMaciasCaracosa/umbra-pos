@@ -118,6 +118,6 @@ Ya existe y está en producción (solo admin). Tarea: (a) auditarlo contra el pu
 | D6 | Modelo y límite diario de IA | el dueño elige `OPENAI_MODEL`; límite inicial 100 usos/día por rol |
 | D7 | ¿Enviar el nombre del cliente a OpenAI? | no |
 | D8 | Registrar el webhook en Chatwoot | pedir OK; ejecutar solo con el dueño presente |
-| D9 | Abrir envíos reales a clientes (`CHAT_SEND_ALLOWLIST`) | **solo lo decide el dueño**; mientras tanto, solo +5214431313805 |
+| D9 | Abrir envíos reales a clientes (`CHAT_SEND_ALLOWLIST`) | **Decidido por el dueño y abierto el 27-dic-2026** (ver 01) |
 | D10 | Patrones de «aviso» para la Caja | mostrar al dueño 10 ejemplos reales anonimizados antes de fijarlos |
 | D11 | Cierre de sesión a las 19:00 con una venta a medias | el estado ya está en el servidor; mostrar aviso 5 min antes |
