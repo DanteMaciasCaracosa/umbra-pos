@@ -8,8 +8,11 @@
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
 ## Qué está publicado (28-dic-2026)
-- Código: **todo `main`** (`058d222`). El 28-dic a las 18:52 se publicó lo que faltaba: diseño en celular (`c97d187`) y marca gris en la agenda (`1409c56`).
-  Pantalla: `index-Cu86QrkD.js` + `index-B5lH_BSN.css`. La rama `produccion-20261227` ya no se usa.
+- Código: **todo `main`** (`501663d`). El 28-dic a las 18:52 se publicó lo que faltaba: diseño en celular (`c97d187`) y marca gris en la agenda (`1409c56`).
+  A las 23:52, solo pantalla: el botón del correo «pide un asesor» abre el chat de ese cliente (`?chat=<conversación>`).
+  Pantalla: `index-CHbFQXU5.js` + `index-CPXPHDKX.css`. La rama `produccion-20261227` ya no se usa.
+- Para regresar lo del enlace: copiar `index.html` del respaldo `enlace_20261229_055240` a `pos-umbra:/usr/share/nginx/html/` (los archivos anteriores siguen ahí). El correo
+  seguiría abriendo el POS, pero en la Caja.
 - El servidor sigue bifurcado (ver 03): al `index.js` vivo solo se le agregaron las 5 líneas de la marca gris y el archivo nuevo `unanswered-calls.js`. `pos_user` tiene permiso de
   solo lectura en `llamadas_confirmacion` (base `clientes`). La marca aparecerá cuando se enciendan las llamadas; hoy están apagadas (`llamadas_config.activo=false`).
 - Para regresar esto último: del respaldo `diseno_20261229_005240`, copiar `index.html` a `pos-umbra:/usr/share/nginx/html/`, `index.js` a `pos-api:/app/` y reiniciar `pos-api`.
