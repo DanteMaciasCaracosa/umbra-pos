@@ -7,9 +7,12 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Qué está publicado (27-dic-2026)
-- Código: rama **`produccion-20261227`** = `7c536b9` + corte a $200 (`2f61db3`) + bandeja rápida de Chats + Agenda que se actualiza sola (`c27057f`) + correcciones de dinero (27-dic-2026). Sin publicar en `main`: `c97d187` (diseño en
-  celular) y `1409c56` (marca gris en la agenda).
+## Qué está publicado (28-dic-2026)
+- Código: **todo `main`** (`058d222`). El 28-dic a las 18:52 se publicó lo que faltaba: diseño en celular (`c97d187`) y marca gris en la agenda (`1409c56`).
+  Pantalla: `index-Cu86QrkD.js` + `index-B5lH_BSN.css`. La rama `produccion-20261227` ya no se usa.
+- El servidor sigue bifurcado (ver 03): al `index.js` vivo solo se le agregaron las 5 líneas de la marca gris y el archivo nuevo `unanswered-calls.js`. `pos_user` tiene permiso de
+  solo lectura en `llamadas_confirmacion` (base `clientes`). La marca aparecerá cuando se enciendan las llamadas; hoy están apagadas (`llamadas_config.activo=false`).
+- Para regresar esto último: del respaldo `diseno_20261229_005240`, copiar `index.html` a `pos-umbra:/usr/share/nginx/html/`, `index.js` a `pos-api:/app/` y reiniciar `pos-api`.
 - Se publicó **dentro de los contenedores** (`docker cp` + reinicio), porque `server/`, `.env` y `docker-compose.yml` del VPS son de root. Aguanta
   reinicios, pero una reconstrucción desde `/var/www/pos-umbra` regresaría a la versión vieja: hay que subir antes el código de `main` y vaciar
   `CHAT_SEND_ALLOWLIST` (ver 01).
