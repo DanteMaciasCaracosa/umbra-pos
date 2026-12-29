@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import { Waitlist } from './Waitlist'
 import { ClientSearch } from './ClientSearch'
 import { ClientProfile } from './ClientProfile'
@@ -10,12 +11,20 @@ import { ClientChat } from './ClientChat'
 import { useChatAttention } from '../../context/ChatAttentionContext'
 import { esAdmin } from '../../utils/adminAuth'
 import { precargarBandeja } from '../../utils/chatInbox'
+import { buscarConversacion } from '../../utils/enlaceChat'
 
-export const Citas: React.FC = () => {
+interface CitasProps {
+  // Conversación que hay que abrir al entrar (botón del correo «pide un asesor»); se avisa cuando ya se abrió o no se encontró.
+  chatDelCorreo?: number | null
+  onChatDelCorreo?: () => void
+}
+
+export const Citas: React.FC<CitasProps> = ({ chatDelCorreo = null, onChatDelCorreo }) => {
   const admin = esAdmin()
   const [selectedClient, setSelectedClient] = useState<{telefono: string; nombre: string} | null>(null)
   const [selectedAppointment, setSelectedAppointment] = useState<CitaAdmin | null>(null)
-  const [section, setSection] = useState<'agenda' | 'clientes' | 'chats'>('agenda')
+  const [section, setSection] = useState<'agenda' | 'clientes' | 'chats'>(chatDelCorreo ? 'chats' : 'agenda')
+  const [avisoChat, setAvisoChat] = useState('')
   const [selectedChat, setSelectedChat] = useState<{
     telefono?: string
     citaId?: number
@@ -28,6 +37,33 @@ export const Citas: React.FC = () => {
   useEffect(() => {
     if (chatEnabled) void precargarBandeja()
   }, [chatEnabled])
+
+  const abrirChat = useCallback((item: ChatInboxItem) => {
+    setAvisoChat('')
+    setSelectedChat(admin
+      ? { telefono: item.telefono, nombre: item.nombre }
+      : { citaId: item.citaId, nombre: item.nombre })
+  }, [admin])
+
+  useEffect(() => {
+    if (!chatDelCorreo) return
+    let vigente = true
+    buscarConversacion(chatDelCorreo)
+      .then((item) => {
+        if (!vigente) return
+        if (item) abrirChat(item)
+        else setAvisoChat('No encontré el chat del correo entre los más recientes. Búscalo aquí.')
+      })
+      .catch(() => {
+        if (vigente) setAvisoChat('No se pudo abrir el chat del correo. Búscalo aquí.')
+      })
+      .finally(() => {
+        if (vigente) onChatDelCorreo?.()
+      })
+    return () => {
+      vigente = false
+    }
+  }, [abrirChat, chatDelCorreo, onChatDelCorreo])
 
   if (selectedChat) {
     return (
@@ -122,9 +158,20 @@ export const Citas: React.FC = () => {
             : { citaId: cita.id, nombre: cita.cliente_nombre || 'Cliente sin registro' })}
         />
       ) : section === 'chats' ? (
-        <ChatInbox onOpen={(item: ChatInboxItem) => setSelectedChat(admin
-          ? { telefono: item.telefono, nombre: item.nombre }
-          : { citaId: item.citaId, nombre: item.nombre })} />
+        chatDelCorreo ? (
+          <p role="status" className="flex items-center justify-center gap-2 px-4 py-16 text-sm font-semibold text-zinc-500">
+            <Loader2 size={18} className="animate-spin" aria-hidden="true" /> Abriendo el chat…
+          </p>
+        ) : (
+          <>
+            {avisoChat && (
+              <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 sm:px-6">
+                {avisoChat}
+              </p>
+            )}
+            <ChatInbox onOpen={abrirChat} />
+          </>
+        )
       ) : (
         <div className={admin ? 'grid items-start gap-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]' : ''}>
           {admin && (

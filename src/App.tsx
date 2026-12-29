@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { PosProvider, usePos } from './context/PosContext'
 import { PinAuth } from './components/Auth/PinAuth'
 import { LoadingScreen } from './components/LoadingScreen'
@@ -13,6 +13,7 @@ import { BotFallosProvider, useBotFallos } from './context/BotFallosContext'
 import { BotFallos } from './components/views/BotFallos'
 import { clearAdminPin, getHorarioGerente, getRol, esAdmin } from './utils/adminAuth'
 import { tiempoRestanteGerente } from './utils/gerente'
+import { leerEnlaceChat } from './utils/enlaceChat'
 import type { EstadoFueraDeHorario } from './utils/gerente'
 
 const AppContent: React.FC = () => {
@@ -119,10 +120,21 @@ const AuthenticatedLayout: React.FC<{
   retrySync,
   avisoCierre,
 }) => {
-  const [activeTab, setActiveTab] = useState<Tab>('caja')
   const horarioGerente = getHorarioGerente()
-  const { count: chatAttentionCount } = useChatAttention()
+  const { enabled: chatEnabled, count: chatAttentionCount } = useChatAttention()
   const { enabled: fallosEnabled, attention: fallosAttention } = useBotFallos()
+  // Si llegó por el botón del correo «pide un asesor», entra directo a la conversación de ese cliente.
+  const [chatDelCorreo, setChatDelCorreo] = useState(() => (chatEnabled ? leerEnlaceChat(window.location.search) : null))
+  const [activeTab, setActiveTab] = useState<Tab>(chatDelCorreo ? 'citas' : 'caja')
+
+  useEffect(() => {
+    // Ya se leyó: se quita de la dirección para que al recargar no vuelva a abrir el mismo chat.
+    if (new URLSearchParams(window.location.search).has('chat')) {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  }, [])
+
+  const terminarEnlace = useCallback(() => setChatDelCorreo(null), [])
 
   return (
     <div className="flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)]">
@@ -152,7 +164,7 @@ const AuthenticatedLayout: React.FC<{
         {activeTab === 'caja' && <CajaHoy />}
         {activeTab === 'dashboard' && <Dashboard />}
         {activeTab === 'registros' && <Registros />}
-        {activeTab === 'citas' && <Citas />}
+        {activeTab === 'citas' && <Citas chatDelCorreo={chatDelCorreo} onChatDelCorreo={terminarEnlace} />}
         {activeTab === 'barberos' && <Barberos />}
         {activeTab === 'fallos' && fallosEnabled && <BotFallos />}
       </main>
