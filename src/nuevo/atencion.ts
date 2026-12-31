@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
-import { useChatAttention } from '../context/ChatAttentionContext'
+import { createContext } from 'react'
+import type { ChatInboxItem } from '../types'
 import { getChatInbox } from '../utils/adminApi'
 import { alCambiarSesion } from '../utils/adminAuth'
-import { guardarBandeja, leerBandeja, refrescarBandeja } from '../utils/chatInbox'
+import { leerBandeja } from '../utils/chatInbox'
+import { useDatos } from './base'
 
 // El resumen de avisos del servidor no toma en cuenta «Atendido»; solo la lista de chats lo sabe. Aquí se juntan las dos cosas para que la
 // marca desaparezca en todas las pantallas y no solo en la lista.
@@ -19,19 +20,9 @@ export const yaAtendido = (conversacion: number, desde: string | null | undefine
   return Boolean(x?.markedAttended && !x.attention.needsAttention && (Date.parse(x.lastIncomingAt || '') || 0) >= pidio)
 }
 
-/** Cuántas conversaciones piden atención y nadie ha marcado como atendidas. */
-export const usePendientes = (): number => {
-  const { enabled, summary, appointmentItems } = useChatAttention()
-  const avisos = new Map([...(summary?.items || []), ...appointmentItems].map((x) => [x.conversationId, x.since]))
-  const hay = avisos.size > 0
-  useEffect(() => {
-    if (!enabled || !hay) return
-    const pide = () => {
-      if (document.hidden) return
-      getChatInbox(1).then((d) => guardarBandeja(refrescarBandeja(leerBandeja(), d))).catch(() => undefined)
-    }
-    const t = window.setInterval(pide, 90_000)
-    return () => window.clearInterval(t)
-  }, [enabled, hay])
-  return [...avisos].filter(([id, desde]) => !yaAtendido(id, desde)).length
+/** Los chats que piden atención, sin importar qué tan abajo estén en la lista. El menú, el punto rojo y la lista salen de aquí. */
+export const Piden = createContext<ChatInboxItem[]>([])
+export const usePiden = (hayChat: boolean): ChatInboxItem[] => {
+  const { datos } = useDatos('atencion', async () => (hayChat ? (await getChatInbox(1, { filter: 'por-atender' })).items : []), 15_000)
+  return (datos || []).filter((x) => !yaAtendido(x.conversationId, x.attention.since))
 }

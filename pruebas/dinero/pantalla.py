@@ -34,7 +34,7 @@ with sync_playwright() as p:
     def ticket(g,servs,prop='',polvo=0,solo=None):
         if g.admin:
             tab(g,'Inicio'); g.get_by_role('button',name=re.compile('^Nuevo ticket')).click(); g.wait_for_timeout(400); c=capa(g); b_=lambda d,n:d.get_by_role('button',name=re.compile(n)).first.click()
-            for x in servs: b_(c,'^'+x)
+            for x in {'Corte'} ^ set(servs): b_(c,'^'+x)  # el corte ya viene elegido
             if solo:
                 b_(c,'^Barberos')
                 for x in ('Ángel','David','Sebastián'):
@@ -43,7 +43,7 @@ with sync_playwright() as p:
             if prop: b_(c,'^Propina'); hoja(g).get_by_label('Otro monto').press_sequentially(prop,delay=25); b_(hoja(g),'^Listo$')
             guarda(g); return
         g.get_by_role('button',name='+ Ticket').click()
-        for x in servs: g.get_by_role('button',name=re.compile('^'+x)).last.click()
+        for x in {'Corte'} ^ set(servs): g.get_by_role('button',name=re.compile('^'+x)).last.click()
         for _ in range(polvo): g.get_by_label('Agregar una unidad de polvo').click()
         if solo:
             g.get_by_role('button',name='Barberos',exact=True).last.click()

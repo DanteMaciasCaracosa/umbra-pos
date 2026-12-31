@@ -7,14 +7,14 @@ import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
 import { nombreBarbero } from '../utils/equipo'
 import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
-  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
+  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, imagen, useAhora, useCitas, useDatos, useNav,
 } from './base'
 import { Carrusel } from './carrusel'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
 import { Dias } from './tiempo'
 import {
-  DOS_HORAS, agruparCitas, dicho, enFila, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, laQueToca, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, siguienteCita, telefonoCorto, textoFase, tonoMinutos,
+  DOS_HORAS, agruparCitas, dicho, enFila, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, laQueToca, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, siguienteCita, SILLAS, type SillaDe, telefonoCorto, textoFase, tonoMinutos,
 } from './reglas'
 
 const nombreDe = (cita: CitaAdmin) => cita.cliente_nombre?.trim() || 'Cliente sin nombre'
@@ -34,7 +34,7 @@ const EnSilla: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) 
           <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(cita)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: cita.cliente_telefono!, nombre: nombreDe(cita) })} />
         )}
       </div>
-      <Silla ocupada={e === 'servicio'} />
+      <Silla n={sillaDe(e, cita.confirmacion)} />
       <Barras minutos={e === 'servicio' ? min : e === 'proxima' || e === 'falta' ? 0 : 60} />
       <div className="nv-fase">
         <p>
@@ -58,6 +58,7 @@ export const Inicio: React.FC = () => {
   const ahora = useAhora()
   const { datos, error } = useCitas(currentDate)
   const [vista, setVista] = useState<{ clave: string; estado: string } | null>(null)
+  useEffect(adelantaSillas, [])
   const fila = useMemo(() => enFila(datos || []), [datos])
   const toca = laQueToca(fila, ahora)
   const sigue = siguienteCita(fila, ahora)
@@ -100,10 +101,12 @@ export const Inicio: React.FC = () => {
     </div>
   )
 }
-/** Con un cliente en servicio, hay una persona sentada. */
-const Silla: React.FC<{ ocupada?: boolean }> = ({ ocupada }) => (
-  <div className="nv-silla"><Img n={ocupada ? 'silla_ocupada' : 'silla'} l={300} /></div>
+/** Con un cliente en servicio hay una persona sentada; al cambiar, la silla nueva aparece sin que se mueva nada más. */
+const Silla: React.FC<{ n?: SillaDe }> = ({ n = 'silla' }) => (
+  <div className="nv-silla" role="img" aria-label={SILLAS[n]}><Img key={n} n={n} l={300} /></div>
 )
+// Se bajan desde el principio: a la hora de la cita el cliente aparece al instante.
+const adelantaSillas = () => { for (const n of Object.keys(SILLAS)) new Image().src = imagen(n) }
 
 const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: number }> = ({ citas, fecha, hoy, ahora }) => {
   const { ir } = useNav()

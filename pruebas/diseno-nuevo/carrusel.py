@@ -39,7 +39,7 @@ with sync_playwright() as p:
             # entrar a otra cita, abrirla y volver: sigue ahí
             sig(); ok(quien() == 'Andrés Vega', 'otra vez'); vivo().locator('h1').click(); g.wait_for_timeout(500); ok('Andrés Vega' in g.locator('.nv-capa').inner_text(), 'abre su cita'); g.go_back(); g.wait_for_timeout(500); ok(quien() == 'Andrés Vega' and centrada(), 'al volver sigue en ella')
             # registrar: pasa sola a la que toca
-            ant(); g.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(400); g.locator('.nv-capa').get_by_role('button', name='Corte', exact=False).first.click(); g.locator('.nv-capa').get_by_role('button', name='Guardar').click(); g.locator('.nv-listo').get_by_role('button', name='Continuar').click(); g.wait_for_timeout(1500); ok(quien() == 'Andrés Vega' and centrada(), f'después de registrar sigue la próxima {quien()}')
+            ant(); g.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(400); g.locator('.nv-capa').get_by_role('button', name='Guardar').click(); g.locator('.nv-listo').get_by_role('button', name='Continuar').click(); g.wait_for_timeout(1500); ok(quien() == 'Andrés Vega' and centrada(), f'después de registrar sigue la próxima {quien()}')
             fija(g, '22:50'); g.wait_for_timeout(16_500); ok(quien() == 'Silla disponible' and centrada(), f'fin del día {quien()}'); foto(g, 'm_34_fin'); ant(); ok(quien() != 'Silla disponible', 'desde el final se puede regresar')
         ok(not g.errores, str(g.errores)); b.close()
 print(f'{bien} bien, {mal} mal')

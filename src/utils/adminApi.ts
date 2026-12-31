@@ -359,6 +359,8 @@ export interface WaitlistCliente {
     respondedAt?: string
   }>
   notified_at?: string | null
+  /** Cuándo se anotó. */
+  anotado?: string | null
   latest_offer_delivery_status?: string | null
   notification_accepted?: boolean
   agendo?: boolean | null

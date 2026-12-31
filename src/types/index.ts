@@ -151,6 +151,8 @@ export interface CitaAdmin {
   status_cita: string
   fecha_creacion: string | null
   estado_recordatorio?: string | null
+  /** Qué recordatorio confirmó: el de las 8 p.m. de la víspera o el de las dos horas antes. */
+  confirmacion?: 'ocho-pm' | 'dos-horas' | null
   sin_respuesta_llamadas?: boolean
   source?: string | null
   cliente_nombre?: string | null

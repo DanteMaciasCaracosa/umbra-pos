@@ -1,18 +1,20 @@
 // Diseño nuevo del administrador. Usa los mismos datos y permisos que el de siempre; solo cambia la pantalla.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
 import { buscarConversacion, leerEnlaceChat } from '../utils/enlaceChat'
-import { leerBandeja, precargarBandeja } from '../utils/chatInbox'
+import { clearAdminPin } from '../utils/adminAuth'
+import { precargarBandeja } from '../utils/chatInbox'
 import { useBarra } from './Acceso'
-import { usePendientes } from './atencion'
-import { Activa, Boton, Img, Logo, Lugar, NavContexto, type Listo, type Navegacion, type Pestana, type Ruta, useNav } from './base'
+import { Piden, usePiden } from './atencion'
+import { Activa, Boton, Img, Logo, Lugar, NavContexto, type Listo, type Navegacion, type Pestana, type Ruta, Pregunta, useNav } from './base'
 import { Cita, Citas, CitasDeHoy, Inicio } from './citas'
 import { Chat, Chats } from './chats'
 import { Caja, Dashboard, Registros } from './dinero'
 import { Barbero, Barberos, Limpieza, Retardos } from './equipo'
 import { Icono } from './iconos'
-import { Cliente, Clientes, Espera } from './personas'
+import { Espera } from './espera'
+import { Cliente, Clientes } from './personas'
 import { Gasto, Gastos, Productos, Ticket } from './venta'
 import './nuevo.css'
 import './pantallas.css'
@@ -47,20 +49,24 @@ const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
   }
 }
 
-const useAvisoChats = () => {
-  const count = usePendientes()
-  const sinLeer = leerBandeja()?.items.filter((x) => x.unread).length || 0
-  return { count, texto: count ? `${count} ${count === 1 ? 'pide atención' : 'piden atención'}` : sinLeer ? `${sinLeer} sin leer` : '' }
+const pideTexto = (n: number) => `${n} ${n === 1 ? 'pide atención' : 'piden atención'}`
+/** Pregunta antes de salir: para volver a entrar hace falta el PIN. */
+const Salir: React.FC<{ cierra: () => void }> = ({ cierra }) => {
+  const { setIsAuthenticated } = usePos()
+  return <Pregunta titulo="¿Cerrar sesión?" sub="Para volver a entrar se pide el PIN." si="Cerrar sesión" hacer={async () => { clearAdminPin(); setIsAuthenticated(false) }} cierra={cierra} />
 }
 const Menu: React.FC = () => {
   const { ir } = useNav()
-  const { texto } = useAvisoChats()
+  const n = useContext(Piden).length
+  const [sale, setSale] = useState(false)
   return (
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Menú</h1><Logo /></header>
       <main className="nv-con-nav">
-        <div className="nv-fichas">{(Object.keys(SECCIONES) as Seccion[]).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}><Img n={SECCIONES[x][1]} l={54} /><b>{SECCIONES[x][0]}</b>{x === 'chats' && texto && <small>{texto}</small>}</button>)}</div>
+        <div className="nv-fichas">{(Object.keys(SECCIONES) as Seccion[]).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}>{x === 'chats' && n > 0 && <i className="nv-punto" aria-hidden="true" />}<Img n={SECCIONES[x][1]} l={54} /><b>{SECCIONES[x][0]}</b>{x === 'chats' && n > 0 && <small>{pideTexto(n)}</small>}</button>)}</div>
+        <Boton tipo="gris" className="nv-salir" onClick={() => setSale(true)}><Icono n="salir" t={20} />Cerrar sesión</Boton>
       </main>
+      {sale && <Salir cierra={() => setSale(false)} />}
     </div>
   )
 }
@@ -72,7 +78,8 @@ const usePC = () => {
 }
 
 const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void; aSeccion: (x: Seccion) => void }> = ({ actual, aPestana, aSeccion }) => {
-  const { count } = useAvisoChats()
+  const count = useContext(Piden).length
+  const [sale, setSale] = useState(false)
   return (
     <aside className="nv-lado">
       <Logo />
@@ -87,6 +94,8 @@ const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void
           </div>
         ))}
       </nav>
+      <button type="button" className="nv-lado-s" onClick={() => setSale(true)}><Icono n="salir" t={20} />Cerrar sesión</button>
+      {sale && <Salir cierra={() => setSale(false)} />}
     </aside>
   )
 }
@@ -95,7 +104,8 @@ interface Aviso { texto: string; mal?: boolean; accion?: string; hacer?: () => v
 export const AppNueva: React.FC = () => {
   const { syncError, retrySync } = usePos()
   const { enabled: hayChat } = useChatAttention()
-  const count = usePendientes()
+  const piden = usePiden(hayChat)
+  const count = piden.length
   const pc = usePC()
   const [enlace] = useState(() => (hayChat ? leerEnlaceChat(window.location.search) : null))
   const [pestana, setPestana] = useState<Pestana>(enlace && !pc ? 'menu' : 'inicio')
@@ -218,6 +228,7 @@ export const AppNueva: React.FC = () => {
   const tapa = pila.length > 0
   return (
     <NavContexto.Provider value={nav}>
+      <Piden.Provider value={piden}>
       <div ref={todo} className={`nv ${pc ? 'nv-pc' : ''}`}>
         {syncError && <div role="alert" className="nv-sinred"><span>{syncError}</span><button type="button" onClick={retrySync}>Reintentar</button></div>}
         {pc ? (
@@ -247,6 +258,7 @@ export const AppNueva: React.FC = () => {
         {aviso && <div key={aviso.id} role="status" className="nv-aviso"><span className={aviso.mal ? 'nv-mal' : ''}><Icono n={aviso.mal ? 'aviso' : 'listo'} t={18} color={aviso.mal ? '#ffb4b4' : '#4ade80'} />{aviso.texto}{aviso.accion && <button type="button" onClick={() => { setAviso(null); aviso.hacer?.() }}>{aviso.accion}</button>}</span></div>}
         <div ref={setRaiz} />
       </div>
+      </Piden.Provider>
     </NavContexto.Provider>
   )
 }

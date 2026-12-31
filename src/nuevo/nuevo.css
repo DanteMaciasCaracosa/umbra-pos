@@ -54,7 +54,7 @@ html:has(.nv), body:has(.nv) { background: #fff; }
 .nv-nav button[aria-current] { background: #efefef; font-weight: 700; }
 /* Caja va en medio y un poco más grande, sin salirse de la barra ni mover su nombre. */
 .nv-nav-c img { margin-top: -4px; }
-.nv-nav i { position: absolute; top: 8px; right: calc(50% - 20px); width: 8px; height: 8px; border-radius: 9px; background: #c9973b; box-shadow: 0 0 0 2px #fff; }
+.nv-nav i { position: absolute; top: 8px; right: calc(50% - 20px); width: 8px; height: 8px; border-radius: 9px; background: #e02f3e; box-shadow: 0 0 0 2px #fff; }
 .nv-sinred { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; background: #f3f3f3; font-size: 14px; line-height: 19px; }
 .nv-sinred button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; }
 
@@ -187,7 +187,7 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 @media (max-width: 350px) { .nv-uno .nv-dos .nv-ficha { padding: 10px 12px; } .nv-uno .nv-dos small { display: none; } .nv-uno .nv-dos img { width: 32px !important; height: 32px !important; } .nv-fase .nv-boton { padding: 6px 15px; font-size: 15px; } }
 .nv-ficha { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px 16px; border-radius: 22px; background: #fff; box-shadow: var(--som); text-align: left; }
 .nv-ficha img { margin-left: -4px; }
-.nv-fichas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .nv-ficha-g { align-items: center; justify-content: center; gap: 8px; min-height: 134px; padding: 14px 6px; text-align: center; } .nv-ficha-g img { margin: 0; } .nv-ficha-g b { font-size: 15px; line-height: 19px; } .nv-ficha-g small { margin-top: -6px; font-size: 13px; line-height: 16px; color: var(--gri); }
+.nv-fichas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .nv-ficha { position: relative; } .nv-punto { position: absolute; top: 13px; left: 13px; width: 11px; height: 11px; border-radius: 9px; background: #e02f3e; } .nv-salir { margin-top: 18px; min-height: 52px; font-size: 16px; } .nv-ficha-g { align-items: center; justify-content: center; gap: 8px; min-height: 134px; padding: 14px 6px; text-align: center; } .nv-ficha-g img { margin: 0; } .nv-ficha-g b { font-size: 15px; line-height: 19px; } .nv-ficha-g small { margin-top: -6px; font-size: 13px; line-height: 16px; color: var(--gri); }
 .nv-texto-g { gap: 0; }
 
 /* citas */
@@ -268,9 +268,10 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-chat { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 82px; padding: 0 10px; border-radius: 22px; text-align: left; }
 .nv-chat:active { background: #f7f7f7; }
 .nv-chat-a { position: relative; flex: none; }
-.nv-chat-a i { position: absolute; right: -3px; bottom: -3px; display: flex; align-items: center; justify-content: center; width: 23px; height: 23px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.09), 0 1px 4px rgba(0,0,0,.1); }
+.nv-chat-a i { position: absolute; right: -3px; bottom: -3px; display: flex; align-items: center; justify-content: center; width: 23px; height: 23px; border-radius: 99px; background: #e02f3e; box-shadow: 0 0 0 2px #fff; }
+.nv-chats-h { padding: 20px 10px 4px; font-size: 15px; line-height: 20px; font-weight: 600; } .nv-chats-h:first-child { padding-top: 8px; }
 .nv-chat-t { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; align-self: stretch; border-top: 1px solid var(--lin); }
-.nv-chat:first-of-type .nv-chat-t { border-top-color: transparent; }
+.nv-chat:first-of-type .nv-chat-t, .nv-chats-h + .nv-chat .nv-chat-t { border-top-color: transparent; }
 .nv-chat-t > span { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .nv-chat-t b { overflow: hidden; font-size: 17px; line-height: 23px; text-overflow: ellipsis; white-space: nowrap; }
 .nv-chat-t time { flex: none; font-size: 13px; color: var(--gri); }

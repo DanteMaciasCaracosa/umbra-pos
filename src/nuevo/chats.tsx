@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChatInboxItem, ChatMessage, ChatView } from '../types'
 import { ChatMessageAttachment } from '../components/views/ChatMessageAttachment'
 import { useChatAttention } from '../context/ChatAttentionContext'
@@ -11,7 +11,7 @@ import { agregarPagina, bandejaInicial, coincideConFiltro, guardarBandeja, recor
 import { CHAT_UPLOAD_ACCEPT, chooseVoiceRecordingMimeType, validateChatUploadFile, voiceRecordingExtension } from '../utils/chatMedia'
 import { getMexicoDateKey } from '../utils/formatting'
 import { AyudaIA } from './AyudaIA'
-import { olvidaAtendidos, recuerdaAtendido, yaAtendido } from './atencion'
+import { Piden, olvidaAtendidos, recuerdaAtendido, yaAtendido } from './atencion'
 import { Activa, Avatar, Buscador, Cargando, Chip, Cabeza, Falla, Redondo, Vacio, mensajeDe, refresca, useAccion, useAhora, useNav } from './base'
 import { Icono } from './iconos'
 import { enlaceTel, hora, larga, telefonoCorto } from './reglas'
@@ -98,7 +98,7 @@ export const Chats: React.FC = () => {
             try { tipo = String(JSON.parse(datos).tipo || '') } catch { continue }
             if (tipo === 'canal_sin_webhook') { sinCanal = true; break }
             if (tipo === 'canal_listo') { setVivo(true); void pide(); continue }
-            void pide(); refresh(); refreshAppointments()
+            void pide(); refresh(); refreshAppointments(); refresca('atencion')
           }
         }
         if (sinCanal) { control.abort(); return }
@@ -121,8 +121,11 @@ export const Chats: React.FC = () => {
 
   const visible = busca ? hallados : bandeja
   const todos = visible?.items || []
-  const items = todos.filter((x) => coincideConFiltro(x, filtro))
-  const cuenta = { todas: 0, 'sin-leer': todos.filter((x) => x.unread).length, 'por-atender': todos.filter((x) => x.attention.needsAttention).length }
+  // Quien pide atención va siempre arriba, aunque su último mensaje sea de hace días.
+  const piden = useContext(Piden)
+  const arriba = busca || filtro === 'sin-leer' ? [] : piden
+  const items = filtro === 'por-atender' && !busca ? [] : todos.filter((x) => coincideConFiltro(x, filtro) && !arriba.some((y) => y.conversationId === x.conversationId))
+  const cuenta = { todas: 0, 'sin-leer': todos.filter((x) => x.unread).length, 'por-atender': busca ? todos.filter((x) => x.attention.needsAttention).length : piden.length }
   const mas = useCallback(async () => {
     if (!visible?.hasMore || cargaMas) return
     setCargaMas(true)
@@ -149,6 +152,18 @@ export const Chats: React.FC = () => {
     setBandeja(leido); setHallados(leido)
     ir({ s: 'chat', telefono: x.telefono, nombre: x.nombre })
   }
+  const renglon = (x: ChatInboxItem) => {
+    const atiende = x.attention.needsAttention
+    return (
+      <button key={x.conversationId} type="button" onClick={() => abre(x)} className={`nv-chat ${x.unread ? 'nv-nuevo' : ''}`}>
+        <span className="nv-chat-a"><Avatar nombre={x.nombre} l={54} />{atiende && <i><Icono n="asesor" t={13} color="#fff" /></i>}</span>
+        <span className="nv-chat-t">
+          <span><b>{x.nombre || telefonoCorto(x.telefono) || 'Sin nombre'}</b><time>{relativeChatTime(x.lastActivityAt, ahora)}</time></span>
+          <span>{atiende ? <em>{x.attention.label || 'Pide atención'}</em> : <small>{x.lastMessage ? `${QUIEN[x.lastMessage.author] || ''}${x.lastMessage.text.replace(/\s+/g, ' ').replace(/[*_~]/g, '')}` : ''}</small>}{x.unread && <i aria-label="No leído" />}</span>
+        </span>
+      </button>
+    )
+  }
   return (
     <div className="nv-pan">
       <Cabeza titulo="Chats" />
@@ -158,18 +173,10 @@ export const Chats: React.FC = () => {
       </div>
       <main className="nv-chats">
         <Falla>{error}</Falla>
-        {!visible ? !error && <Cargando /> : items.length ? items.map((x) => {
-          const atiende = x.attention.needsAttention
-          return (
-            <button key={x.conversationId} type="button" onClick={() => abre(x)} className={`nv-chat ${x.unread ? 'nv-nuevo' : ''}`}>
-              <span className="nv-chat-a"><Avatar nombre={x.nombre} l={54} />{atiende && <i><Icono n="asesor" t={13} color="#8f6a1f" /></i>}</span>
-              <span className="nv-chat-t">
-                <span><b>{x.nombre || telefonoCorto(x.telefono) || 'Sin nombre'}</b><time>{relativeChatTime(x.lastActivityAt, ahora)}</time></span>
-                <span>{atiende ? <em>{x.attention.label || 'Pide atención'}</em> : <small>{x.lastMessage ? `${QUIEN[x.lastMessage.author] || ''}${x.lastMessage.text.replace(/\s+/g, ' ').replace(/[*_~]/g, '')}` : ''}</small>}{x.unread && <i aria-label="No leído" />}</span>
-              </span>
-            </button>
-          )
-        }) : <Vacio titulo={busca ? 'Sin resultados' : filtro === 'sin-leer' ? 'Todo leído' : filtro === 'por-atender' ? 'Nadie pide atención' : 'Sin chats'}>{busca ? 'Revise el nombre o el teléfono.' : 'Los mensajes nuevos aparecerán aquí.'}</Vacio>}
+        {arriba.length > 0 && filtro === 'todas' && <h2 className="nv-chats-h">Piden atención</h2>}
+        {arriba.map(renglon)}
+        {arriba.length > 0 && items.length > 0 && <h2 className="nv-chats-h">Recientes</h2>}
+        {!visible ? !error && <Cargando /> : items.length || arriba.length ? items.map(renglon) : <Vacio titulo={busca ? 'Sin resultados' : filtro === 'sin-leer' ? 'Todo leído' : filtro === 'por-atender' ? 'Nadie pide atención' : 'Sin chats'}>{busca ? 'Revise el nombre o el teléfono.' : 'Los mensajes nuevos aparecerán aquí.'}</Vacio>}
         <div ref={fondo} />
         {visible?.hasMore && !auto && <button type="button" className="nv-boton nv-texto-b" disabled={cargaMas} onClick={() => { void mas() }}>{cargaMas ? 'Cargando' : 'Ver más chats'}</button>}
       </main>
@@ -318,7 +325,7 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
       if (x.message) setMensajes((m) => mergeChatMessages(m, [x.message as ChatMessage]))
       setAviso(x.warning || '')
     } finally { void carga() }
-    refresh(); refreshAppointments()
+    refresh(); refreshAppointments(); refresca('atencion')
   }, 'No se pudo enviar el mensaje.')
   const graba = async () => {
     if (grabadora.current?.state === 'recording') { grabadora.current.stop(); return }
@@ -354,8 +361,8 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
     if (!conversacion) return
     await marcarChatInboxAtendido({ conversationId: conversacion })
     recuerdaAtendido(conversacion, true)
-    void carga(); refresh(); refreshAppointments(); refresca('chats')
-    avisa('Marcado como atendido', { accion: 'Deshacer', hacer: () => { void deshacerChatInboxAtendido({ conversationId: conversacion }).then(() => { recuerdaAtendido(conversacion, false); void carga(); refresh(); refresca('chats') }).catch(() => avisa('No se pudo deshacer', { mal: true })) } })
+    void carga(); refresh(); refreshAppointments(); refresca('chats'); refresca('atencion')
+    avisa('Marcado como atendido', { accion: 'Deshacer', hacer: () => { void deshacerChatInboxAtendido({ conversationId: conversacion }).then(() => { recuerdaAtendido(conversacion, false); void carga(); refresh(); refresca('chats'); refresca('atencion') }).catch(() => avisa('No se pudo deshacer', { mal: true })) } })
   }, 'No se pudo marcar como atendido.')
   const cabe = Boolean(borrador.trim() || archivo)
   return (

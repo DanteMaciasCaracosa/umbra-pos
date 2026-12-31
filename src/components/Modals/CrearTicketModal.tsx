@@ -39,7 +39,8 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
   // Quien ya se fue solo aparece en los tickets donde ya estaba.
   const atienden = calculationDate < ROSTER_CHANGE_DATE ? getBarbersForDate(calculationDate) : fasesDelDia(calculationDate).map((x) => x.id)
   const roster = [...atienden, ...(isEditingTicket ? initialBarbers.filter((x) => !atienden.includes(x)) : [])]
-  const [selectedServices, setSelectedServices] = useState<Record<string, number>>({})
+  // Casi siempre es corte: ya viene elegido y se quita con un toque.
+  const [selectedServices, setSelectedServices] = useState<Record<string, number>>(editingTicket ? {} : { corte: 1 })
   const [selectedBarbers, setSelectedBarbers] = useState<BarberId[]>(initialBarbers)
   const [showBarbers, setShowBarbers] = useState(false)
   const [applyBarbersToDay, setApplyBarbersToDay] = useState(false)

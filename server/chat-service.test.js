@@ -790,8 +790,8 @@ test('al entrar contesta al instante con lo último conocido, avisa que se actua
 test('la bandeja y el contador abiertos a la vez no leen dos veces la misma conversación ni saturan Chatwoot', async () => {
   const w = busyChatwoot(120, { delay: 1 })
   await Promise.all([w.chat.inbox({ role: 'admin' }), w.chat.attentionSummary(), w.chat.inbox({ role: 'admin', filter: 'sin-leer' })])
-  assert.equal(w.counts.listMessages, 100, 'una lectura por conversación')
-  assert.equal(w.counts.listConversations, 4)
+  assert.equal(w.counts.listMessages, 120, 'una lectura por conversación')
+  assert.equal(w.counts.listConversations, 5)
   assert.ok(w.counts.max <= 13, `llamadas simultáneas: ${w.counts.max}`)
   w.reset(); w.wait(20 * 1000)
   await w.chat.attentionSummary()
@@ -806,6 +806,19 @@ test('el contador no pierde avisos cuando la conversación baja de la página 1 
     w.wait(20 * 1000); w.say(30 + step, 'cliente', 'hola de nuevo')
     assert.deepEqual((await w.chat.attentionSummary()).items.map((item) => item.conversationId), [25], `vuelta ${step}`)
   }
+})
+
+test('quien pide atención aparece aunque haya quedado varias páginas atrás, y es el mismo número del contador', async () => {
+  const w = busyChatwoot(150)
+  w.say(140, 'cliente', 'quiero hablar con un asesor', T0 - 2 * 24 * 60 * 60 * 1000)
+  const piden = async () => (await w.chat.inbox({ role: 'admin', filter: 'por-atender' })).items.map((item) => item.conversationId)
+  assert.equal((await w.chat.inbox({ role: 'admin' })).items.some((item) => item.conversationId === 140), false, 'no está en la primera página')
+  assert.deepEqual(await piden(), [140])
+  assert.equal((await w.chat.attentionSummary()).count, 1)
+  assert.equal((await w.chat.inbox({ role: 'admin', filter: 'por-atender' })).hasMore, false)
+  await w.chat.markConversationAttended(140, { role: 'admin' })
+  assert.deepEqual(await piden(), [], 'al marcarla como atendida desaparece')
+  assert.equal((await w.chat.attentionSummary()).count, 0)
 })
 
 test('leer un chat y marcarlo como atendido se refleja en la siguiente consulta, sin esperar a Chatwoot', async () => {

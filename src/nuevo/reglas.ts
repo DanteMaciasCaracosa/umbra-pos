@@ -12,6 +12,7 @@ const MINUTO = 60_000
 export const DOS_HORAS = 120 * MINUTO
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const minuscula = (texto: string) => texto.charAt(0).toLowerCase() + texto.slice(1)
 export const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
 // ---------- dinero ----------
@@ -131,6 +132,15 @@ export const avanceFases = (minutos: number, n = deHoy().length): number[] => (
 )
 export const tonoMinutos = (minutos: number): 'bien' | 'aviso' | 'mal' => (minutos > 70 ? 'mal' : minutos > 60 ? 'aviso' : 'bien')
 
+export const SILLAS = {
+  silla: 'Silla libre', silla_ocupada: 'Cliente sentado, sin confirmar', silla_amarilla: 'Cliente sentado, confirmó el aviso de las 8 p.m.',
+  silla_verde: 'Cliente sentado, confirmó dos horas antes', silla_roja: 'No asistió',
+} as const
+export type SillaDe = keyof typeof SILLAS
+/** Amarillo si confirmó el aviso de las 8 p.m., verde si confirmó el de dos horas antes; si faltó, la silla sola y en rojo. */
+export const sillaDe = (estado: EstadoCita, confirmacion?: CitaAdmin['confirmacion']): SillaDe => (
+  estado === 'falta' ? 'silla_roja' : estado !== 'servicio' ? 'silla' : confirmacion === 'dos-horas' ? 'silla_verde' : confirmacion === 'ocho-pm' ? 'silla_amarilla' : 'silla_ocupada'
+)
 /** Las del día, en orden y sin las canceladas. */
 export const enFila = (citas: CitaAdmin[]): CitaAdmin[] => (
   citas.filter((x) => !x.status_cita.startsWith('cancelada')).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio) || a.id - b.id)
@@ -188,6 +198,31 @@ export const colaDe = (clientes: WaitlistCliente[]): EnCola[] => {
     return { x, turno: null, estado: 'fuera', texto: x.status === 'cancelled' ? 'Salió de la lista' : 'Venció' }
   })
   return [...lista.filter((x) => x.estado !== 'fuera'), ...lista.filter((x) => x.estado === 'fuera')]
+}
+/** Cómo va un día: quiénes siguen esperando, quiénes consiguieron lugar, quiénes salieron y cuántas horas se han ofrecido. */
+export const resumenEspera = (clientes: WaitlistCliente[]) => {
+  const cola = colaDe(clientes)
+  const de = (e: EnCola['estado']) => cola.filter((q) => q.estado === e).length
+  return { cola, esperan: de('espera'), agendaron: de('agendo'), salieron: de('fuera'), ofrecidas: new Set(clientes.flatMap((x) => x.offered_times.map((o) => o.slotKey))).size }
+}
+export interface Oferta { llave: string; hora: string; que: string; cuando: string; tono: 'verde' | 'ambar' | 'gris' }
+const RESPUESTA: Record<string, string> = { wait_other: 'La dejó pasar', slot_taken: 'Ya la habían tomado', left_waitlist: 'Salió de la lista' }
+/** Las horas que se le ofrecieron a alguien y qué contestó, de la más reciente a la más antigua. */
+export const ofertasDe = (x: WaitlistCliente): Oferta[] => x.offered_times.map((o): Oferta => {
+  const tomo = o.customerResponse === 'booked' || Boolean(o.bookedAt)
+  const que = tomo ? 'La tomó' : RESPUESTA[o.customerResponse || ''] || (o.deliveryStatus === 'send_unconfirmed' || o.deliveryStatus === 'id_link_failed' ? 'Aviso sin confirmar' : 'Avisado, sin respuesta')
+  const cuando = (tomo ? o.bookedAt : '') || (o.customerResponse ? o.respondedAt : '') || o.notifiedAt || ''
+  return { llave: o.slotKey, hora: horaDeLugar(o.slotKey), que, cuando, tono: tomo ? 'verde' : o.customerResponse ? 'gris' : 'ambar' }
+}).reverse()
+/** «Hoy, 9:12 a.m.» o «Martes 29 de diciembre, 6:40 p.m.». */
+export const momento = (iso: string | null | undefined, hoy: string): string => {
+  const ms = Date.parse(iso || '')
+  return Number.isFinite(ms) ? `${dicho(getMexicoDateKey(new Date(ms)), hoy)}, ${hora(ms)}` : ''
+}
+/** «Se anotó hoy, 9:12 a.m.» o «Se anotó el martes 29 de diciembre, 6:40 p.m.». */
+export const seAnoto = (iso: string | null | undefined, hoy: string): string => {
+  const m = momento(iso, hoy)
+  return m ? `Se anotó ${/^(Hoy|Ayer)/.test(m) ? '' : 'el '}${minuscula(m)}` : ''
 }
 export interface HoraLibre { hora: string; llave: string; desde: number; ultimo: number; grupos: Array<number | null> }
 /** La hora que se está ofreciendo en este momento, si hay una: la última avisada, futura y sin tomar. */

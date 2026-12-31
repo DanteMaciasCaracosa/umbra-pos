@@ -33,7 +33,7 @@ with sync_playwright() as p:
     for _ in range(3): t.cita('Hugo Ríos'); t.boton('Perfil'); g.wait_for_timeout(300); t.atras(); t.atras()
     ok(g.url.startswith(URL),'sigue en el POS'); g.keyboard.press('Escape')
     # sin servidor: el error se ve, no se pierde lo escrito y no se duplica
-    t.nav('Inicio'); pide('__rompe?r=visitas'); g.get_by_role('button',name=RX('Nuevo ticket')).click(); g.wait_for_timeout(300); t.boton(RX('^Corte')); n0=len(dia()['tickets']); t.boton('Guardar'); t.capa().get_by_role('alert').wait_for(); ok('no respondió' in t.capa().get_by_role('alert').inner_text(),'muestra el error'); pide('__rompe?r='); t.boton('Guardar'); t.listo(); ok(len(dia()['tickets'])==n0+1,'se guarda una sola vez')
+    t.nav('Inicio'); pide('__rompe?r=visitas'); g.get_by_role('button',name=RX('Nuevo ticket')).click(); g.wait_for_timeout(300); n0=len(dia()['tickets']); t.boton('Guardar'); t.capa().get_by_role('alert').wait_for(); ok('no respondió' in t.capa().get_by_role('alert').inner_text(),'muestra el error'); pide('__rompe?r='); t.boton('Guardar'); t.listo(); ok(len(dia()['tickets'])==n0+1,'se guarda una sola vez')
     ok(g.get_by_text('diseño anterior').count()==0,'sin diseño anterior'); t.fin('chats')
 
     # direcciones especiales

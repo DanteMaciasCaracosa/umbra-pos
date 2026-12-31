@@ -47,7 +47,8 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
     const estaban = ticket ? normalizeBarberSelection(ticket.participatingBarbers, fecha) : []
     return enOrden([...atienden, ...estaban.filter((x) => !atienden.includes(x))], (x) => x)
   }, [fecha, ticket])
-  const [servicios, setServicios] = useState<Record<string, number>>(() => Object.fromEntries((ticket?.items || []).map((x) => [x.serviceId, x.quantity])))
+  // Casi siempre es corte: ya viene elegido y se quita con un toque.
+  const [servicios, setServicios] = useState<Record<string, number>>(() => (ticket ? Object.fromEntries(ticket.items.map((x) => [x.serviceId, x.quantity])) : { corte: 1 }))
   const [polvo, setPolvo] = useState(() => (ticket ? polvosDe(ticket) : 0))
   const [barberos, setBarberos] = useState<BarberId[]>(() => normalizeBarberSelection(ticket ? ticket.participatingBarbers : records[fecha]?.barberSelectionDefault, fecha))
   const [todoElDia, setTodoElDia] = useState(false)

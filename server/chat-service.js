@@ -70,7 +70,7 @@ export const INBOX_PAGE_SIZE = 25
 export const ATTENTION_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_ATTENTION_PAGES = 5
 const MAX_WINDOW_LOOKBACK_PAGES = 3
-const MAX_SUMMARY_PAGES = 4
+const MAX_SUMMARY_PAGES = 10 // alcanza para los siete días en que un aviso sigue vigente
 const MAX_MESSAGE_LENGTH = 4000
 const NO_ATTENTION = Object.freeze({ needsAttention: false, reason: null, label: null, since: null })
 
@@ -1175,6 +1175,24 @@ export function createChatService({
         }
       }
       sourceHasMore = candidates.length > pageNumber * INBOX_PAGE_SIZE
+    } else if (filter === 'por-atender') {
+      // Quien pide atención puede llevar días sin escribir: se busca en todas las conversaciones recientes, no solo en una página.
+      const conAviso = (await mapLimit(await recentConversations(), 4, async (conversation) => {
+        try {
+          const { attention } = await digestOf(conversation, { quick: !fresh })
+          return attention.general.needsAttention || attention.cita.needsAttention ? conversation : null
+        } catch (error) {
+          logger.error('No se pudo leer una conversación que pide atención:', error?.code || 'error')
+          return null
+        }
+      })).filter(Boolean)
+      let clientes = new Map()
+      try {
+        clientes = await clientesByKey(conAviso.map((conversation) => phoneKey(conversationPhone(conversation))))
+      } catch (error) {
+        logger.error('No se pudieron leer los nombres de clientes del chat:', error?.code || 'error')
+      }
+      candidates = conAviso.map((conversation) => ({ conversation, cliente: clientes.get(phoneKey(conversationPhone(conversation))) || null }))
     } else {
       const { raw, stale } = await conversationPage(pageNumber, pageNumber === 1
         ? { staleOk: !fresh }

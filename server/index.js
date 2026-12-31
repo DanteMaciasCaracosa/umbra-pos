@@ -87,6 +87,7 @@ import {
 } from './appointment-lifecycle.js'
 import { isVisitDeletionAllowedForRole, planVisitDeletion } from './visit-deletion.js'
 import { AUDIT_SCHEMA_SQL, writeAuditEvent } from './audit.js'
+import { CONFIRMACIONES_SCHEMA_SQL, createConfirmacionesService } from './confirmaciones.js'
 import { loadUnansweredCallIds } from './unanswered-calls.js'
 import { createAdminRouteGuard, createManagerHoursGuard, managerLoginResponse } from './gerente-access.js'
 import { sanitizeManagerRequest, sanitizeManagerResponse } from './sanitize-output.js'
@@ -384,6 +385,7 @@ async function initDb(retries = 10) {
       await equipoService.asegurar()
       await pool.query(CHAT_SCHEMA_SQL)
       await pool.query(AUDIT_SCHEMA_SQL)
+      await pool.query(CONFIRMACIONES_SCHEMA_SQL)
       await pool.query(AI_SCHEMA_SQL)
       await pool.query(BOT_FALLOS_SCHEMA_SQL)
       console.log('DB lista ✓')
@@ -1412,6 +1414,7 @@ app.post('/api/auth', async (req, res) => {
 })
 
 const equipoService = createEquipoService({ pool })
+const confirmaciones = createConfirmacionesService({ pool, clientesPool })
 const cajaService = createCajaService({
   pool,
   leerEquipo: () => equipoService.leer(),
@@ -1693,6 +1696,7 @@ router.get('/waitlist', async (req, res) => {
         offered_time: r.offered_time || null,
         offered_times: Array.isArray(r.offered_times) ? r.offered_times : [],
         notified_at: r.notified_at || null,
+        anotado: r.created_at || null,
          latest_offer_delivery_status: r.latest_offer_delivery_status || null,
         notification_accepted: !!r.notification_accepted,
         agendo: r.agendo == null ? null : !!r.agendo,
@@ -2062,7 +2066,7 @@ router.get('/citas', async (req, res) => {
     params.push(limit, offset)
     const result = await clientesPool.query(
       `SELECT
-         c.id, c.cliente_telefono, c.inicio, c.fin, c.status_cita, c.source, c.fecha_creacion,
+         c.id, c.cliente_telefono, c.inicio, c.fin, c.status_cita, c.source, c.fecha_creacion, c.estado_recordatorio,
          u.nombre AS cliente_nombre, u.estado AS cliente_estado
        FROM citas c
        LEFT JOIN usuarios_chatbot u ON u.telefono = c.cliente_telefono
@@ -2091,9 +2095,10 @@ router.get('/citas', async (req, res) => {
     }
 
     const unansweredCalls = await loadUnansweredCallIds(clientesPool, citaIds)
+    const confirmadas = gerente ? new Map() : await confirmaciones.de(result.rows)
 
     res.json({
-      data: result.rows.map((row) => {
+      data: result.rows.map(({ estado_recordatorio, ...row }) => {
         const visit = visitsByAppointment.get(String(row.id))
         if (gerente) {
           return {
@@ -2116,6 +2121,7 @@ router.get('/citas', async (req, res) => {
         }
         return {
           ...row,
+          confirmacion: confirmadas.get(String(row.id)) || null,
           sin_respuesta_llamadas: unansweredCalls.has(String(row.id)),
           visit_registered: Boolean(visit),
           ...(fecha && visit ? {
@@ -4463,6 +4469,7 @@ if (process.env.NODE_ENV !== 'test') {
       }
     }, 5000)
     firstSweep.unref?.()
+    confirmaciones.vigila()
     const noShowTimer = setInterval(() => {
       void sweepDueNoShows()
     }, 1000)

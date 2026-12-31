@@ -77,7 +77,7 @@ await caja.query("INSERT INTO retardos_barberos(barber_id,attendance_date,arriva
 await caja.query("INSERT INTO no_show_appeals(cita_id,cita_inicio,cliente_telefono,provider_message_id,justificacion,created_at) SELECT $1,$2,$3,'w1','Sí fui a mi cita, me atendió David',$4", [id - 14, mx(HOY, '12:00'), tel(2), mx(HOY, '14:10')]).catch((e) => console.error('ap', e.message))
 for (const t of ['citas', 'waitlist', 'bot_fallos_casos']) await cli.query(`SELECT setval(pg_get_serial_sequence('${t}','id'),(SELECT max(id) FROM ${t}))`).catch(() => {})
 const copia = path.resolve(SERV, `_banco_${PUERTO}.js`); fs.writeFileSync(copia, fs.readFileSync(path.resolve(SERV, 'index.js'), 'utf8') + '\nexport { initDb, sweepDueNoShows }\n')
-const app = await import(copia); await app.initDb(); app.app.listen(PUERTO + 1, '127.0.0.1')
+const app = await import(copia); await app.initDb(); for (const [h, e] of [['15:00', 'confirmada_1hr_antes'], ['15:20', 'confirmada_8hrs_antes'], ['15:40', 'notificado_1hr_antes'], ['16:00', 'notificado_1hr_antes'], ['17:20', 'notificado_8pm']]) await cli.query('UPDATE citas SET estado_recordatorio=$2 WHERE inicio=$1', [mx(HOY, h), e]); await caja.query('INSERT INTO pos_confirmaciones(cita_id,inicio,ocho_pm) VALUES($1,$2,now())', [(await cli.query('SELECT id FROM citas WHERE inicio=$1', [mx(HOY, '16:00')])).rows[0].id, mx(HOY, '16:00')]); app.app.listen(PUERTO + 1, '127.0.0.1')
 const tipo = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2' }
 let rotas = null
 http.createServer(async (q, a) => {

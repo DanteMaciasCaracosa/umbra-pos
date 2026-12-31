@@ -104,10 +104,14 @@ export const useCitas = (fecha: string) => useDatos(fecha ? `citas:${fecha}` : '
 export const useAhora = (cadaMs = 15_000) => {
   const [ahora, setAhora] = useState(Date.now)
   useEffect(() => {
-    const poner = () => setAhora(Date.now())
-    const t = window.setInterval(poner, cadaMs)
+    // Avanza junto con el reloj: a las 9:00:00 en punto cambia lo que depende de las 9:00.
+    let t = 0
+    const poner = () => { window.clearTimeout(t); setAhora(Date.now()); t = window.setTimeout(poner, cadaMs - (Date.now() % cadaMs) + 20) }
+    t = window.setTimeout(poner, cadaMs - (Date.now() % cadaMs) + 20)
     document.addEventListener('visibilitychange', poner)
-    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', poner) }
+    window.addEventListener('focus', poner)
+    window.addEventListener('pageshow', poner)
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', poner); window.removeEventListener('focus', poner); window.removeEventListener('pageshow', poner) }
   }, [cadaMs])
   return ahora
 }

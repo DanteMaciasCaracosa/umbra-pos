@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import type { CitaAdmin } from '../types'
 import { usePos } from '../context/PosContext'
-import { ajustarInasistencias, banearCliente, desbanearCliente, getCitasCliente, getCliente, getClientes, getWaitlist } from '../utils/adminApi'
+import { ajustarInasistencias, banearCliente, desbanearCliente, getCitasCliente, getCliente, getClientes } from '../utils/adminApi'
 import { calculateTicketTotal } from '../utils/calculations'
 import { getMexicoDateKey } from '../utils/formatting'
 import {
-  Atajo, Atajos, Avatar, Boton, Buscador, Cabeza, Cargando, Chip, EstadoDe, Falla, Fila, Hoja, Pregunta, Rotulo, Telefono, Texto, Vacio, refresca, useAccion, useAhora, useDatos, useNav,
+  Atajo, Atajos, Avatar, Boton, Buscador, Cabeza, Cargando, Chip, EstadoDe, Falla, Fila, Pregunta, Rotulo, Telefono, Texto, Vacio, refresca, useAccion, useAhora, useDatos, useNav,
 } from './base'
 import { Icono } from './iconos'
 import { Dia } from './tiempo'
 import {
-  CADA_GRUPO_MS, MESES, POR_GRUPO, abreviado, colaDe, dicho, esperando, fechaDeCita, hora, horaLibre, larga, mayuscula, mesLargo, pesos, queSeHizo, telefonoCorto, type EnCola,
+  MESES, dicho, fechaDeCita, hora, larga, mayuscula, mesLargo, pesos, queSeHizo, telefonoCorto,
 } from './reglas'
 
 const visitas = (n: number) => `${n} ${n === 1 ? 'visita' : 'visitas'}`
@@ -149,62 +149,6 @@ export const Cliente: React.FC<{ telefono: string; nombre: string }> = ({ telefo
           <div className="nv-cuatro nv-tres">{[0, 1, 2].map((x) => <Chip key={x} on={cuantas === x} onClick={() => setCuantas(x)}>{x}</Chip>)}</div>
           <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Motivo" aria-label="Motivo" maxLength={300} className="nv-campo nv-abajo" />
         </Pregunta>
-      )}
-    </div>
-  )
-}
-
-const PRIMEROS = 5
-/** Una sola fila por día: los primeros cinco a la vista y los demás con un toque. */
-export const Espera: React.FC = () => {
-  const { ir } = useNav()
-  const ahora = useAhora()
-  const { datos, error } = useDatos('espera', async () => (await getWaitlist()).days)
-  const [elegido, setElegido] = useState('')
-  const [todos, setTodos] = useState(false)
-  const [persona, setPersona] = useState<EnCola | null>(null)
-  const dias = (datos || []).filter((d) => d.clients.length)
-  const dia = dias.find((d) => d.date === elegido) || dias.find((d) => d.clients.some(esperando)) || dias[0]
-  const cola = dia ? colaDe(dia.clients) : []
-  const esperan = cola.filter((x) => x.estado === 'espera').length
-  const libre = dia ? horaLibre(dia.clients, ahora) : null
-  const avisados = libre ? Math.min(esperan, libre.grupos.filter((x) => x !== null).length * POR_GRUPO) : 0
-  const falta = libre ? Math.max(1, Math.ceil((libre.ultimo + CADA_GRUPO_MS - ahora) / 60_000)) : 0
-  return (
-    <div className="nv-pan">
-      <Cabeza titulo="Lista de espera" />
-      <main className="nv-aire nv-espera">
-        <Falla>{error}</Falla>
-        {!datos ? !error && <Cargando /> : !dia ? <Vacio titulo="Nadie espera un lugar">Quienes se anoten por WhatsApp aparecerán aquí.</Vacio> : (
-          <>
-            {dias.length > 1 && (
-              <div className="nv-chips-v nv-espera-d">
-                {dias.map((d) => <Chip key={d.date} on={d === dia} aria-label={`${larga(d.date)}, ${d.clients.filter(esperando).length} en espera`} onClick={() => { setElegido(d.date); setTodos(false) }}>{abreviado(d.date)} {Number(d.date.slice(8))}<span className="nv-num">{d.clients.filter(esperando).length}</span></Chip>)}
-              </div>
-            )}
-            <div className="nv-dia"><h2>{larga(dia.date)}</h2><p>{esperan === 1 ? '1 en espera' : `${esperan} en espera`}</p></div>
-            {libre && <p className="nv-libre">Se liberó la hora de las <b>{libre.hora}</b> {avisados >= esperan ? 'Ya se avisó a todos.' : `Avisados: ${avisados} de ${esperan}. El siguiente aviso sale en ${falta} min.`}</p>}
-            <div className="nv-tarjeta nv-cola">
-              {cola.slice(0, todos ? undefined : PRIMEROS).map((q) => (
-                <button key={q.x.id} type="button" onClick={() => setPersona(q)} className={`nv-cola-${q.estado}`}>
-                  <i>{q.estado === 'agendo' ? <Icono n="listo" t={18} /> : q.turno}</i><Texto a={q.x.nombre || 'Sin nombre'} b={q.texto || telefonoCorto(q.x.telefono)} /><Icono n="sigue" t={16} color="#b5b5b5" />
-                </button>
-              ))}
-            </div>
-            {cola.length > PRIMEROS && <Boton tipo="gris" className="nv-sep" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver más (${cola.length - PRIMEROS})`}</Boton>}
-          </>
-        )}
-      </main>
-      {persona && (
-        <Hoja titulo={persona.x.nombre || 'Sin nombre'} sub={[persona.turno ? `Lugar ${persona.turno} de la lista` : '', persona.texto].filter(Boolean).join('. ')} cierra={() => setPersona(null)}>
-          <Telefono t={persona.x.telefono} />
-          {persona.x.telefono && (
-            <div className="nv-pila nv-sep">
-              <Boton onClick={() => { const { x } = persona; setPersona(null); ir({ s: 'chat', telefono: x.telefono!, nombre: x.nombre || '' }) }}>Abrir chat</Boton>
-              <Boton tipo="gris" onClick={() => { const { x } = persona; setPersona(null); ir({ s: 'cliente', telefono: x.telefono!, nombre: x.nombre || '' }) }}>Ver perfil</Boton>
-            </div>
-          )}
-        </Hoja>
       )}
     </div>
   )
