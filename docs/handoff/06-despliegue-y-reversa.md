@@ -7,7 +7,10 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: silla casi a todo el alto (31-dic-2026, 02:32), solo pantalla
+## Publicado ahora: accesos grandes y botón de la cita chico (31-dic-2026, 09:00), solo pantalla
+- Regresar: `/home/admin/pos-backups/nuevo_20261231_150021/regresar.sh` (queda la de las 02:32). No toca datos ni servidor.
+
+## Publicado antes: silla casi a todo el alto (31-dic-2026, 02:32), solo pantalla
 - Regresar: `/home/admin/pos-backups/nuevo_20261231_083208/regresar.sh` (queda la de las 02:21). No toca datos ni servidor.
 
 ## Publicado antes: altura completa en el iPhone (31-dic-2026, 02:21), solo pantalla
