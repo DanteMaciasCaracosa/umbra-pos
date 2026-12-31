@@ -64,7 +64,7 @@ with sync_playwright() as p:
     d=C()['dia']; ver('el contador ve 3 tickets',d['tickets']==3)
     pes=lambda c:f"${abs(c)/100:,.2f}".removesuffix('.00')
     for n,g in (('celular 1',A),('celular 2',Z)):
-        tab(g,'Caja'); s=hasta(g,lambda:pes(d['umbra']) in tx(g) and pes(d['pago']) in tx(g)); ver(f'{n}: UMBRA {pes(d["umbra"])} y por repartir {pes(d["pago"])}',s is not None,tx(g)[:500]); print(f'  {n} al día en',s,'s')
+        tab(g,'Caja'); s=hasta(g,lambda:pes(d['umbra']) in tx(g) and pes(d['umbra']+d['pago']) in tx(g)); ver(f'{n}: UMBRA {pes(d["umbra"])} de un total de {pes(d["umbra"]+d["pago"])}',s is not None,tx(g)[:500]); print(f'  {n} al día en',s,'s')
     s=hasta(M,lambda:'Tickets (3)' in tx(M)); ver('gerente ve los 3 tickets',s is not None); ver('gerente no ve gastos ni ganancia','Gastos' not in tx(M) and 'GANADO' not in tx(M))
     # sin internet: no se duplica ni se pierde
     falla=lambda g:capa(g).get_by_role('alert').wait_for(timeout=10000)
@@ -89,6 +89,7 @@ with sync_playwright() as p:
     # Caja: reparto del día
     tab(A,'Caja'); t=tx(A)
     for n,q in x['dia']['barberos'].items(): ver(f'Caja: pago a {n} {pes(q["neto"])}',pes(q['neto']) in A.locator('.nv-reparte article',has_text=n).inner_text(),t[:900])
+    ver('Caja: UMBRA recibe lo demás',pes(x['dia']['total']-sum(q['neto'] for q in x['dia']['barberos'].values())) in A.locator('.nv-reparte article').last.inner_text(),t[:900])
     # cierre
     tab(M,'Caja'); M.get_by_role('button',name='Cerrar Día').first.click(); M.get_by_role('button',name='Cerrar Día').last.click(); hasta(M,lambda:'DÍA CERRADO' in tx(M)); r=C(); ver('cierre exacto',r['estado']['isClosed'] and r['estado']['closingCash']*100==r['dia']['total'] and r['estado']['discrepancy']==0,r['estado'].get('closingCash'))
     ver('sin errores en pantalla',not(A.errores or Z.errores or M.errores),(A.errores,Z.errores,M.errores)); b.close()

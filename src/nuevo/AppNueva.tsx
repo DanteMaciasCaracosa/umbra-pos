@@ -145,7 +145,9 @@ export const AppNueva: React.FC = () => {
     ajusta(largo.current + 1)
   }, [ajusta, pc, abreSeccion])
   const atras = useCallback(() => { setPila((p) => p.slice(0, -1)); ajusta(Math.max(0, largo.current - 1)) }, [ajusta])
-  const aPestana = useCallback((x: Pestana) => { setPestana(x); setSeccion(null); setPila([]); setListo(null); ajusta(0) }, [ajusta])
+  // Tocar «Inicio» estando en inicio regresa a la cita que toca.
+  const [vuelta, setVuelta] = useState(0)
+  const aPestana = useCallback((x: Pestana) => { setPestana(x); if (x === 'inicio') setVuelta((n) => n + 1); setSeccion(null); setPila([]); setListo(null); ajusta(0) }, [ajusta])
   const avisa = useCallback<Navegacion['avisa']>((texto, extra = {}) => {
     window.clearTimeout(reloj.current)
     setAviso({ texto, ...extra, id: Date.now() })
@@ -202,7 +204,7 @@ export const AppNueva: React.FC = () => {
   )
   const Principal = (
     <>
-      {vista === 'inicio' && <Inicio />}
+      {vista === 'inicio' && <Inicio key={vuelta} />}
       {vista === 'productos' && <Productos cantidad={venta} pon={setVenta} />}
       {vista === 'caja' && <Caja />}
       {vista === 'gastos' && <Gastos />}
@@ -223,7 +225,7 @@ export const AppNueva: React.FC = () => {
             <Lado actual={seccion ? (seccion.r.s as Seccion) : vista} aPestana={aPestana} aSeccion={(x) => abreSeccion({ s: x })} />
             <NavContexto.Provider value={navCentro}><div className="nv-medio">
               {seccion ? <Lugar.Provider key={seccion.k} value="seccion"><Pantalla ruta={seccion.r} /></Lugar.Provider>
-                : vista === 'inicio' ? <div className="nv-doble"><div className="nv-caja"><Inicio /></div><div className="nv-caja"><CitasDeHoy /></div></div> : Principal}
+                : vista === 'inicio' ? <div className="nv-doble"><div className="nv-caja"><Inicio key={vuelta} /></div><div className="nv-caja"><CitasDeHoy /></div></div> : Principal}
             </div></NavContexto.Provider>
             {(tapa || seccion?.r.s === 'chats') && <div className="nv-panel-d">{tapa ? Pila : <p className="nv-nada">Seleccione un chat</p>}</div>}
           </div>

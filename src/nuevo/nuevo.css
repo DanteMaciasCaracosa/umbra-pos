@@ -105,7 +105,7 @@ small.nv-m-bien { color: #146c36; }
 
 .nv-tarjeta { padding: 2px 18px; border-radius: 22px; background: #fff; box-shadow: var(--som); }
 .nv-tarjeta > * + *, .nv-lisa > .nv-fila + .nv-fila { border-top: 1px solid var(--lin); }
-.nv-sep { margin-top: 16px; } .nv-abajo { margin-bottom: 18px; }
+.nv-sep { margin-top: 16px; } .nv-mas { margin-top: 12px; } .nv-abajo { margin-bottom: 18px; }
 .nv-fila { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 70px; padding: 11px 0; text-align: left; }
 .nv-fila > b { flex: none; font-size: 16px; }
 
@@ -137,7 +137,7 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-fases { display: flex; gap: 6px; }
 .nv-fases span { flex: 1; height: 6px; border-radius: 9px; background: #dcdcdc; overflow: hidden; }
 .nv-fases i { display: block; height: 100%; border-radius: 9px; background: #000; transform-origin: left; animation: nv-llena .8s var(--cur); transition: width .6s linear; }
-.nv-fase { display: flex; justify-content: space-between; margin: 12px 0 18px; font-weight: 500; }
+.nv-fase { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; margin: 10px 0 16px; font-weight: 500; }
 .nv-pila { display: flex; flex-direction: column; gap: 10px; }
 
 /* hojas */
@@ -165,9 +165,14 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-logo { display: block; width: 124px; height: auto; } .nv-titulo .nv-logo { flex: none; width: 88px; margin-right: 4px; }
 .nv-inicio > main { display: flex; flex-direction: column; padding: 22px 20px var(--barra); }
 .nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 10px 4px 20px; }
+/* Las citas del día, una por pantalla y de orilla a orilla. */
+.nv-carrusel { --o: 20px; flex: 1 0 auto; position: relative; display: flex; margin: 0 calc(var(--o) * -1); }
+.nv-carrusel > div { flex: 1; min-width: 0; position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .nv-carrusel > div::-webkit-scrollbar { display: none; }
+.nv-inicio .nv-carrusel section { flex: 0 0 100%; min-width: 0; padding-left: calc(var(--o) + 4px); padding-right: calc(var(--o) + 4px); scroll-snap-align: start; scroll-snap-stop: always; }
+.nv-carrusel > button { position: absolute; top: 42%; left: 4px; display: flex; align-items: center; justify-content: center; width: 44px; height: 64px; color: #a3a3a3; } .nv-carrusel > button[aria-label*="siguiente"] { left: auto; right: 4px; }
 .nv-ini-c { display: flex; align-items: flex-start; gap: 12px; }
 .nv-ini-c > :first-child { flex: 1; min-width: 0; text-align: left; }
-.nv-ini-c h1 { font-size: 32px; line-height: 38px; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.nv-ini-c h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 32px; line-height: 38px; letter-spacing: -.025em; overflow-wrap: anywhere; } @media (max-height: 700px) { .nv-ini-c h1 { font-size: 27px; line-height: 32px; } .nv-inicio .nv-silla { min-height: 110px; } }
 .nv-ini-c span { display: block; margin-top: 2px; color: var(--gri); }
 .nv-silla { flex: 1; position: relative; min-height: 150px; margin: 8px 0; }
 .nv-silla img { position: absolute; inset: 0; margin: auto; width: 100% !important; height: 100% !important; max-height: 330px; animation: nv-llega .7s var(--cur); }

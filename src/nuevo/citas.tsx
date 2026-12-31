@@ -9,54 +9,83 @@ import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
   Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
 } from './base'
+import { Carrusel } from './carrusel'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
 import { Dias } from './tiempo'
 import {
-  DOS_HORAS, agruparCitas, dicho, enLista, enOrden, enSilla, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, siguienteCita, telefonoCorto, textoFase, tonoMinutos,
+  DOS_HORAS, agruparCitas, dicho, enFila, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, laQueToca, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, siguienteCita, telefonoCorto, textoFase, tonoMinutos,
 } from './reglas'
 
 const nombreDe = (cita: CitaAdmin) => cita.cliente_nombre?.trim() || 'Cliente sin nombre'
 
+/** Una cita en la silla: quién es, cómo va y el botón que toca. */
+const EnSilla: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) => {
+  const { currentDate } = usePos()
+  const { ir } = useNav()
+  const e = estadoCita(cita, ahora)
+  const min = minutosDe(cita, ahora)
+  const ver = () => ir({ s: 'cita', id: cita.id, previa: cita })
+  return (
+    <>
+      <div className="nv-ini-c">
+        <button type="button" onClick={ver}><h1>{nombreDe(cita)}</h1><span>Cita de las {hora(cita.inicio)}</span></button>
+        {cita.cliente_telefono && (
+          <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(cita)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: cita.cliente_telefono!, nombre: nombreDe(cita) })} />
+        )}
+      </div>
+      <Silla ocupada={e === 'servicio'} />
+      <Barras minutos={e === 'servicio' ? min : e === 'proxima' || e === 'falta' ? 0 : 60} />
+      <p className="nv-fase">
+        <span>{e === 'servicio' ? textoFase(min) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''}</span>
+        {e === 'servicio' ? <b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b> : <EstadoDe cita={cita} ahora={ahora} />}
+      </p>
+      {e === 'servicio' || e === 'sin-registrar'
+        ? <Boton onClick={() => ir({ s: 'ticket', fecha: currentDate, cita })}>Registrar visita</Boton>
+        : <Boton tipo="gris" onClick={ver}>Ver cita</Boton>}
+    </>
+  )
+}
+
+const FIN = 'fin'
+/** Cuánto se queda en la cita a la que se deslizó antes de volver a la que toca. */
+const REGRESA_MS = 90_000
 export const Inicio: React.FC = () => {
   const { currentDate } = usePos()
   const { ir } = useNav()
   const ahora = useAhora()
   const { datos, error } = useCitas(currentDate)
-  const citas = datos || []
-  const actual = enSilla(citas, ahora)
-  const sigue = siguienteCita(citas, ahora)
-  const min = actual ? minutosDe(actual, ahora) : 0
+  const [vista, setVista] = useState<{ clave: string; estado: string } | null>(null)
+  const fila = useMemo(() => enFila(datos || []), [datos])
+  const toca = laQueToca(fila, ahora)
+  const sigue = siguienteCita(fila, ahora)
+  const pendiente = (clave: string) => { const x = fila.find((y) => String(y.id) === clave); return x ? (['asistio', 'falta'].includes(estadoCita(x, ahora)) ? 'cerrada' : 'abierta') : '' }
+  // Sin citas por atender, el día termina con la silla libre.
+  const claves = [...fila.map((x) => String(x.id)), ...(toca ? [] : [FIN])]
+  const debida = toca ? String(toca.id) : FIN
+  // Lo que se eligió con el dedo vale hasta que esa visita se registra; entonces sigue la que toca.
+  const actual = vista && claves.includes(vista.clave) && pendiente(vista.clave) === vista.estado ? vista.clave : debida
+  useEffect(() => {
+    if (!vista) return
+    const t = window.setTimeout(() => setVista(null), REGRESA_MS)
+    const alVolver = () => { if (document.visibilityState === 'visible') setVista(null) }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', alVolver) }
+  }, [vista])
   return (
     <div className="nv-pan nv-inicio">
       <main>
-        <section>
-          {!datos && !error ? <Cargando filas={2} /> : actual ? (
-            <>
-              <div className="nv-ini-c">
-                <button type="button" onClick={() => ir({ s: 'cita', id: actual.id, previa: actual })}>
-                  <h1>{nombreDe(actual)}</h1><span>Cita de las {hora(actual.inicio)}</span>
-                </button>
-                {actual.cliente_telefono && (
-                  <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(actual)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: actual.cliente_telefono!, nombre: nombreDe(actual) })} />
-                )}
-              </div>
-              <Silla key={actual.id} ocupada />
-              <Barras minutos={min} />
-              <p className="nv-fase"><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p>
-              <Boton onClick={() => ir({ s: 'ticket', fecha: currentDate, cita: actual })}>Registrar visita</Boton>
-            </>
-          ) : (
-            <>
-              <div className="nv-ini-c"><div>
-                <h1>Silla disponible</h1>
-                <span>{sigue ? `${nombreDe(sigue)} llega a las ${hora(sigue.inicio)}` : datos ? 'No hay más citas por hoy' : 'No se pudieron cargar las citas'}</span>
-              </div></div>
-              <Silla />
-              <Falla>{datos ? '' : error}</Falla>
-            </>
-          )}
-        </section>
+        {datos ? (
+          <Carrusel nombre="Citas de hoy" anterior="Cita anterior" siguiente="Cita siguiente" claves={claves} actual={actual} elige={(x) => setVista(x === debida ? null : { clave: x, estado: pendiente(x) })}>
+            {claves.map((k, n) => (k === FIN ? (
+              <React.Fragment key={k}><div className="nv-ini-c"><div><h1>Silla disponible</h1><span>No hay más citas por hoy</span></div></div><Silla /></React.Fragment>
+            ) : <EnSilla key={k} cita={fila[n]} ahora={ahora} />))}
+          </Carrusel>
+        ) : (
+          <section>
+            {error ? <><div className="nv-ini-c"><div><h1>Silla disponible</h1><span>No se pudieron cargar las citas</span></div></div><Silla /><Falla>{error}</Falla></> : <Cargando filas={2} />}
+          </section>
+        )}
         <div className="nv-dos">
           <button type="button" className="nv-ficha" onClick={() => ir({ s: 'citas' })}>
             <Img n="agenda" l={44} /><Texto a="Citas de hoy" b={sigue ? `Siguiente, ${hora(sigue.inicio)}` : 'Sin más citas'} />
@@ -69,7 +98,7 @@ export const Inicio: React.FC = () => {
     </div>
   )
 }
-/** Con un cliente en servicio, hay una persona sentada. El nombre de la barbería va en la cabecera de la silla y en la capa. */
+/** Con un cliente en servicio, hay una persona sentada. */
 const Silla: React.FC<{ ocupada?: boolean }> = ({ ocupada }) => (
   <div className="nv-silla"><Img n={ocupada ? 'silla_ocupada' : 'silla'} l={300} /></div>
 )

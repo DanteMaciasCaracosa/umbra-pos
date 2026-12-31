@@ -3,7 +3,7 @@ import type { Expense } from '../types'
 import { usePos } from '../context/PosContext'
 import { calculateTicketTotal, type BarberGanancia } from '../utils/calculations'
 import { barbero, nombreBarbero } from '../utils/equipo'
-import { Busto, Cabeza, Cargando, Falla, Fila, Img, Par, Pliegue, Redondo, Texto, Vacio, useNav } from './base'
+import { Busto, Cabeza, Cargando, Falla, Fila, Img, Logo, Par, Pliegue, Redondo, Texto, Vacio, useNav } from './base'
 import { useRango } from './calendario'
 import { Anillo, Grafica } from './grafica'
 import { Dias } from './tiempo'
@@ -12,10 +12,11 @@ import { PLURAL, SERVICIOS, barrasDe, enOrden, gastosDe, hora, larga, pesos, que
 
 const TONOS = ['#000', '#777', '#b4b4b4', '#4d4d4d', '#949494']
 const TONO_GERENTE = '#1f7a45'
-const TONO_UMBRA = '#e4e4e4'
-/** Lo que se le entrega a cada barbero, hoy o cualquier otro día. */
+const TONO_UMBRA = '#d9d9d9'
+/** Lo que se le entrega a cada quien, hoy o cualquier otro día. UMBRA va como uno más del equipo. */
 export const Caja: React.FC = () => {
   const { records, retardos, currentDate: hoy } = usePos()
+  const { ir } = useNav()
   const [elegido, setElegido] = useState('')
   const dia = elegido || hoy
   const { resumen: s } = useMemo(() => registrosDe(records, retardos || [], dia, dia), [records, retardos, dia])
@@ -23,7 +24,7 @@ export const Caja: React.FC = () => {
   const tonos: Record<string, string> = {}
   let n = 0
   for (const x of barberos) tonos[x.barber] = barbero(x.barber)?.gerente ? TONO_GERENTE : TONOS[n++ % TONOS.length]
-  const monto = pesos(s.barberPayout)
+  const monto = pesos(s.totalIncome)
   return (
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Caja</h1></header>
@@ -34,9 +35,9 @@ export const Caja: React.FC = () => {
           <>
             <Anillo key={dia} partes={[
               ...barberos.map((x) => ({ id: x.barber, nombre: nombreBarbero(x.barber), nota: 'Se le entrega', valor: x.netEarnings, tono: tonos[x.barber] })),
-              { id: 'UMBRA', nombre: 'UMBRA', nota: 'De este día', valor: s.managerGrossUtility, tono: TONO_UMBRA },
+              { id: 'UMBRA', nombre: 'UMBRA', nota: 'Se le entrega', valor: s.managerGrossUtility, tono: TONO_UMBRA },
             ]}>
-              <p>Por repartir</p><b style={{ '--n': monto.length } as React.CSSProperties}>{monto}</b><small><i style={{ background: TONO_UMBRA }} />UMBRA <strong>{pesos(s.managerGrossUtility)}</strong></small>
+              <p>Total a repartir</p><b style={{ '--n': monto.length } as React.CSSProperties}>{monto}</b>
             </Anillo>
             <div className="nv-reparte">
               {barberos.map((x) => {
@@ -44,17 +45,18 @@ export const Caja: React.FC = () => {
                 return (
                   <article key={x.barber}>
                     <span className={`nv-foto ${gerente ? 'nv-gerente' : ''}`} style={{ '--tono': tonos[x.barber] } as React.CSSProperties}><Busto gerente={gerente} l={62} /></span>
-                    <Texto a={nombreBarbero(x.barber)} b={gerente && <span className="nv-cargo">Gerente</span>} />
+                    <Texto a={<>{nombreBarbero(x.barber)}{gerente && <em>Gerente</em>}</>} b={<>Generó {pesos(x.grossEarnings)}<br /><span className={x.lateDeductions ? 'nv-m-mal' : ''}>{x.lateDeductions ? `Retardo ${pesos(x.lateDeductions)}` : 'Sin retardo'}</span></>} />
                     <p><b className={x.netEarnings < 0 ? 'nv-m-mal' : ''}>{pesos(x.netEarnings)}</b><small>Se le entrega</small></p>
-                    <dl>
-                      <div><dt>Generó</dt><dd>{pesos(x.grossEarnings)}</dd></div>
-                      <div><dt>UMBRA</dt><dd>{pesos(x.deductions)}</dd></div>
-                      <div><dt>Retardo</dt><dd className={x.lateDeductions ? 'nv-m-mal' : ''}>{x.lateDeductions ? pesos(x.lateDeductions) : 'No'}</dd></div>
-                    </dl>
                   </article>
                 )
               })}
+              <article>
+                <span className="nv-foto nv-foto-u" style={{ '--tono': TONO_UMBRA } as React.CSSProperties}><Logo /></span>
+                <Texto a="UMBRA" />
+                <p><b>{pesos(s.managerGrossUtility)}</b><small>Se le entrega</small></p>
+              </article>
             </div>
+            <div className="nv-tarjeta nv-registros"><Fila onClick={() => ir({ s: 'registros', fecha: dia })}><Texto a="Registros del día" b="Visitas y ventas, para editar o eliminar" /><b>{s.ticketCount}</b></Fila></div>
           </>
         ) : <Vacio titulo="Sin movimientos">Ese día no hubo visitas ni ventas.</Vacio>}
       </main>

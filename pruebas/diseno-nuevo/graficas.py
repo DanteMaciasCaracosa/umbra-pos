@@ -23,8 +23,8 @@ with sync_playwright() as p:
     ok(set(vistos) == {*quien, 'UMBRA'}, f'el anillo pasa por todos {vistos}')
     for k in quien: ok(abs(vistos.get(k, 0) - s['barbers'][k]['netEarnings']) < .005, f'{k} {vistos}')
     ok(abs(vistos.get('UMBRA', 0) - s['managerGrossUtility']) < .005, 'UMBRA'); ok('UMBRA' in centro(), 'al soltar se queda')
-    g.touchscreen.tap(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); g.wait_for_timeout(200); ok('Por repartir' in centro(), 'el centro regresa al total')
-    g.touchscreen.tap(*en(.02)); g.wait_for_timeout(200); ok('Ángel' in centro(), 'un toque elige'); g.locator('.nv-dias button').nth(-3).click(); g.wait_for_timeout(300); ok('Por repartir' in centro(), 'otro día empieza en el total')
+    g.touchscreen.tap(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); g.wait_for_timeout(200); ok('Total a repartir' in centro(), 'el centro regresa al total')
+    g.touchscreen.tap(*en(.02)); g.wait_for_timeout(200); ok('Ángel' in centro(), 'un toque elige'); g.locator('.nv-dias button').nth(-3).click(); g.wait_for_timeout(300); ok('Total a repartir' in centro(), 'otro día empieza en el total')
     # barras
     nav('Menú'); g.locator('.nv-fichas button', has_text='Dashboard').click(); g.wait_for_timeout(400); g.locator('.nv-pliegue > button', has_text='Ventas').first.click(); g.wait_for_timeout(600)
     lee = lambda: g.evaluate("()=>{const e=document.querySelector('.nv-grafica');return [e.children[0].innerText,e.children[1].children[0].innerText,e.children[1].children[1].innerText]}")

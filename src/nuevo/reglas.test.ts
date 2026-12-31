@@ -3,8 +3,8 @@ import test from 'node:test'
 import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
-  agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enOrden, enSilla, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
+  agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
+  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, laQueToca, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, ventasDeProductos,
 } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
@@ -61,10 +61,24 @@ test('estado de la cita según la hora', () => {
   assert.equal(estadoCita(cita(1, '12:00', { status_cita: 'cancelada_google' }), AHORA), 'cancelada')
 })
 
-test('en la silla va quien está por terminar', () => {
-  const lista = [cita(3, '15:40'), cita(1, '15:00'), cita(2, '15:20'), cita(4, '16:00')]
-  assert.equal(enSilla(lista, AHORA)?.id, 1)
-  assert.equal(enSilla([cita(4, '16:00')], AHORA), null)
+test('en el inicio va la cita que más probablemente se quiere registrar', () => {
+  const a = (h: string) => Date.parse(mx(h))
+  const lista = [cita(3, '09:40'), cita(1, '09:00'), cita(2, '09:20'), cita(4, '10:00'), cita(5, '12:00')]
+  const toca = (h: string, x = lista) => laQueToca(x, a(h))?.id
+  // Nadie registra: la de las 9:00 se queda hasta que la de las 9:20 cumple su hora.
+  assert.deepEqual(['08:30', '09:00', '09:45', '10:00', '10:19', '10:20', '10:39', '10:40', '11:00'].map((h) => toca(h)), [1, 1, 1, 1, 1, 2, 2, 3, 4])
+  // Al registrar una, sigue la que empezó después.
+  const hecha = lista.map((x) => (x.id === 1 ? { ...x, visit_registered: true } : x))
+  assert.equal(toca('09:58', hecha), 2)
+  // Sin nadie en turno: la que quedó pendiente hace poco; si ya pasaron dos horas, la que sigue.
+  assert.deepEqual(['11:25', '11:59', '12:00', '14:30'].map((h) => toca(h)), [4, 4, 5, undefined])
+  assert.equal(toca('10:30', lista.map((x) => (x.id < 5 ? { ...x, status_cita: 'finalizada' } : x))), 5)
+  assert.equal(toca('09:30', lista.map((x) => (x.id === 1 ? { ...x, status_cita: 'inasistencia' } : x))), 2)
+  assert.deepEqual(enFila([...lista, cita(9, '09:10', { status_cita: 'cancelada' })]).map((x) => x.id), [1, 2, 3, 4, 5])
+  assert.equal(laQueToca([], a('10:00')), null)
+})
+
+test('fases y minutos de la visita', () => {
   assert.equal(textoFase(52), 'Fase 3, con Sebastián')
   assert.equal(textoFase(0), 'Fase 1, con Ángel')
   assert.deepEqual(avanceFases(30), [100, 50, 0])
@@ -135,6 +149,16 @@ test('barras del dashboard: hora, día, semana o mes, sin perder ventas', () => 
   assert.equal(horas.barras[2].texto, '1:00\u00a0p.m. a 2:00\u00a0p.m.')
   assert.equal(horas.barras[2].valor, horas.barras[0].valor * 2)
   assert.deepEqual(de(HOY, HOY).barras, [])
+})
+
+test('ventas de productos: las más recientes primero, sueltas o dentro de una visita', () => {
+  const polvo = (n: number) => [{ id: 'polvo', name: 'Polvo', amount: 200 * n, quantity: n }]
+  const records = {
+    '2026-12-29': { date: '2026-12-29', tickets: [ticket('a', ['corte'], { products: polvo(1), appointmentId: 7, timestamp: mx('13:00', '2026-12-29') }), ticket('b', ['corte'])], expenses: [], isClosed: true },
+    [HOY]: { date: HOY, tickets: [ticket('c', [], { products: polvo(2), timestamp: mx('10:00') }), ticket('d', [], { products: polvo(1), timestamp: mx('18:00') })], expenses: [], isClosed: false },
+  }
+  assert.deepEqual(ventasDeProductos(records).map((x) => [x.ticket.id, x.ticket.date, x.nombre, x.monto, x.sola]), [['d', HOY, 'Polvo', 200, true], ['c', HOY, 'Polvo × 2', 400, true], ['a', '2026-12-29', 'Polvo', 200, false]])
+  assert.deepEqual(ventasDeProductos({}), [])
 })
 
 test('gastos frecuentes: los guardados y los que más se repiten, sin acentos ni mayúsculas repetidas', () => {

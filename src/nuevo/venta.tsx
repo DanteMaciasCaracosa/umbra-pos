@@ -13,12 +13,12 @@ import { Boton, Busto, Cabeza, Chip, Cifra, Falla, Fila, Hoja, Img, Interruptor,
 import { Icono } from './iconos'
 import { Mes, useRango } from './calendario'
 import {
-  DOS_HORAS, PLURAL, SERVICIOS, completa, cuandoFue, dicho, enLista, enOrden, frecuentes, gastosDe, hora, mayuscula, mesLargo, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo,
+  DOS_HORAS, PLURAL, SERVICIOS, completa, cuandoFue, dicho, enLista, enOrden, frecuentes, gastosDe, hora, mayuscula, mesLargo, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo, ventasDeProductos, type VentaDeProducto,
 } from './reglas'
 
 const POLVO = FIXED_PRODUCT_CATALOG.polvo.unitPrice
 
-const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: () => void; quitar?: boolean }> = ({ inicial, listo, cierra, quitar }) => {
+const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: () => void; quitar?: boolean; /** Corrige una venta ya hecha: se queda abierta hasta que se guarde. */ guarda?: boolean; ocupado?: boolean; error?: string }> = ({ inicial, listo, cierra, quitar, guarda, ocupado, error = '' }) => {
   const [n, setN] = useState(Math.max(1, inicial))
   return (
     <Hoja e="Cantidad de polvo" cierra={cierra}>
@@ -30,7 +30,8 @@ const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: 
           <Redondo i="mas" t={22} e="Agregar uno" onClick={() => setN(n + 1)} />
         </div>
       </div>
-      <Boton onClick={() => { listo(n); cierra() }}>{quitar ? 'Listo' : `Agregar ${pesos(n * POLVO)}`}</Boton>
+      <Falla>{error}</Falla>
+      <Boton ocupado={ocupado} disabled={guarda && n === inicial} onClick={() => { listo(n); if (!guarda) cierra() }}>{guarda ? `Guardar ${pesos(n * POLVO)}` : quitar ? 'Listo' : `Agregar ${pesos(n * POLVO)}`}</Boton>
       {quitar && <Boton tipo="texto-rojo" onClick={() => { listo(0); cierra() }}>Quitar producto</Boton>}
     </Hoja>
   )
@@ -187,6 +188,65 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
   )
 }
 
+/** Una venta a la vista, con lo que se puede hacer con ella. */
+const DetalleVenta: React.FC<{ venta: VentaDeProducto; cierra: () => void }> = ({ venta: { ticket, nombre, monto }, cierra }) => {
+  const { updateTicket, deleteTicket } = usePos()
+  const { ir, avisa } = useNav()
+  const [paso, setPaso] = useState<'' | 'editar' | 'eliminar'>('')
+  const { ocupado, error, haz } = useAccion()
+  const soloPolvo = ticket.products.every((x) => x.id === 'polvo')
+  const editar = async (n: number) => {
+    const products = [createFixedProductLine('polvo', n)]
+    const t = calculateTicketTotals([], products, 0, ticket.date)
+    await updateTicket(ticket.date, ticket.id, { ...ticket, products, subtotal: t.subtotal, total: t.total }, false)
+    avisa('Venta actualizada')
+    cierra()
+  }
+  if (paso === 'eliminar') {
+    return (
+      <Pregunta titulo="¿Eliminar esta venta?" sub={<>{nombre}, {pesos(monto)}<br />{cuandoFue(ticket)}</>} si="Eliminar venta" rojo cierra={cierra}
+        hacer={async () => { await deleteTicket(ticket.date, ticket.id, false); avisa('Venta eliminada') }} />
+    )
+  }
+  if (paso === 'editar') return <Cantidad guarda inicial={polvosDe(ticket)} ocupado={ocupado} error={error} listo={(n) => { void haz(() => editar(n), 'No se pudo guardar la venta.') }} cierra={cierra} />
+  return (
+    <Hoja titulo={nombre} cierra={cierra}>
+      <p className="nv-gasto-m">{pesos(monto)}</p>
+      <p className="nv-hoja-s nv-gasto-f">{cuandoFue(ticket)}</p>
+      <div className="nv-pila">
+        <Boton onClick={() => { if (soloPolvo) setPaso('editar'); else { cierra(); ir({ s: 'ticket', fecha: ticket.date, ticket }) } }}>Editar venta</Boton>
+        <Boton tipo="rojo-c" onClick={() => setPaso('eliminar')}>Eliminar venta</Boton>
+        <Boton tipo="gris" onClick={cierra}>Cancelar</Boton>
+      </div>
+    </Hoja>
+  )
+}
+const DE_PRIMERO = 5
+/** Lo último que se vendió. Una venta sola se corrige aquí mismo; la de una visita, en su registro. */
+const VentasRecientes: React.FC = () => {
+  const { records } = usePos()
+  const { ir } = useNav()
+  const [cuantas, setCuantas] = useState(DE_PRIMERO)
+  const [elegida, setElegida] = useState<VentaDeProducto | null>(null)
+  const ventas = useMemo(() => ventasDeProductos(records), [records])
+  if (!ventas.length) return null
+  return (
+    <section className="nv-sep">
+      <h2 className="nv-h3">Ventas recientes</h2>
+      <div className="nv-tarjeta">
+        {ventas.slice(0, cuantas).map((x) => (
+          <button key={x.ticket.id} type="button" className="nv-gasto" onClick={() => { if (x.sola) setElegida(x); else ir({ s: 'ticket', fecha: x.ticket.date, ticket: x.ticket }) }}>
+            <span><b>{x.nombre}</b><b>{pesos(x.monto)}</b><Icono n="sigue" t={15} color="#b5b5b5" /></span>
+            <small>{!x.sola && <>{x.ticket.clientName?.trim() || 'En una visita'}<br /></>}{cuandoFue(x.ticket)}</small>
+          </button>
+        ))}
+      </div>
+      {ventas.length > cuantas && <Boton tipo="gris" className="nv-mas" onClick={() => setCuantas(cuantas + 10)}>Ver más</Boton>}
+      {elegida && <DetalleVenta venta={elegida} cierra={() => setElegida(null)} />}
+    </section>
+  )
+}
+
 export const Productos: React.FC<{ cantidad: number; pon: (n: number) => void }> = ({ cantidad, pon }) => {
   const { currentDate, records, addTicket, reopenDay } = usePos()
   const { listo } = useNav()
@@ -227,6 +287,7 @@ export const Productos: React.FC<{ cantidad: number; pon: (n: number) => void }>
           </>
         )}
         <Falla>{error}</Falla>
+        <VentasRecientes />
       </main>
       <div className="nv-pie-nav"><Boton ocupado={ocupado} disabled={!cantidad} onClick={() => { void haz(cobrar, 'No se pudo registrar la venta.') }}>{cantidad ? `Cobrar ${total}` : 'Cobrar'}</Boton></div>
       {hoja && <Cantidad inicial={1} listo={(n) => pon(cantidad + n)} cierra={() => setHoja(false)} />}

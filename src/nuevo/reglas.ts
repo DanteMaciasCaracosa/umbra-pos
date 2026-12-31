@@ -131,10 +131,22 @@ export const avanceFases = (minutos: number, n = deHoy().length): number[] => (
 )
 export const tonoMinutos = (minutos: number): 'bien' | 'aviso' | 'mal' => (minutos > 70 ? 'mal' : minutos > 60 ? 'aviso' : 'bien')
 
-/** Quien está por terminar va primero: es la cita en servicio que empezó antes. */
-export const enSilla = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => (
-  citas.filter((x) => estadoCita(x, ahora) === 'servicio').sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))[0] || null
+/** Las del día, en orden y sin las canceladas. */
+export const enFila = (citas: CitaAdmin[]): CitaAdmin[] => (
+  citas.filter((x) => !x.status_cita.startsWith('cancelada')).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio) || a.id - b.id)
 )
+/** La de las 9:00 cede su lugar a las 10:20, cuando la de las 9:20 cumple su hora. */
+export const TURNO_MS = 80 * MINUTO
+/**
+ * La cita que más probablemente se quiere registrar: de las que siguen sin registrar, la que empezó antes y no pasa de 80 minutos.
+ * Si no hay, la última que quedó pendiente en las dos horas recientes; si tampoco, la que sigue.
+ * Con los registros reales de octubre a diciembre de 2026 (1,014 visitas) atina de 8 a 9 de cada 10 veces; en casi todas las demás es la de al lado.
+ */
+export const laQueToca = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => {
+  const lleva = (x: CitaAdmin) => ahora - Date.parse(x.inicio)
+  const pendientes = enFila(citas).filter((x) => ['servicio', 'sin-registrar'].includes(estadoCita(x, ahora)))
+  return pendientes.find((x) => lleva(x) < TURNO_MS) || pendientes.reverse().find((x) => lleva(x) < DOS_HORAS) || siguienteCita(citas, ahora)
+}
 export const siguienteCita = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => (
   citas.filter((x) => estadoCita(x, ahora) === 'proxima').sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))[0] || null
 )
@@ -277,6 +289,20 @@ export const barrasDe = (r: Pick<Registros, 'dias' | 'tickets'>, a: string, b: s
 }
 
 export const precioServicio = (id: string, k: string) => getServicePrice(id, k)
+
+// ---------- ventas de productos ----------
+export interface VentaDeProducto { ticket: Ticket & { date: string }; nombre: string; monto: number; /** Se vendió solo, sin visita. */ sola: boolean }
+/** Los productos vendidos, del más reciente al más antiguo; también los que se cobraron dentro de una visita. */
+export const ventasDeProductos = (records: Record<string, DailyRecord>): VentaDeProducto[] => (
+  Object.keys(records).sort().reverse().flatMap((k) => (
+    (records[k].tickets || []).filter((t) => t.products?.length)
+      .map((t) => ({
+        ticket: { ...t, date: k }, nombre: queSeHizo({ items: [], products: t.products, tip: 0 }),
+        monto: t.products.reduce((n, x) => n + Number(x.amount || 0), 0), sola: !t.items?.length && !t.tip && !t.appointmentId,
+      }))
+      .sort((x, y) => (Date.parse(y.ticket.timestamp || '') || 0) - (Date.parse(x.ticket.timestamp || '') || 0))
+  ))
+)
 
 // ---------- gastos ----------
 export interface MesDeGastos { mes: string; total: number; lista: Expense[] }

@@ -7,7 +7,11 @@ Recorren la pantalla real en un navegador contra el servidor real del POS, con u
     python3 pruebas/diseno-nuevo/toques.py    # citas, tickets, gastos, registros, caja y dashboard contra el servidor, retardos, clientes, espera
     # volver a levantar el banco (los toques cambian datos)
     python3 pruebas/diseno-nuevo/toques2.py   # chats, botón de regresar, error de red, volver al diseño anterior, gerente sin cambios
+    python3 pruebas/diseno-nuevo/carrusel.py  # inicio: la cita que toca, deslizar a las demás, el cambio a los 80 minutos (registra una visita)
+    # volver a levantar el banco
     python3 pruebas/diseno-nuevo/graficas.py  # el anillo de Caja y las barras de ventas, con el dedo, contra el servidor (no cambia datos)
+    python3 pruebas/diseno-nuevo/ventas.py    # Productos: vender, corregir y eliminar una venta; UMBRA en Caja
+    # volver a levantar el banco
     python3 pruebas/diseno-nuevo/toques3.py   # barberos (alta, edición, baja, regreso) y versión de computadora
 
 Los esquemas (`clientes.sql`, `pos_umbra.sql`) son la estructura sin datos de las dos bases, igual que en `pruebas/dinero`.
