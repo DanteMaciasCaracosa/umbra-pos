@@ -138,13 +138,10 @@
 .nv-medio .nv-lisa { flex: 0 1 auto; background: #fff; margin: 0 32px 32px; padding: 4px 22px; border-radius: 24px; box-shadow: var(--som); } .nv-medio .nv-chats { margin: 0 14px 14px 0; padding: 6px; }
 .nv-pc-chats .nv-medio .nv-titulo { padding: 26px 20px 8px 24px; } .nv-pc-chats .nv-medio .nv-busca, .nv-pc-chats .nv-medio .nv-chips { padding-left: 20px; padding-right: 20px; }
 .nv-nada { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 40px; text-align: center; color: var(--gri); }
-.nv-doble { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 6fr); gap: 14px; padding: 14px; } .nv-con-panel .nv-doble { padding-right: 14px; }
-.nv-caja { position: relative; overflow: hidden; border-radius: 28px; background: #fff; box-shadow: var(--som); }
-.nv-caja .nv-titulo { min-height: 88px; padding: 24px 24px 8px 28px; } .nv-caja .nv-titulo h2 { flex: 1; font-size: 24px; line-height: 30px; } .nv-medio .nv-caja .nv-aire { padding: 4px 24px 24px; } .nv-caja .nv-inicio > main { padding: 26px 28px 28px; } .nv-caja .nv-carrusel { --o: 28px; } .nv-caja .nv-silla img { max-height: 460px; } .nv-caja .nv-dos { grid-template-columns: minmax(0, 1fr); } .nv-caja .nv-dos > :first-child { display: none; } .nv-caja .nv-ficha { flex-direction: row; align-items: center; gap: 14px; } .nv-medio .nv-caja .nv-titulo .nv-redondo { background: var(--cam); }
 .nv-pc .nv-velo { justify-content: center; } .nv-pc .nv-hoja { width: 440px; max-height: 88dvh; padding-bottom: 24px; border-radius: 30px; animation-name: nv-sube; }
 .nv-pc .nv-aviso { bottom: 40px; }
 .nv-mes-t { padding: 18px 16px 14px; }
-@container (max-width: 779px) { .nv-citas > aside { display: none; } .nv-doble { grid-template-columns: minmax(0, 1fr); } .nv-doble > :first-child { display: none; } }
+@container (max-width: 779px) { .nv-citas > aside { display: none; } }
 @container (min-width: 780px) {
   .nv-pan:has(> .nv-citas) > .nv-dias { display: none; } .nv-citas { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 28px; align-items: start; } .nv-citas > aside { position: sticky; top: 0; }
   .nv-reparto { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; align-content: start; max-width: 1040px; } .nv-reparto > :not(.nv-anillo):not(.nv-reparte):not(.nv-registros) { grid-column: 1 / -1; } .nv-reparto > .nv-registros { grid-column: 2; margin-top: 0; } .nv-reparto .nv-anillo, .nv-reparto .nv-reparte { width: 100%; margin: 0; padding: 34px; border-radius: 28px; background: #fff; box-shadow: var(--som); } .nv-reparto .nv-reparte { padding: 12px 28px; } .nv-reparto > .nv-anillo { grid-row: 1 / 3; }

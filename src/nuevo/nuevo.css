@@ -138,8 +138,6 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-fases { display: flex; gap: 6px; }
 .nv-fases span { flex: 1; height: 6px; border-radius: 9px; background: #dcdcdc; overflow: hidden; }
 .nv-fases i { display: block; height: 100%; border-radius: 9px; background: #000; transform-origin: left; animation: nv-llena .8s var(--cur); transition: width .6s linear; }
-.nv-fase { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 52px; margin-top: 12px; font-weight: 500; }
-.nv-fase p span:not(.nv-rotulo) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .nv-fase p { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; } .nv-fase p span:empty { display: none; } .nv-fase .nv-boton { flex: none; width: auto; min-height: 44px; padding: 6px 20px; font-size: 16px; }
 .nv-pila { display: flex; flex-direction: column; gap: 10px; }
 
 /* hojas */
@@ -165,27 +163,13 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 
 /* inicio */
 .nv-logo { display: block; width: 124px; height: auto; } .nv-titulo .nv-logo { flex: none; width: 88px; margin-right: 4px; }
-/* La silla es lo principal: se queda con todo el alto que sobra, y con aire abajo. */
-.nv-inicio > main { display: flex; flex-direction: column; padding: 16px 20px calc(var(--barra) - 16px); }
-.nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 8px 4px 16px; }
-/* Las citas del día, una por pantalla y de orilla a orilla. */
-.nv-carrusel { --o: 20px; flex: 1 0 auto; position: relative; display: flex; margin: 0 calc(var(--o) * -1); }
-.nv-carrusel > div { flex: 1; min-width: 0; position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .nv-carrusel > div::-webkit-scrollbar { display: none; }
-.nv-inicio .nv-carrusel section { flex: 0 0 100%; min-width: 0; padding-left: calc(var(--o) + 4px); padding-right: calc(var(--o) + 4px); scroll-snap-align: start; scroll-snap-stop: always; }
-.nv-carrusel > button { position: absolute; top: 42%; left: 4px; display: flex; align-items: center; justify-content: center; width: 44px; height: 64px; color: #a3a3a3; } .nv-carrusel > button[aria-label*="siguiente"] { left: auto; right: 4px; }
-/* El encabezado y el renglón de la fase miden siempre lo mismo: así la silla no cambia de tamaño de una cita a otra. */
-.nv-ini-c { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 12px; height: 60px; }
-.nv-ini-c > :first-child { flex: 1; min-width: 0; text-align: left; }
-.nv-ini-c h1 { overflow: hidden; font-size: 32px; line-height: 38px; letter-spacing: -.025em; white-space: nowrap; text-overflow: ellipsis; } .nv-ini-c .nv-dos-r { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 26px; white-space: normal; overflow-wrap: anywhere; } @media (max-height: 700px) { .nv-ini-c { height: 58px; } .nv-ini-c .nv-dos-r { font-size: 18px !important; line-height: 21px; } .nv-ini-c h1:not(.nv-dos-r) { font-size: 27px; line-height: 32px; } .nv-inicio .nv-silla { min-height: 110px; } }
-.nv-ini-c span { display: block; margin-top: 2px; color: var(--gri); }
-.nv-silla { flex: 1; position: relative; min-height: 150px; margin: 4px 0 16px; }
-/* El dibujo trae aire a los lados: sale de las orillas para que la silla crezca lo que da el alto. */
-.nv-silla img { position: absolute; top: 0; bottom: 0; left: -24px; margin: auto 0; width: calc(100% + 48px) !important; max-width: none; height: 100% !important; object-fit: contain; object-position: center; animation: nv-llega .7s var(--cur); }
-.nv-dos, .nv-fichas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.nv-dos { flex: none; }
-/* En el celular, los accesos son grandes y el botón de la cita va chico, junto a su avance: el alto es para la silla. */
-.nv-uno .nv-dos { gap: 12px; } .nv-uno .nv-dos .nv-ficha { gap: 4px; padding: 11px 16px 12px; } .nv-uno .nv-dos img { width: 40px !important; height: 40px !important; } .nv-uno .nv-dos b { font-size: 16px; line-height: 20px; }
-@media (max-width: 350px) { .nv-uno .nv-dos .nv-ficha { padding: 10px 12px; } .nv-uno .nv-dos small { display: none; } .nv-uno .nv-dos img { width: 32px !important; height: 32px !important; } .nv-fase { height: 74px; } .nv-fase p span:not(.nv-rotulo) { white-space: normal; } .nv-fase .nv-boton { padding: 6px 15px; font-size: 15px; } }
+/* Una sola lista: la silla a la izquierda de cada cita. */
+.nv-turno { min-height: 100px; padding: 8px 16px 8px 8px; }
+.nv-turno-s { flex: none; display: flex; }
+.nv-turno-s img { margin: 0 -8px; }
+.nv-turno .nv-texto b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 17px; overflow-wrap: anywhere; }
+@media (max-width: 359px) { .nv-turno { gap: 6px; padding-right: 12px; } .nv-turno-s img { width: 64px !important; height: 64px !important; margin: 0 -6px; } .nv-turno .nv-texto b { font-size: 15px; line-height: 19px; } .nv-turno .nv-rotulo { padding: 0 7px; font-size: 12px; } }
+.nv-fichas { display: grid; gap: 12px; }
 .nv-ficha { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px 16px; border-radius: 22px; background: #fff; box-shadow: var(--som); text-align: left; }
 .nv-ficha img { margin-left: -4px; }
 .nv-fichas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .nv-ficha { position: relative; } .nv-punto { position: absolute; top: 13px; left: 13px; width: 11px; height: 11px; border-radius: 9px; background: #e02f3e; } .nv-salir { margin-top: 18px; min-height: 52px; font-size: 16px; } .nv-ficha-g { align-items: center; justify-content: center; gap: 8px; min-height: 134px; padding: 14px 6px; text-align: center; } .nv-ficha-g img { margin: 0; } .nv-ficha-g b { font-size: 15px; line-height: 19px; } .nv-ficha-g small { margin-top: -6px; font-size: 13px; line-height: 16px; color: var(--gri); }
@@ -321,7 +305,6 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 
 @keyframes nv-entra { from { transform: translateX(36px); opacity: 0; } }
 @keyframes nv-sube { from { transform: translateY(12px); opacity: 0; } }
-@keyframes nv-llega { from { transform: translateY(18px) scale(.96); opacity: 0; } }
 @keyframes nv-hoja { from { transform: translateY(100%); } }
 @keyframes nv-velo { from { opacity: 0; } }
 @keyframes nv-crece { from { transform: scaleY(0); } }
