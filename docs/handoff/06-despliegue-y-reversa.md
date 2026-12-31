@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: barberos del resto del día y fases (31-dic-2026, 15:59)
+## Publicado ahora: ticket nuevo sin corte preseleccionado (31-dic-2026, 16:15)
+
+Solo pantalla (`index-CSSjNxz9.js`); el servidor no cambia. Un ticket nuevo empieza sin nada elegido (administrador y gerente). La palanca «Aplicar al resto del día» del gerente queda igual que la del administrador.
+
+Regresar: `/home/admin/pos-backups/nuevo_20261231_221456/regresar.sh` (vuelve a la pantalla de las 15:59).
+
+## Publicado antes: barberos del resto del día y fases (31-dic-2026, 15:59)
 
 Solo pantalla (`index-jLWb9n9y.js`); el servidor no cambia. «Aplicar al resto del día» está apagado mientras lo marcado sea lo que ya viene; las fases se reparten entre quienes quedan marcados.
 
