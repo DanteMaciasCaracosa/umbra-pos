@@ -36,13 +36,15 @@ const EnSilla: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) 
       </div>
       <Silla ocupada={e === 'servicio'} />
       <Barras minutos={e === 'servicio' ? min : e === 'proxima' || e === 'falta' ? 0 : 60} />
-      <p className="nv-fase">
-        <span>{e === 'servicio' ? textoFase(min) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''}</span>
-        {e === 'servicio' ? <b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b> : <EstadoDe cita={cita} ahora={ahora} />}
-      </p>
-      {e === 'servicio' || e === 'sin-registrar'
-        ? <Boton onClick={() => ir({ s: 'ticket', fecha: currentDate, cita })}>Registrar visita</Boton>
-        : <Boton tipo="gris" onClick={ver}>Ver cita</Boton>}
+      <div className="nv-fase">
+        <p>
+          <span>{e === 'servicio' ? textoFase(min) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''}</span>
+          {e === 'servicio' ? <b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b> : <EstadoDe cita={cita} ahora={ahora} />}
+        </p>
+        {e === 'servicio' || e === 'sin-registrar'
+          ? <Boton onClick={() => ir({ s: 'ticket', fecha: currentDate, cita })}>Registrar visita</Boton>
+          : <Boton tipo="gris" onClick={ver}>Ver cita</Boton>}
+      </div>
     </>
   )
 }

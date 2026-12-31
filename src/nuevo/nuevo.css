@@ -138,7 +138,8 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-fases { display: flex; gap: 6px; }
 .nv-fases span { flex: 1; height: 6px; border-radius: 9px; background: #dcdcdc; overflow: hidden; }
 .nv-fases i { display: block; height: 100%; border-radius: 9px; background: #000; transform-origin: left; animation: nv-llena .8s var(--cur); transition: width .6s linear; }
-.nv-fase { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; margin: 10px 0 16px; font-weight: 500; }
+.nv-fase { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; margin-top: 12px; font-weight: 500; }
+.nv-fase p { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; } .nv-fase p span:empty { display: none; } .nv-fase .nv-boton { flex: none; width: auto; min-height: 44px; padding: 6px 20px; font-size: 16px; }
 .nv-pila { display: flex; flex-direction: column; gap: 10px; }
 
 /* hojas */
@@ -166,7 +167,7 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-logo { display: block; width: 124px; height: auto; } .nv-titulo .nv-logo { flex: none; width: 88px; margin-right: 4px; }
 /* La silla es lo principal: se queda con todo el alto que sobra, y con aire abajo. */
 .nv-inicio > main { display: flex; flex-direction: column; padding: 16px 20px calc(var(--barra) - 16px); }
-.nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 8px 4px 14px; }
+.nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 8px 4px 16px; }
 /* Las citas del día, una por pantalla y de orilla a orilla. */
 .nv-carrusel { --o: 20px; flex: 1 0 auto; position: relative; display: flex; margin: 0 calc(var(--o) * -1); }
 .nv-carrusel > div { flex: 1; min-width: 0; position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .nv-carrusel > div::-webkit-scrollbar { display: none; }
@@ -181,9 +182,9 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-silla img { position: absolute; top: 0; bottom: 0; left: -24px; margin: auto 0; width: calc(100% + 48px) !important; max-width: none; height: 100% !important; object-fit: contain; object-position: center; animation: nv-llega .7s var(--cur); }
 .nv-dos, .nv-fichas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .nv-dos { flex: none; }
-/* En el celular los dos accesos van en un renglón: el alto es para la silla. */
-.nv-uno .nv-dos { gap: 10px; } .nv-uno .nv-dos .nv-ficha { flex-direction: row; align-items: center; justify-content: center; gap: 8px; height: 58px; padding: 0 10px; border-radius: 20px; } .nv-uno .nv-dos img { width: 32px !important; height: 32px !important; margin: 0; } .nv-uno .nv-dos .nv-texto { flex: none; } .nv-uno .nv-dos b { font-size: 15px; } .nv-uno .nv-dos small { display: none; }
-@media (max-width: 350px) { .nv-uno .nv-dos .nv-ficha { gap: 6px; padding: 0 6px; } .nv-uno .nv-dos img { width: 26px !important; height: 26px !important; } .nv-uno .nv-dos b { font-size: 14px; } }
+/* En el celular, los accesos son grandes y el botón de la cita va chico, junto a su avance: el alto es para la silla. */
+.nv-uno .nv-dos { gap: 12px; } .nv-uno .nv-dos .nv-ficha { gap: 4px; padding: 11px 16px 12px; } .nv-uno .nv-dos img { width: 40px !important; height: 40px !important; } .nv-uno .nv-dos b { font-size: 16px; line-height: 20px; }
+@media (max-width: 350px) { .nv-uno .nv-dos .nv-ficha { padding: 10px 12px; } .nv-uno .nv-dos small { display: none; } .nv-uno .nv-dos img { width: 32px !important; height: 32px !important; } .nv-fase .nv-boton { padding: 6px 15px; font-size: 15px; } }
 .nv-ficha { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px 16px; border-radius: 22px; background: #fff; box-shadow: var(--som); text-align: left; }
 .nv-ficha img { margin-left: -4px; }
 .nv-fichas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .nv-ficha-g { align-items: center; justify-content: center; gap: 8px; min-height: 134px; padding: 14px 6px; text-align: center; } .nv-ficha-g img { margin: 0; } .nv-ficha-g b { font-size: 15px; line-height: 19px; } .nv-ficha-g small { margin-top: -6px; font-size: 13px; line-height: 16px; color: var(--gri); }
