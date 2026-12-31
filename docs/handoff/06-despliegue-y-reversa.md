@@ -9,7 +9,7 @@
 
 ## Publicado ahora: silla verde de «atendido» (31-dic-2026, 13:25)
 
-Solo pantalla (`index-CvP_7p8e.js`); el servidor no cambia. Cuando la visita ya quedó registrada, la silla sale sola y en verde, como la roja de quien faltó.
+Solo pantalla (`index-Cf04uNUh.js`); el servidor no cambia. Cuando la visita ya quedó registrada, la silla sale sola y en verde, como la roja de quien faltó.
 
 Regresar: `/home/admin/pos-backups/nuevo_20261231_192448/regresar.sh` (vuelve a la pantalla de las 11:20).
 
