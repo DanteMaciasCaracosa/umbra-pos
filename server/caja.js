@@ -2,6 +2,7 @@
 // Antes cada aparato mandaba la caja completa y uno con datos viejos borraba lo que otro acababa de capturar.
 import { createHash } from 'node:crypto'
 import { calculateTicketAmounts, getMexicoClock } from './payroll.js'
+import { equipoActual } from './equipo.js'
 import { isPosStateResetEpochCurrent } from './pos-state.js'
 
 export const CAJA_SCHEMA_SQL = `
@@ -181,7 +182,7 @@ const verRetardo = (row) => ({
 })
 
 // prepararEstado(state, role): lo que ese rol puede ver (quita gastos y datos de contacto al gerente).
-export function createCajaService({ pool, prepararEstado }) {
+export function createCajaService({ pool, prepararEstado, leerEquipo = async () => equipoActual() }) {
   const anotar = (client, movimiento, rol) => client.query(
     `INSERT INTO pos_movimientos_caja (fecha, accion, referencia, antes, despues, hecho_por) VALUES ($1::date,$2,$3,$4::jsonb,$5::jsonb,$6)`,
     [movimiento.fecha, movimiento.accion, movimiento.referencia || null, JSON.stringify(movimiento.antes ?? null),
@@ -248,9 +249,12 @@ export function createCajaService({ pool, prepararEstado }) {
         `SELECT data, reset_epoch, updated_at::text AS updated_at FROM pos_state WHERE id=1`)).rows[0]
       const retardos = (await pool.query(RETARDOS_SQL)).rows.map(verRetardo)
       const retardosHuella = huella(retardos)
+      // El gerente ve quién trabaja, pero no su teléfono.
+      const equipo = (await leerEquipo()).map(({ telefono, ...barbero }) => (rol === 'admin' ? { ...barbero, telefono } : barbero))
+      const equipoHuella = huella(equipo)
       const hoy = getMexicoClock().date
       const rapido = (await pool.query(`SELECT reset_epoch, updated_at::text AS updated_at FROM pos_state WHERE id=1`)).rows[0]
-      const version = (row) => huella([rol, hoy, String(row?.reset_epoch), row?.updated_at, retardosHuella])
+      const version = (row) => huella([rol, hoy, String(row?.reset_epoch), row?.updated_at, retardosHuella, equipoHuella])
       if (conocido.version && conocido.version === version(rapido)) return { sinCambios: true, version: conocido.version, hoy }
       let row = await leer()
       if (diasPorCerrar(row?.data || {}, hoy).length) {
@@ -271,6 +275,7 @@ export function createCajaService({ pool, prepararEstado }) {
         epoch: Number(row?.reset_epoch ?? 0), version: version(row), hoy, dias, huellas,
         borrados: Object.keys(antes).filter((fecha) => !state[fecha]),
         retardosHuella, ...(conocido.retardos === retardosHuella ? {} : { retardos }),
+        equipoHuella, ...(conocido.equipo === equipoHuella ? {} : { equipo }),
       }
     },
 

@@ -1,6 +1,7 @@
 import {
   CAJA_SCHEMA_SQL, centavos, createCajaService, registerCajaRoutes,
 } from './caja.js'
+import { createEquipoService, equipoActual, registerEquipoRoutes } from './equipo.js'
 import express from 'express'
 import cors from 'cors'
 import pkg from 'pg'
@@ -9,7 +10,6 @@ import {
   calculateDailyFinancialBreakdown,
   calculateDailyFinancialBreakdownForRange,
   calculateFinancialSummary,
-  BARBER_IDS,
   calculateFinancialPeriods,
   calculateRetardo,
   calculateRetardoForDate,
@@ -381,6 +381,7 @@ async function initDb(retries = 10) {
           ON no_show_appeal_initiations (cliente_telefono, initiated_at DESC);
       `)
       await pool.query(CAJA_SCHEMA_SQL)
+      await equipoService.asegurar()
       await pool.query(CHAT_SCHEMA_SQL)
       await pool.query(AUDIT_SCHEMA_SQL)
       await pool.query(AI_SCHEMA_SQL)
@@ -1410,8 +1411,10 @@ app.post('/api/auth', async (req, res) => {
   return res.status(401).json({ error: 'PIN incorrecto.' })
 })
 
+const equipoService = createEquipoService({ pool })
 const cajaService = createCajaService({
   pool,
+  leerEquipo: () => equipoService.leer(),
   prepararEstado: async (state, role) => {
     const data = await addVisitRegistrationMetadata(state)
     return role === 'gerente' ? redactPosStateForManager(data) : data
@@ -1515,6 +1518,7 @@ app.post('/webhooks/chatwoot/:token', createChatwootWebhookHandler({
 registerBotFallosRoutes(router, createBotFallosService({ clientesPool, pool }))
 
 registerCajaRoutes(router, cajaService)
+registerEquipoRoutes(router, equipoService)
 
 router.post('/reset-state', async (req, res) => {
   if (req.adminRol !== 'admin') return res.status(403).json({error: 'Solo admin puede reiniciar Caja.'})
@@ -4052,7 +4056,7 @@ router.post('/retardos/preview', async (req, res) => {
       alreadyRegistered: existing.rows.length > 0,
       registeredBy: req.adminRol,
       message: preview.eligible
-        ? `Se descontarán $${preview.deductionAmount} a ${preview.barberId}.`
+        ? `Se descontarán $${preview.deductionAmount} a ${preview.barberName}.`
         : 'No aplica descuento: el retardo se cuenta desde las 9:10 a. m.',
     })
   } catch (err) {
@@ -4248,7 +4252,7 @@ router.get('/retardos', async (req, res) => {
     if (from) { params.push(from); conditions.push(`attendance_date >= $${params.length}::date`) }
     if (to) { params.push(to); conditions.push(`attendance_date <= $${params.length}::date`) }
     if (barberId) {
-      if (!BARBER_IDS.includes(barberId)) return res.status(400).json({ error: 'Barbero inválido.' })
+      if (!equipoActual().some((barbero) => barbero.id === barberId)) return res.status(400).json({ error: 'Barbero inválido.' })
       params.push(barberId); conditions.push(`barber_id = $${params.length}`)
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''

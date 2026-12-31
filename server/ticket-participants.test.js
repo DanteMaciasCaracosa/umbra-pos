@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BARBER_IDS, ROSTER_CHANGE_DATE } from './payroll.js'
+import { ROSTER_CHANGE_DATE, getBarbersForDate } from './payroll.js'
 import {
   appendTicketToDailyRecord,
   normalizeTicketParticipants,
@@ -9,6 +9,7 @@ import {
 } from './ticket-participants.js'
 
 const DATE = '2026-10-12'
+const BARBER_IDS = getBarbersForDate(DATE)
 
 test('tickets nuevos por ambas rutas usan a los tres barberos como valor predeterminado', () => {
   const normal = normalizeTicketParticipants(undefined, DATE, true)

@@ -1,8 +1,7 @@
-export const BARBER_IDS = ['Sebastián', 'David', 'Ángel']
+import { conservaDe, idsDelDia, nombreBarbero } from './equipo.js'
+
 export const ROSTER_CHANGE_DATE = '2026-10-05'
 export const COMMISSION_CHANGE_START_DATE = '2026-12-01'
-export const BARBER_KEEP_PERCENT = { Sebastián: 60, David: 60, Ángel: 60 }
-const HISTORIC_BARBER_KEEP_PERCENT = { Sebastián: 80 }
 // José es histórico, solo hasta el cambio de roster; las retenciones antiguas se le transferían.
 const OLD_BARBER_IDS = ['Sebastián', 'José', 'David']
 const OLD_BARBER_RETAINED_PERCENT = { Sebastián: 20, José: 40, David: 40 }
@@ -33,14 +32,11 @@ export function getServicePrice(serviceId, date) {
 }
 
 export function getBarberKeepPercent(barber, date) {
-  if (date && date < COMMISSION_CHANGE_START_DATE) {
-    return HISTORIC_BARBER_KEEP_PERCENT[barber] ?? BARBER_KEEP_PERCENT[barber] ?? 0
-  }
-  return BARBER_KEEP_PERCENT[barber] ?? 0
+  return conservaDe(barber, date)
 }
 
 export function getBarbersForDate(date) {
-  return date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : BARBER_IDS
+  return date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : idsDelDia(date)
 }
 
 export function normalizeTicketBarbers(ticket, date) {
@@ -301,8 +297,8 @@ export function getMexicoClock(now = new Date()) {
 }
 
 export function calculateRetardoForDate(barberId, arrivalTime, attendanceDate, now = new Date()) {
-  if (!BARBER_IDS.includes(barberId)) return { ok: false, error: 'Selecciona un barbero válido.' }
   if (!validDateKey(attendanceDate)) return { ok: false, error: 'La fecha del retardo no es válida.' }
+  if (!idsDelDia(attendanceDate).includes(barberId)) return { ok: false, error: 'Selecciona un barbero válido.' }
   const match = String(arrivalTime || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/)
   if (!match) return { ok: false, error: 'Ingresa una hora válida en formato HH:MM.' }
 
@@ -319,6 +315,7 @@ export function calculateRetardoForDate(barberId, arrivalTime, attendanceDate, n
   return {
     ok: true,
     barberId,
+    barberName: nombreBarbero(barberId),
     attendanceDate,
     arrivalTime: `${match[1]}:${match[2]}`,
     lateMinutes,

@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  BARBER_KEEP_PERCENT,
   COMMISSION_CHANGE_START_DATE,
   calculateDailyFinancialBreakdown,
   calculateDailyFinancialBreakdownForRange,
@@ -12,6 +11,7 @@ import {
   dailyBarberPayoutsForGerente,
   financialSummaryForGerente,
   getBarberKeepPercent,
+  getBarbersForDate,
   getServicePrice,
   calculateTicketAmounts,
 } from './payroll.js'
@@ -83,8 +83,8 @@ test('el corte especial de $200 se limita a sus dos fechas y mantiene el reparto
 
 test('la tasa vigente es 60% para todos y el 80% de Sebastián sólo se conserva antes del 1 de diciembre', () => {
   assert.equal(COMMISSION_CHANGE_START_DATE, '2026-12-01')
-  assert.deepEqual(BARBER_KEEP_PERCENT, { Sebastián: 60, David: 60, Ángel: 60 })
-  for (const barber of Object.keys(BARBER_KEEP_PERCENT)) {
+  assert.deepEqual(getBarbersForDate('2026-12-01'), ['Sebastián', 'David', 'Ángel'])
+  for (const barber of getBarbersForDate('2026-12-01')) {
     assert.equal(getBarberKeepPercent(barber, '2026-12-01'), 60)
   }
   assert.equal(getBarberKeepPercent('Sebastián', '2026-11-30'), 80)
