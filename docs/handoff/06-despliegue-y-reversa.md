@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: botón «Nuevo ticket» en el Inicio (31-dic-2026, 15:25)
+## Publicado ahora: la persona sentada en grande dentro de la cita (31-dic-2026, 15:47)
+
+Solo pantalla (`index-S6YhEHLO.js`); el servidor no cambia.
+
+Regresar: `/home/admin/pos-backups/nuevo_20261231_214720/regresar.sh` (vuelve a la pantalla de las 15:25).
+
+## Publicado antes: botón «Nuevo ticket» en el Inicio (31-dic-2026, 15:25)
 
 Solo pantalla (`index-JjKORFLY.js`); el servidor no cambia. En el encabezado del Inicio, un botón negro «Nuevo ticket» en lugar del +.
 
