@@ -7,7 +7,11 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: entrada y pantalla de carga en blanco (31-dic-2026, 01:17), solo pantalla
+## Publicado ahora: carrusel del inicio, UMBRA en Caja y ventas recientes (31-dic-2026, 01:57), solo pantalla
+- Regresar: `/home/admin/pos-backups/nuevo_20261231_075715/regresar.sh` (queda la de las 01:17). No toca datos ni servidor.
+- La regla del inicio es `laQueToca` en `src/nuevo/reglas.ts`: cita sin registrar que empezó antes y lleva menos de 80 minutos.
+
+## Publicado antes: entrada y pantalla de carga en blanco (31-dic-2026, 01:17), solo pantalla
 - Regresar: `/home/admin/pos-backups/nuevo_20261231_071726/regresar.sh` (queda la de las 01:09, entrada en negro). No toca datos ni servidor.
 - La pantalla de carga es una sola para administrador y gerente (`Preparando`); se quitó `LoadingScreen.tsx`.
 
