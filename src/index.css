@@ -13,6 +13,10 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* La app en el iPhone: la página mide lo que la pantalla y así iOS no la deja corta (WebKit 301108). El tope evita que se desplace. */
+html.app-iphone { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+@media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); } }
+
 body {
   background-color: #f5f5f5;
   color: #000000;
