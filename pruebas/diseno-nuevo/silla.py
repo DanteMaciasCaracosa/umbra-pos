@@ -10,6 +10,7 @@ def ok(x, que):
 q = lambda sql, b='cli': pide(f'__sql?b={b}&q=' + urllib.parse.quote(sql))
 estado = lambda h, e: q(f"UPDATE citas SET estado_recordatorio='{e}' WHERE inicio='2026-12-30T{h}:00-06:00'")
 DUDA = 'Más de 70 minutos sin registrar, quizá no asistió'
+ATENDIDO = 'Atendido'
 LIBRE, SIN, OCHO, DOS, FALTA = 'Silla libre', 'Cliente sentado, sin confirmar', 'Cliente sentado, confirmó el aviso de las 8 p.m.', 'Cliente sentado, confirmó dos horas antes', 'No asistió'
 with sync_playwright() as p:
     for pc in (True, False):
@@ -33,7 +34,7 @@ with sync_playwright() as p:
         ok(0 <= h <= 2, f'{n}aparece a la hora en punto, no {h} s después'); ok('Luis Ramos' in vivo().inner_text() and 'Fase 1' in vivo().inner_text(), f'{n}sigue en la misma cita'); foto(g, ('pc_' if pc else 'm_') + '35_amarilla')
         # confirma mientras se ve la pantalla
         estado('16:00', 'confirmada_1hr_antes'); g.locator(f'.nv-carrusel section:not([inert]) .nv-silla[aria-label="{DOS}"]').wait_for(timeout=14_000); ok(True, f'{n}pasa a verde sola'); foto(g, ('pc_' if pc else 'm_') + '36_verde')
-        for quien, cual in (('Marco Díaz', DOS), ('Emilio Rey', OCHO), ('Andrés Vega', SIN), ('Raúl Peña', FALTA), ('Diego Cruz', LIBRE)): a(quien); ok(silla() == cual, f'{n}{quien}: {silla()}')
+        for quien, cual in (('Marco Díaz', DOS), ('Emilio Rey', OCHO), ('Andrés Vega', SIN), ('Raúl Peña', FALTA), ('Diego Cruz', ATENDIDO)): a(quien); ok(silla() == cual, f'{n}{quien}: {silla()}')
         ok(g.locator('.nv-silla img').evaluate_all('x=>x.every(i=>i.complete&&i.naturalWidth>300)'), f'{n}todas las imágenes cargan')
         # el número de chats es el mismo en el menú, en la barra y dentro de la lista
         if pc: ok(g.locator('.nv-lado nav button', has_text='Chats').inner_text().split() == ['Chats', '1'], 'PC cuenta los chats')
@@ -65,5 +66,13 @@ with sync_playwright() as p:
     for _ in range(14):
         if 'Luis Ramos' in vivo.inner_text(): break
         g.get_by_role('button', name='Cita anterior' if g.get_by_role('button', name='Cita anterior').count() else 'Cita siguiente').click(); g.wait_for_timeout(450)
-    ok(vivo.locator('.nv-silla').get_attribute('aria-label') == DUDA and 'Sin registrar' in vivo.inner_text() and vivo.get_by_role('button', name='Registrar visita').count() == 1, 'después de 90 sigue la duda y se puede registrar'); foto(g, 'm_39_sin_registrar'); ok(not g.errores, str(g.errores)); b.close()
+    ok(vivo.locator('.nv-silla').get_attribute('aria-label') == DUDA and 'Sin registrar' in vivo.inner_text() and vivo.get_by_role('button', name='Registrar visita').count() == 1, 'después de 90 sigue la duda y se puede registrar'); foto(g, 'm_39_sin_registrar')
+    # al registrar la visita, la silla queda sola y en verde
+    vivo.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Guardar').click(); g.wait_for_timeout(2500)
+    g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(900)
+    for lado in ('Cita anterior', 'Cita siguiente'):
+        for _ in range(14):
+            if 'Luis Ramos' in vivo.inner_text() or not g.get_by_role('button', name=lado).count(): break
+            g.get_by_role('button', name=lado).click(); g.wait_for_timeout(450)
+    ok(vivo.locator('.nv-silla').get_attribute('aria-label') == ATENDIDO and 'Luis Ramos' in vivo.inner_text(), 'registrada: silla verde'); g.wait_for_timeout(600); foto(g, 'm_44_atendida'); ok(not g.errores, str(g.errores)); b.close()
 print(f'{bien} bien, {mal} mal')
