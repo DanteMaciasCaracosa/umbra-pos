@@ -7,7 +7,12 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: segunda vuelta del diseño nuevo (30-dic-2026, 22:06)
+## Publicado ahora: Caja y Gastos (30-dic-2026, 22:37), solo pantalla
+- `index-HPinFz_S.js`, `index-CFXDQFyK.css`, `AppNueva-EbvVadsE.js`, `AppNueva-CXPSuu0p.css` (commit `ce29c94`). No se tocó `pos-api` ni la base. Para volver a la de las 22:06:
+  `sh /home/admin/pos-backups/nuevo_20261231_043717/regresar.sh`.
+- Caja dentro de la barra, tarjetas nuevas por barbero y Gastos del mes actual con filtro (periodos, rango o un día). La fecha de un gasto se elige al registrarlo.
+
+## Segunda vuelta del diseño nuevo (30-dic-2026, 22:06)
 - **Pantalla:** `index-Bad2-ohO.js`, `index-CFXDQFyK.css`, `AppNueva-Bse4gzgT.js`, `AppNueva--PJcz4ES.css` (commit `6c6a8d3`). Para volver a la de las 20:35:
   `sh /home/admin/pos-backups/nuevo_20261231_040600/regresar.sh`.
 - **Servidor (22:03):** `equipo.js` nuevo, más `payroll.js`, `caja.js`, `auth.js` e `index.js`, con la corrección de «No asistió» (`a343d70`). Para volver al de antes:
