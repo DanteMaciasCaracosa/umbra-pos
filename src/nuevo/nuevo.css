@@ -50,8 +50,8 @@
 .nv-nav { pointer-events: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 440px; margin: 0 auto; padding: 5px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.13); }
 .nv-nav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 62px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 500; }
 .nv-nav button[aria-current] { background: #efefef; font-weight: 700; }
-.nv-nav-c img { box-sizing: content-box; margin-top: -36px; padding: 10px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.17); transition: box-shadow .2s ease; }
-.nv-nav button.nv-nav-c[aria-current] { background: transparent; } .nv-nav-c[aria-current] img { box-shadow: 0 0 0 2.5px #000, 0 8px 22px rgba(0,0,0,.17); }
+.nv-nav-c span { display: grid; place-items: center; width: 66px; height: 66px; margin-top: -36px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.17); transition: box-shadow .2s ease; }
+.nv-nav button.nv-nav-c[aria-current] { background: transparent; } .nv-nav-c[aria-current] span { box-shadow: 0 0 0 2.5px #000, 0 8px 22px rgba(0,0,0,.17); }
 .nv-nav i { position: absolute; top: 8px; right: calc(50% - 20px); width: 8px; height: 8px; border-radius: 9px; background: #c9973b; box-shadow: 0 0 0 2px #fff; }
 .nv-sinred { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; background: #f3f3f3; font-size: 14px; line-height: 19px; }
 .nv-sinred button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; }
@@ -172,8 +172,6 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-ini-c span { display: block; margin-top: 2px; color: var(--gri); }
 .nv-silla { flex: 1; position: relative; min-height: 150px; margin: 8px 0; }
 .nv-silla img { position: absolute; inset: 0; margin: auto; width: 100% !important; height: 100% !important; max-height: 330px; animation: nv-llega .7s var(--cur); }
-/* El nombre de la barbería es el fondo de la escena, no un encabezado. */
-.nv-silla .nv-marca { left: -24px; right: -24px; width: calc(100% + 48px) !important; height: 100% !important; max-height: none; opacity: .055; animation: none; }
 .nv-dos, .nv-fichas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .nv-dos { flex: none; padding-top: 18px; border-top: 1px solid var(--lin); }
 .nv-ficha { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px 16px; border-radius: 22px; background: #fff; box-shadow: var(--som); text-align: left; }

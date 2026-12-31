@@ -126,7 +126,7 @@ export const Barberos: React.FC = () => {
               // Sin la lista del servidor no hay nada que editar: se muestra el equipo y ya.
               <button key={x.id} type="button" disabled={!equipo} onClick={() => ir({ s: 'barbero', id: x.id })} className={x.gerente ? 'nv-gerente' : ''}>
                 <Busto gerente={x.gerente} l={84} />
-                <span className="nv-texto"><b>{x.nombre}</b><small className={x.gerente ? 'nv-oro' : ''}>{cargo(x)}</small><small>Fase {i + 1}, recibe {conservaDe(x.id, currentDate)}{'\u00a0'}%</small>{tarde && <small className="nv-m-mal">Llegó a las {horaTexto(tarde.arrivalTime)}</small>}{ultimo && <small className="nv-m-aviso">Hoy es su último día</small>}</span>
+                <span className="nv-texto"><b>{x.nombre}</b><small className={x.gerente ? 'nv-cargo' : ''}>{cargo(x)}</small><small>Fase {i + 1}, recibe {conservaDe(x.id, currentDate)}{'\u00a0'}%</small>{tarde && <small className="nv-m-mal">Llegó a las {horaTexto(tarde.arrivalTime)}</small>}{ultimo && <small className="nv-m-aviso">Hoy es su último día</small>}</span>
                 {equipo && <Icono n="sigue" t={16} color="#b5b5b5" />}
               </button>
             )
@@ -182,7 +182,7 @@ export const Barbero: React.FC<{ id?: string }> = ({ id }) => {
     <div className="nv-pan">
       <Cabeza titulo={previo ? 'Editar barbero' : 'Agregar barbero'} />
       <main className="nv-aire">
-        <section className={`nv-ficha-b ${gerente ? 'nv-gerente' : ''}`}><Busto gerente={gerente} l={136} /><h2>{nombre.trim() || 'Nombre'}</h2><p className={gerente ? 'nv-oro' : ''}>{gerente ? 'Gerente' : 'Barbero'}</p></section>
+        <section className={`nv-ficha-b ${gerente ? 'nv-gerente' : ''}`}><Busto gerente={gerente} l={136} /><h2>{nombre.trim() || 'Nombre'}</h2><p className={gerente ? 'nv-cargo' : ''}>{gerente ? 'Gerente' : 'Barbero'}</p></section>
         <div className="nv-forma">
           <label><span>Nombre</span><input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={30} autoComplete="off" autoCapitalize="words" className="nv-campo" /></label>
           <label><span>Teléfono</span><input type="tel" inputMode="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} maxLength={16} autoComplete="off" placeholder="Opcional" className="nv-campo" /></label>

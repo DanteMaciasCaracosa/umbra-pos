@@ -162,7 +162,7 @@ export const Cabeza: React.FC<{ titulo: React.ReactNode; sub?: string; cerrar?: 
     </header>
   )
 }
-/** El busto de un barbero: dorado si es gerente. */
+/** El busto de un barbero: verde si es gerente. */
 export const Busto: React.FC<{ gerente?: boolean; l: number }> = ({ gerente, l }) => <Img n={gerente ? 'gerente' : 'barberos'} l={l} />
 export const Avatar: React.FC<{ nombre: string; l?: number }> = ({ nombre, l = 48 }) => (
   <span aria-hidden="true" className="nv-avatar" style={{ width: l, height: l, fontSize: Math.round(l * 0.34) }}>{iniciales(nombre) || <Icono n="persona" t={Math.round(l * 0.45)} />}</span>

@@ -69,9 +69,9 @@ export const Inicio: React.FC = () => {
     </div>
   )
 }
-/** La silla sobre el nombre de la barbería; con un cliente en servicio, hay una persona sentada. */
+/** Con un cliente en servicio, hay una persona sentada. */
 const Silla: React.FC<{ ocupada?: boolean }> = ({ ocupada }) => (
-  <div className="nv-silla"><Img n="umbra" l={340} clase="nv-marca" /><Img n={ocupada ? 'silla_ocupada' : 'silla'} l={300} /></div>
+  <div className="nv-silla"><Img n={ocupada ? 'silla_ocupada' : 'silla'} l={300} /></div>
 )
 
 const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: number }> = ({ citas, fecha, hoy, ahora }) => {

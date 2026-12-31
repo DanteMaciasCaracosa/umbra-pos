@@ -22,8 +22,7 @@ export const Caja: React.FC = () => {
       <Dias dia={dia} hoy={hoy} elige={setElegido} />
       <main className="nv-con-nav nv-reparto">
         <section className="nv-entrega">
-          <div><p>{dia === hoy ? 'Por repartir hoy' : larga(dia)}</p><b>{retardos ? pesos(s.barberPayout) : ' '}</b></div>
-          <Img n="caja" l={84} />
+          <p>{dia === hoy ? 'Por repartir hoy' : larga(dia)}</p><b>{retardos ? pesos(s.barberPayout) : ' '}</b>
         </section>
         {/* Sin los retardos el pago saldría de más: mejor esperar a tenerlos. */}
         {!retardos ? <Cargando filas={3} /> : barberos.length ? (
@@ -32,7 +31,7 @@ export const Caja: React.FC = () => {
               <article key={x.barber} className="nv-pago">
                 <header>
                   <Busto gerente={barbero(x.barber)?.gerente} l={56} />
-                  <span className="nv-texto"><b>{nombreBarbero(x.barber)}</b>{barbero(x.barber)?.gerente && <small className="nv-oro">Gerente</small>}</span>
+                  <span className="nv-texto"><b>{nombreBarbero(x.barber)}</b>{barbero(x.barber)?.gerente && <small className="nv-cargo">Gerente</small>}</span>
                   <p><small>Se le entrega</small><b className={x.netEarnings < 0 ? 'nv-m-mal' : ''}>{pesos(x.netEarnings)}</b></p>
                 </header>
                 <dl>
