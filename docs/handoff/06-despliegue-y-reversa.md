@@ -7,6 +7,16 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
+## Diseño nuevo del administrador (30-dic-2026, 20:06)
+- Solo pantalla: `index-DnxmY8K6.js`, `index-xLiJkZOz.css`, `AppNueva-C9LUQdb_.js` y sus imágenes (commit `00b140a`). No se tocó `pos-api`, la base ni n8n. El gerente sigue con las
+  pantallas de siempre y ni siquiera descarga lo nuevo (`src/nuevo/`).
+- **Regresar en un aparato:** Menú → «Volver al diseño anterior», o abrir `https://admin.umbrabarbershop.com/?diseno=anterior`. Para volver al nuevo: «Usar el diseño nuevo», arriba.
+- **Regresar en todos:** en el VPS, `sh /home/admin/pos-backups/nuevo_20261231_020541/regresar.sh` (repone el `index.html` anterior; `html/` guarda la pantalla completa). No toca datos.
+- El diseño nuevo no tiene «Agendar» ni «Cambiar horario»: el servidor del POS no puede crear ni mover citas (las hace el bot). Tampoco tiene «Resetear datos»; sigue en el diseño anterior.
+- **Servidor, falta publicar** (`a343d70`): marcar «No asistió» en una visita ya registrada da error 500 en producción. La pantalla nueva lo evita anulando antes el ticket; con el diseño
+  anterior y para el gerente el error sigue hasta publicar esa corrección (4 líneas en `corregir-asistencia`).
+- Pruebas: `pruebas/diseno-nuevo/LEEME.md`.
+
 ## Qué está publicado (28-dic-2026)
 - Código: **todo `main`** (`501663d`). El 28-dic a las 18:52 se publicó lo que faltaba: diseño en celular (`c97d187`) y marca gris en la agenda (`1409c56`).
   A las 23:52, solo pantalla: el botón del correo «pide un asesor» abre el chat de ese cliente (`?chat=<conversación>`).

@@ -32,3 +32,6 @@ dist-ssr
 deploy_remote_snapshot/
 server/node_modules/
 server/package-lock.json
+
+__pycache__/
+*.tsbuildinfo
