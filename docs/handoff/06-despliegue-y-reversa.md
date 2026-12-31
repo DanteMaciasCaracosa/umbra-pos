@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: silla verde de «atendido» (31-dic-2026, 13:25)
+## Publicado ahora: Inicio con la lista de citas (31-dic-2026, 14:36)
+
+Solo pantalla (`index-QKmpea5e.js`); el servidor no cambia. Pedido por Dante: el Inicio es una sola lista de citas de hoy con la silla 3D en cada una; se quitan el carrusel, la silla grande y los accesos. El ticket sin cita se abre con el botón +.
+
+Regresar: `/home/admin/pos-backups/nuevo_20261231_203605/regresar.sh` (vuelve a la pantalla de las 13:25, con la silla grande).
+
+## Publicado antes: silla verde de «atendido» (31-dic-2026, 13:25)
 
 Solo pantalla (`index-Cf04uNUh.js`); el servidor no cambia. Cuando la visita ya quedó registrada, la silla sale sola y en verde, como la roja de quien faltó.
 
