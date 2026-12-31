@@ -7,7 +7,14 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: accesos grandes y botón de la cita chico (31-dic-2026, 09:00), solo pantalla
+## Publicado ahora: silla de colores, chats con aviso real, lista de espera nueva (31-dic-2026, 09:50 a 10:16), pantalla y servidor
+Para regresar todo, en este orden:
+1. Pantalla de las 09:52 (la silla cambia de tamaño con el nombre): `/home/admin/pos-backups/nuevo_20261231_160618/regresar.sh`; pantalla de las 09:00: `/home/admin/pos-backups/nuevo_20261231_155240/regresar.sh`.
+2. Servidor de las 09:50 (contaba chats ya atendidos): `/home/admin/pos-backups/atencion_20261231_161535/regresar.sh`; servidor de las 00:35: el anterior y después `/home/admin/pos-backups/confirma_20261231_154948/regresar.sh`.
+- Ninguno borra datos. La tabla nueva `pos_confirmaciones` (base del POS) puede quedarse: solo guarda qué recordatorio confirmó cada cita, porque el segundo aviso borra la primera confirmación en `citas.estado_recordatorio`.
+- Piden atención: ya no cuentan quienes recibieron respuesta desde Chatwoot (sin la marca `umbra_bot`), quienes agendaron, cambiaron o cancelaron después de pedir un asesor, ni quienes ya vinieron.
+
+## Publicado antes: accesos grandes y botón de la cita chico (31-dic-2026, 09:00), solo pantalla
 - Regresar: `/home/admin/pos-backups/nuevo_20261231_150021/regresar.sh` (queda la de las 02:32). No toca datos ni servidor.
 
 ## Publicado antes: silla casi a todo el alto (31-dic-2026, 02:32), solo pantalla
