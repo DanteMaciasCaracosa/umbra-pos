@@ -8,7 +8,7 @@ import { precargarBandeja } from '../utils/chatInbox'
 import { useBarra } from './Acceso'
 import { Piden, usePiden } from './atencion'
 import { Activa, Boton, Img, Logo, Lugar, NavContexto, type Listo, type Navegacion, type Pestana, type Ruta, Pregunta, useNav } from './base'
-import { Cita, Citas, CitasDeHoy, Inicio } from './citas'
+import { Cita, Citas, Inicio } from './citas'
 import { Chat, Chats } from './chats'
 import { Caja, Dashboard, Registros } from './dinero'
 import { Barbero, Barberos, Limpieza, Retardos } from './equipo'
@@ -155,7 +155,7 @@ export const AppNueva: React.FC = () => {
     ajusta(largo.current + 1)
   }, [ajusta, pc, abreSeccion])
   const atras = useCallback(() => { setPila((p) => p.slice(0, -1)); ajusta(Math.max(0, largo.current - 1)) }, [ajusta])
-  // Tocar «Inicio» estando en inicio regresa a la cita que toca.
+  // Tocar «Inicio» estando en inicio regresa la lista hasta arriba.
   const [vuelta, setVuelta] = useState(0)
   const aPestana = useCallback((x: Pestana) => { setPestana(x); if (x === 'inicio') setVuelta((n) => n + 1); setSeccion(null); setPila([]); setListo(null); ajusta(0) }, [ajusta])
   const avisa = useCallback<Navegacion['avisa']>((texto, extra = {}) => {
@@ -235,8 +235,7 @@ export const AppNueva: React.FC = () => {
           <div className={`nv-pc-c ${tapa ? 'nv-con-panel' : ''} ${seccion?.r.s === 'chats' ? 'nv-pc-chats' : ''}`}>
             <Lado actual={seccion ? (seccion.r.s as Seccion) : vista} aPestana={aPestana} aSeccion={(x) => abreSeccion({ s: x })} />
             <NavContexto.Provider value={navCentro}><div className="nv-medio">
-              {seccion ? <Lugar.Provider key={seccion.k} value="seccion"><Pantalla ruta={seccion.r} /></Lugar.Provider>
-                : vista === 'inicio' ? <div className="nv-doble"><div className="nv-caja"><Inicio key={vuelta} /></div><div className="nv-caja"><CitasDeHoy /></div></div> : Principal}
+              {seccion ? <Lugar.Provider key={seccion.k} value="seccion"><Pantalla ruta={seccion.r} /></Lugar.Provider> : Principal}
             </div></NavContexto.Provider>
             {(tapa || seccion?.r.s === 'chats') && <div className="nv-panel-d">{tapa ? Pila : <p className="nv-nada">Seleccione un chat</p>}</div>}
           </div>

@@ -149,21 +149,17 @@ export const sillaDe = (estado: EstadoCita, confirmacion?: CitaAdmin['confirmaci
 export const enFila = (citas: CitaAdmin[]): CitaAdmin[] => (
   citas.filter((x) => !x.status_cita.startsWith('cancelada')).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio) || a.id - b.id)
 )
-/** La de las 9:00 cede su lugar a las 10:20, cuando la de las 9:20 cumple su hora. */
-export const TURNO_MS = 80 * MINUTO
+/** Cuántas citas ya empezadas van hasta arriba en el inicio. */
+export const RECIENTES = 6
 /**
- * La cita que más probablemente se quiere registrar: de las que siguen sin registrar, la que empezó antes y no pasa de 80 minutos.
- * Si no hay, la última que quedó pendiente en las dos horas recientes; si tampoco, la que sigue.
- * Con los registros reales de octubre a diciembre de 2026 (1,014 visitas) atina de 8 a 9 de cada 10 veces; en casi todas las demás es la de al lado.
+ * El orden del inicio, el mismo del POS anterior: hasta arriba las que empezaron más recientemente, que son las que más
+ * probablemente se van a registrar; debajo todas las demás, por hora.
  */
-export const laQueToca = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => {
-  const lleva = (x: CitaAdmin) => ahora - Date.parse(x.inicio)
-  const pendientes = enFila(citas).filter((x) => ['servicio', 'sin-registrar'].includes(estadoCita(x, ahora)))
-  return pendientes.find((x) => lleva(x) < TURNO_MS) || pendientes.reverse().find((x) => lleva(x) < DOS_HORAS) || siguienteCita(citas, ahora)
+export const enInicio = (citas: CitaAdmin[], ahora: number): { recientes: CitaAdmin[]; demas: CitaAdmin[] } => {
+  const fila = enFila(citas)
+  const recientes = fila.filter((x) => Date.parse(x.inicio) <= ahora).reverse().slice(0, RECIENTES)
+  return { recientes, demas: fila.filter((x) => !recientes.includes(x)) }
 }
-export const siguienteCita = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => (
-  citas.filter((x) => estadoCita(x, ahora) === 'proxima').sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))[0] || null
-)
 
 export interface GrupoCitas { titulo: string; citas: CitaAdmin[] }
 /** Hoy: en servicio, las que ya pasaron (de la más cercana a la más lejana) y al final las que vienen. */

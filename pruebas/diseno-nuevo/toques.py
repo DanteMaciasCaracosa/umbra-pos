@@ -16,7 +16,7 @@ class T:
         s.g.locator('.nv-nav button',has_text=t).click(); s.g.wait_for_timeout(250)
     def atras(s): s.capa().get_by_role('button',name=RX('^(Regresar|Cerrar)$')).first.click(); s.g.wait_for_timeout(350)
     def menu(s,t): s.nav('Menú'); s.g.locator('.nv-fichas button').filter(has=s.g.locator('b',has_text=RX(f'^{t}$'))).click(); s.g.wait_for_timeout(500)
-    def cita(s,n): s.nav('Inicio'); s.boton(RX('^Citas de hoy'),s.g); s.capa().locator('.nv-cita',has_text=n).click(); s.g.wait_for_timeout(500)
+    def cita(s,n): s.nav('Inicio'); s.g.locator('.nv-inicio .nv-cita',has_text=n).click(); s.g.wait_for_timeout(500)
     def boton(s,t,d=None): (d or s.capa()).get_by_role('button',name=t).first.click()
     def listo(s): s.g.locator('.nv-listo').wait_for(timeout=9000); t=s.g.locator('.nv-listo').inner_text(); s.g.locator('.nv-listo').get_by_role('button').click(); s.g.wait_for_timeout(300); return t
     def aviso(s,t):

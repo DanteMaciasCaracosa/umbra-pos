@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import type { CitaAdmin } from '../types'
 import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
@@ -7,130 +7,65 @@ import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
 import { nombreBarbero } from '../utils/equipo'
 import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
-  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, imagen, useAhora, useCitas, useDatos, useNav,
+  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
 } from './base'
-import { Carrusel } from './carrusel'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
 import { Dias } from './tiempo'
 import {
-  DOS_HORAS, agruparCitas, dicho, enFila, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, laQueToca, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, siguienteCita, SILLAS, type SillaDe, telefonoCorto, textoFase, tonoMinutos,
+  DOS_HORAS, agruparCitas, dicho, enInicio, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, SILLAS, telefonoCorto, textoFase, tonoMinutos,
 } from './reglas'
 
 const nombreDe = (cita: CitaAdmin) => cita.cliente_nombre?.trim() || 'Cliente sin nombre'
 
-/** Una cita en la silla: quién es, cómo va y el botón que toca. */
-const EnSilla: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) => {
-  const { currentDate } = usePos()
+/** Una cita del inicio: a la izquierda la silla en 3D, que dice cómo va. */
+const EnLaLista: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) => {
   const { ir } = useNav()
   const e = estadoCita(cita, ahora)
   const min = minutosDe(cita, ahora)
-  const ver = () => ir({ s: 'cita', id: cita.id, previa: cita })
+  const silla = sillaDe(e, cita.confirmacion, min)
+  const detalle = e === 'servicio' ? textoFase(min) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''
   return (
-    <>
-      <div className="nv-ini-c">
-        <button type="button" onClick={ver}><Nombre>{nombreDe(cita)}</Nombre><span>Cita de las {hora(cita.inicio)}</span></button>
-        {cita.cliente_telefono && (
-          <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(cita)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: cita.cliente_telefono!, nombre: nombreDe(cita) })} />
-        )}
-      </div>
-      <Silla n={sillaDe(e, cita.confirmacion, min)} />
-      <Barras minutos={e === 'servicio' ? min : e === 'proxima' || e === 'falta' ? 0 : 60} />
-      <div className="nv-fase">
-        <p>
-          <span>{e === 'servicio' ? textoFase(min) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''}</span>
-          {e === 'servicio' ? <b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b> : <EstadoDe cita={cita} ahora={ahora} />}
-        </p>
-        {e === 'servicio' || e === 'sin-registrar'
-          ? <Boton onClick={() => ir({ s: 'ticket', fecha: currentDate, cita })}>Registrar visita</Boton>
-          : <Boton tipo="gris" onClick={ver}>Ver cita</Boton>}
-      </div>
-    </>
+    <button type="button" className="nv-renglon nv-cita nv-turno" onClick={() => ir({ s: 'cita', id: cita.id, previa: cita })}>
+      <span className="nv-turno-s" role="img" aria-label={SILLAS[silla]}><Img n={silla} l={84} /></span>
+      <span className="nv-texto">
+        <b>{nombreDe(cita)}</b>
+        <small>{hora(cita.inicio)}</small>
+        {detalle && <small>{detalle}</small>}
+        {cita.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
+      </span>
+      {e === 'servicio' ? <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b> : <EstadoDe cita={cita} ahora={ahora} />}
+    </button>
   )
 }
-
-const FIN = 'fin'
-/** Cuánto se queda en la cita a la que se deslizó antes de volver a la que toca. */
-const REGRESA_MS = 90_000
+/** El inicio es una sola lista: las citas de hoy, en el orden en que se van a registrar. */
 export const Inicio: React.FC = () => {
   const { currentDate } = usePos()
   const { ir } = useNav()
   const ahora = useAhora()
   const { datos, error } = useCitas(currentDate)
-  const [vista, setVista] = useState<{ clave: string; estado: string } | null>(null)
-  useEffect(adelantaSillas, [])
-  const fila = useMemo(() => enFila(datos || []), [datos])
-  const toca = laQueToca(fila, ahora)
-  const sigue = siguienteCita(fila, ahora)
-  const pendiente = (clave: string) => { const x = fila.find((y) => String(y.id) === clave); return x ? (['asistio', 'falta'].includes(estadoCita(x, ahora)) ? 'cerrada' : 'abierta') : '' }
-  // Sin citas por atender, el día termina con la silla libre.
-  const claves = [...fila.map((x) => String(x.id)), ...(toca ? [] : [FIN])]
-  const debida = toca ? String(toca.id) : FIN
-  // Lo que se eligió con el dedo vale hasta que esa visita se registra; entonces sigue la que toca.
-  const actual = vista && claves.includes(vista.clave) && pendiente(vista.clave) === vista.estado ? vista.clave : debida
-  useEffect(() => {
-    if (!vista) return
-    const t = window.setTimeout(() => setVista(null), REGRESA_MS)
-    const alVolver = () => { if (document.visibilityState === 'visible') setVista(null) }
-    document.addEventListener('visibilitychange', alVolver)
-    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', alVolver) }
-  }, [vista])
+  const { recientes, demas } = enInicio(datos || [], ahora)
+  const tarjeta = (citas: CitaAdmin[]) => <div className="nv-tarjeta nv-citas-l">{citas.map((x) => <EnLaLista key={x.id} cita={x} ahora={ahora} />)}</div>
   return (
     <div className="nv-pan nv-inicio">
-      <main>
-        {datos ? (
-          <Carrusel nombre="Citas de hoy" anterior="Cita anterior" siguiente="Cita siguiente" claves={claves} actual={actual} elige={(x) => setVista(x === debida ? null : { clave: x, estado: pendiente(x) })}>
-            {claves.map((k, n) => (k === FIN ? (
-              <React.Fragment key={k}><div className="nv-ini-c"><div><h1>Silla disponible</h1><span>No hay más citas por hoy</span></div></div><Silla /></React.Fragment>
-            ) : <EnSilla key={k} cita={fila[n]} ahora={ahora} />))}
-          </Carrusel>
-        ) : (
-          <section>
-            {error ? <><div className="nv-ini-c"><div><h1>Silla disponible</h1><span>No se pudieron cargar las citas</span></div></div><Silla /><Falla>{error}</Falla></> : <Cargando filas={2} />}
-          </section>
+      <header className="nv-titulo"><h1>Citas de hoy</h1><Redondo i="mas" e="Nuevo ticket" onClick={() => ir({ s: 'ticket', fecha: currentDate })} /></header>
+      <main className="nv-con-nav">
+        <Falla>{error}</Falla>
+        {!datos ? !error && <Cargando /> : !recientes.length && !demas.length ? <Vacio titulo="Sin citas">Las citas de hoy aparecerán aquí.</Vacio> : (
+          <>
+            {recientes.length > 0 && tarjeta(recientes)}
+            {demas.length > 0 && (
+              <section>
+                {recientes.length > 0 && <h2 className="nv-h3">Demás citas</h2>}
+                {tarjeta(demas)}
+              </section>
+            )}
+          </>
         )}
-        <div className="nv-dos">
-          <button type="button" className="nv-ficha" onClick={() => ir({ s: 'citas' })}>
-            <Img n="agenda" l={44} /><Texto a="Citas de hoy" b={sigue ? `Siguiente, ${hora(sigue.inicio)}` : 'Sin más citas'} />
-          </button>
-          <button type="button" className="nv-ficha" onClick={() => ir({ s: 'ticket', fecha: currentDate })}>
-            <Img n="ticket" l={44} /><Texto a="Nuevo ticket" b="Cliente sin cita" />
-          </button>
-        </div>
       </main>
     </div>
   )
 }
-const LETRA_MINIMA = 22
-/** El nombre se ajusta al renglón, así la silla mide siempre lo mismo; solo los muy largos ocupan dos, con letra más chica. */
-const Nombre: React.FC<{ children: string }> = ({ children }) => {
-  const h1 = useRef<HTMLHeadingElement>(null)
-  useLayoutEffect(() => {
-    const e = h1.current
-    if (!e) return
-    const mide = () => {
-      e.style.fontSize = ''
-      e.classList.remove('nv-dos-r')
-      if (e.scrollWidth <= e.clientWidth) return
-      const cabe = Math.floor((parseFloat(getComputedStyle(e).fontSize) * e.clientWidth) / (e.scrollWidth + 1) * 2) / 2
-      e.style.fontSize = `${Math.max(LETRA_MINIMA, cabe)}px`
-      e.classList.toggle('nv-dos-r', cabe < LETRA_MINIMA)
-    }
-    mide()
-    let ancho = e.clientWidth
-    const o = new ResizeObserver(() => { if (e.clientWidth !== ancho) { ancho = e.clientWidth; mide() } })
-    o.observe(e.parentElement!)
-    void document.fonts?.ready.then(mide)
-    return () => o.disconnect()
-  }, [children])
-  return <h1 ref={h1}>{children}</h1>
-}
-/** Con un cliente en servicio hay una persona sentada; al cambiar, la silla nueva aparece sin que se mueva nada más. */
-const Silla: React.FC<{ n?: SillaDe }> = ({ n = 'silla' }) => (
-  <div className="nv-silla" role="img" aria-label={SILLAS[n]}><Img key={n} n={n} l={300} /></div>
-)
-// Se bajan desde el principio: a la hora de la cita el cliente aparece al instante.
-const adelantaSillas = () => { for (const n of Object.keys(SILLAS)) new Image().src = imagen(n) }
 
 const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: number }> = ({ citas, fecha, hoy, ahora }) => {
   const { ir } = useNav()
@@ -191,23 +126,6 @@ export const Citas: React.FC<{ fecha?: string }> = ({ fecha }) => {
     </div>
   )
 }
-/** En la computadora, las citas de hoy van junto a la silla. */
-export const CitasDeHoy: React.FC = () => {
-  const { currentDate } = usePos()
-  const { ir } = useNav()
-  const ahora = useAhora()
-  const { datos, error } = useCitas(currentDate)
-  return (
-    <div className="nv-pan">
-      <header className="nv-titulo"><h2>Citas de hoy</h2><Redondo i="mas" e="Nuevo ticket" onClick={() => ir({ s: 'ticket', fecha: currentDate })} /></header>
-      <main className="nv-aire">
-        <Falla>{error}</Falla>
-        {!datos ? !error && <Cargando /> : datos.length ? <Lista citas={datos} fecha={currentDate} hoy={currentDate} ahora={ahora} /> : <Vacio titulo="Sin citas">Las citas de hoy aparecerán aquí.</Vacio>}
-      </main>
-    </div>
-  )
-}
-
 export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa }) => {
   const { currentDate, records, correctAttendance, deleteTicket, versionCaja } = usePos()
   const { ir, avisa } = useNav()

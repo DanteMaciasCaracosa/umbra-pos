@@ -3,8 +3,8 @@ import test from 'node:test'
 import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
-  agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, laQueToca, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, ventasDeProductos,
+  agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enInicio, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
+  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, ventasDeProductos,
 } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
@@ -61,21 +61,16 @@ test('estado de la cita según la hora', () => {
   assert.equal(estadoCita(cita(1, '12:00', { status_cita: 'cancelada_google' }), AHORA), 'cancelada')
 })
 
-test('en el inicio va la cita que más probablemente se quiere registrar', () => {
+test('el inicio sigue el orden del POS anterior: las recientes arriba y las demás por hora', () => {
   const a = (h: string) => Date.parse(mx(h))
-  const lista = [cita(3, '09:40'), cita(1, '09:00'), cita(2, '09:20'), cita(4, '10:00'), cita(5, '12:00')]
-  const toca = (h: string, x = lista) => laQueToca(x, a(h))?.id
-  // Nadie registra: la de las 9:00 se queda hasta que la de las 9:20 cumple su hora.
-  assert.deepEqual(['08:30', '09:00', '09:45', '10:00', '10:19', '10:20', '10:39', '10:40', '11:00'].map((h) => toca(h)), [1, 1, 1, 1, 1, 2, 2, 3, 4])
-  // Al registrar una, sigue la que empezó después.
-  const hecha = lista.map((x) => (x.id === 1 ? { ...x, visit_registered: true } : x))
-  assert.equal(toca('09:58', hecha), 2)
-  // Sin nadie en turno: la que quedó pendiente hace poco; si ya pasaron dos horas, la que sigue.
-  assert.deepEqual(['11:25', '11:59', '12:00', '14:30'].map((h) => toca(h)), [4, 4, 5, undefined])
-  assert.equal(toca('10:30', lista.map((x) => (x.id < 5 ? { ...x, status_cita: 'finalizada' } : x))), 5)
-  assert.equal(toca('09:30', lista.map((x) => (x.id === 1 ? { ...x, status_cita: 'inasistencia' } : x))), 2)
-  assert.deepEqual(enFila([...lista, cita(9, '09:10', { status_cita: 'cancelada' })]).map((x) => x.id), [1, 2, 3, 4, 5])
-  assert.equal(laQueToca([], a('10:00')), null)
+  const lista = ['09:00', '09:20', '09:40', '10:00', '10:20', '10:40', '11:00', '11:20', '16:00', '12:00'].map((h, i) => cita(i + 1, h))
+  const ids = (x: ReturnType<typeof enInicio>) => [x.recientes.map((y) => y.id), x.demas.map((y) => y.id)]
+  // Las seis que ya empezaron, de la más reciente hacia atrás; luego el resto en orden de hora.
+  assert.deepEqual(ids(enInicio(lista, a('11:00'))), [[7, 6, 5, 4, 3, 2], [1, 8, 10, 9]])
+  assert.deepEqual(ids(enInicio(lista, a('08:00'))), [[], [1, 2, 3, 4, 5, 6, 7, 8, 10, 9]])
+  // Registrar o faltar no la mueve de lugar; cancelar la quita.
+  assert.deepEqual(ids(enInicio([cita(1, '09:00', { visit_registered: true }), cita(2, '09:20', { status_cita: 'cancelada' }), cita(3, '09:40', { status_cita: 'inasistencia' })], a('10:00'))), [[3, 1], []])
+  assert.deepEqual(enFila([...lista.slice(0, 2), cita(99, '09:10', { status_cita: 'cancelada_google' })]).map((x) => x.id), [1, 2])
 })
 
 test('fases y minutos de la visita', () => {
