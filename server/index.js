@@ -2446,7 +2446,9 @@ router.post('/citas/:id/corregir-asistencia', async (req, res) => {
            SET inasistencias=$2, total_citas=$3, fecha_actualizacion=now()
            WHERE telefono=$1`
       await citaClient.query(countUpdate, [
-        cita.cliente_telefono, countCorrection.inasistencias, countCorrection.totalCitas, cita.inicio,
+        cita.cliente_telefono, countCorrection.inasistencias, countCorrection.totalCitas,
+        // Solo la consulta de «Asistió» usa la fecha; PostgreSQL rechaza parámetros de más.
+        ...(targetStatus === 'finalizada' ? [cita.inicio] : []),
       ])
     }
 
