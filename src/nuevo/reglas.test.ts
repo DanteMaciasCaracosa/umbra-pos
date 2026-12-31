@@ -4,7 +4,7 @@ import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
   agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enInicio, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, ventasDeProductos, sillaDe } from './reglas.ts'
+  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, turnoDelDia, ventasDeProductos, sillaDe } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
 const HOY = '2026-12-30'
@@ -195,7 +195,7 @@ test('la hora de la visita se reparte entre los que atienden', () => {
   assert.equal(textoFase(25, ['Ángel', 'David', 'Sebastián']), 'Fase 2, con David')
   assert.equal(textoFase(35, ['Ángel', 'David']), 'Fase 2, con David')
   assert.equal(textoFase(80, ['Ángel', 'David']), 'Fase 2, con David')
-  assert.equal(textoFase(10, ['Ángel']), 'Con Ángel')
+  assert.equal(textoFase(10, ['Ángel']), 'Fase 1, con Ángel')
   assert.deepEqual(avanceFases(45, 4), [100, 100, 100, 0])
   assert.deepEqual(avanceFases(30, 3), [100, 50, 0])
 })
@@ -248,4 +248,12 @@ test('la silla dice cómo va la cita: por venir, en servicio, atendida o falta',
   assert.deepEqual([sillaDe('proxima'), sillaDe('proxima', 'ocho-pm'), sillaDe('proxima', 'dos-horas')], ['silla_proxima', 'silla_proxima_amarilla', 'silla_proxima_verde'])
   assert.deepEqual([sillaDe('servicio', null, 10), sillaDe('servicio', 'ocho-pm', 10), sillaDe('servicio', 'dos-horas', 10), sillaDe('servicio', 'dos-horas', 71)], ['silla_ocupada', 'silla_amarilla', 'silla_verde', 'silla_duda'])
   assert.deepEqual([sillaDe('asistio', 'dos-horas'), sillaDe('falta', 'dos-horas'), sillaDe('sin-registrar')], ['silla_atendida', 'silla_roja', 'silla_duda'])
+})
+
+test('las fases se reparten entre quienes quedaron marcados para el resto del día', () => {
+  assert.deepEqual(turnoDelDia('2026-12-30'), ['Ángel', 'David', 'Sebastián'])
+  assert.deepEqual(turnoDelDia('2026-12-30', ['David', 'Ángel']), ['Ángel', 'David'])
+  assert.deepEqual(turnoDelDia('2026-12-30', ['David']), ['David'])
+  assert.deepEqual(turnoDelDia('2026-12-30', []), ['Ángel', 'David', 'Sebastián'])
+  assert.equal(textoFase(40, turnoDelDia('2026-12-30', ['Ángel', 'David'])), 'Fase 2, con David')
 })

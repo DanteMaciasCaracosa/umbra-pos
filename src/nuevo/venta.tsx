@@ -68,6 +68,9 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
   const nombre = cita?.cliente_nombre?.trim() || ticket?.clientName || ''
   const vacio = !items.length && !products.length && !tip
   const quien = equipo.filter((x) => barberos.includes(x))
+  // «Aplicar al resto del día» solo tiene sentido si lo marcado es distinto de lo que ya viene marcado ese día.
+  const delDia = normalizeBarberSelection(records[fecha]?.barberSelectionDefault, fecha)
+  const distinto = quien.length !== delDia.length || quien.some((x) => !delDia.includes(x))
 
   const conDiaAbierto = async (guarda: () => Promise<unknown>) => {
     const dia = records[fecha]
@@ -90,7 +93,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
         : ticket?.appointmentId ? { appointmentId: ticket.appointmentId, clientName: ticket.clientName || '', ...(ticket.clientPhone ? { clientPhone: ticket.clientPhone } : {}) } : {}),
       products, tip, total: totales.total, subtotal: totales.subtotal, notes: nota.trim(),
     }
-    const dia = todoElDia && items.length > 0
+    const dia = todoElDia && distinto && items.length > 0
     if (ticket) await updateTicket(fecha, ticket.id, nuevo, dia)
     else if (cita) {
       const corrige = () => correctAttendance(cita.id, 'finalizada', 'Visita registrada por el administrador desde la cita.', nuevo, dia)
@@ -161,7 +164,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
               return <button key={x} type="button" role="checkbox" aria-checked={on} onClick={() => setBarberos(on ? barberos.filter((y) => y !== x) : [...barberos, x])}><Busto gerente={barbero(x)?.gerente} l={48} /><b>{nombreBarbero(x)}</b><i>{on && <Icono n="listo" t={16} />}</i></button>
             })}
           </div>
-          <Interruptor on={todoElDia && items.length > 0} disabled={!items.length || !quien.length} cambia={setTodoElDia}>Aplicar al resto del día</Interruptor>
+          <Interruptor on={todoElDia && distinto && items.length > 0} disabled={!items.length || !quien.length || !distinto} cambia={setTodoElDia}>Aplicar al resto del día</Interruptor>
           <Boton disabled={!quien.length} onClick={() => setHoja('')}>Listo</Boton>
         </Hoja>
       )}

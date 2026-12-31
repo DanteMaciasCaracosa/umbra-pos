@@ -111,6 +111,12 @@ export const estadoCita = (cita: CitaAdmin, ahora: number): EstadoCita => {
 }
 export const minutosDe = (cita: CitaAdmin, ahora: number): number => Math.max(0, Math.floor((ahora - Date.parse(cita.inicio)) / MINUTO))
 const deHoy = () => fasesDelDia(getMexicoDateKey(new Date())).map((x) => x.nombre)
+/** Quiénes se reparten la hora: los que se dejaron marcados «para el resto del día» o, si no se marcó nada, todos los de ese día. */
+export const turnoDelDia = (fecha: string, marcados?: string[]): string[] => {
+  const todos = fasesDelDia(fecha)
+  const van = todos.filter((x) => marcados?.includes(x.id))
+  return (van.length ? van : todos).map((x) => x.nombre)
+}
 /** Los barberos siempre en el orden de sus fases. */
 export const enOrden = <T,>(lista: T[], id: (x: T) => string): T[] => (
   [...lista].sort((a, b) => (barbero(id(a))?.fase ?? 99) - (barbero(id(b))?.fase ?? 99))
@@ -125,7 +131,7 @@ export const faltaPara = (inicio: string, ahora: number): string => {
 export const faseDe = (minutos: number, n = deHoy().length): number => Math.max(0, Math.min(n - 1, Math.floor((minutos * n) / 60)))
 export const textoFase = (minutos: number, equipo = deHoy()): string => {
   const quien = equipo[faseDe(minutos, equipo.length)]
-  return equipo.length > 1 ? `Fase ${faseDe(minutos, equipo.length) + 1}, con ${quien}` : quien ? `Con ${quien}` : ''
+  return quien ? `Fase ${faseDe(minutos, equipo.length) + 1}, con ${quien}` : ''
 }
 export const avanceFases = (minutos: number, n = deHoy().length): number[] => (
   Array.from({ length: Math.max(1, n) }, (_, i) => Math.round(Math.max(0, Math.min(100, ((minutos * n) / 60 - i) * 100))))

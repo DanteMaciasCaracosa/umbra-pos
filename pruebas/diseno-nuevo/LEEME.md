@@ -7,6 +7,7 @@ Recorren la pantalla real en un navegador contra el servidor real del POS, con u
     python3 pruebas/diseno-nuevo/toques.py    # citas, tickets, gastos, registros, caja y dashboard contra el servidor, retardos, clientes, espera
     # volver a levantar el banco (los toques cambian datos)
     python3 pruebas/diseno-nuevo/toques2.py   # chats, botón de regresar, error de red, volver al diseño anterior, gerente sin cambios
+    python3 pruebas/diseno-nuevo/turno.py     # «Aplicar al resto del día»: tickets y fases con quienes quedan
     python3 pruebas/diseno-nuevo/inicio.py    # el inicio en lista: silla de cada cita, orden y registro (teléfono y computadora)
     # volver a levantar el banco
     python3 pruebas/diseno-nuevo/graficas.py  # el anillo de Caja y las barras de ventas, con el dedo, contra el servidor (no cambia datos)

@@ -6,7 +6,8 @@ import { getCitasPorFecha } from '../utils/adminApi'
 import { alCambiarSesion } from '../utils/adminAuth'
 import { useActualizacionAutomatica } from '../utils/useActualizacionAutomatica'
 import { Icono, type NombreIcono } from './iconos'
-import { avanceFases, digitos, enlaceTel, estadoCita, iniciales, telefonoCorto, type EstadoCita } from './reglas'
+import { avanceFases, digitos, enlaceTel, estadoCita, iniciales, telefonoCorto, turnoDelDia, type EstadoCita } from './reglas'
+import { usePos } from '../context/PosContext'
 
 // ---------- navegación ----------
 export type Pestana = 'inicio' | 'productos' | 'caja' | 'gastos' | 'menu'
@@ -188,9 +189,15 @@ export const EstadoDe: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, a
   const r = ROTULOS[estadoCita(cita, ahora)]
   return r ? <Rotulo tono={r[1]}>{r[0]}</Rotulo> : null
 }
-export const Barras: React.FC<{ minutos: number }> = ({ minutos }) => (
-  <div className="nv-fases" aria-hidden="true">{avanceFases(minutos).map((x, i) => <span key={i}><i style={{ width: `${x}%` }} /></span>)}</div>
-)
+/** Quiénes se reparten hoy la hora de cada cita. */
+export const useTurno = (): string[] => {
+  const { records, currentDate } = usePos()
+  return turnoDelDia(currentDate, records[currentDate]?.barberSelectionDefault)
+}
+export const Barras: React.FC<{ minutos: number }> = ({ minutos }) => {
+  const turno = useTurno()
+  return <div className="nv-fases" aria-hidden="true">{avanceFases(minutos, turno.length).map((x, i) => <span key={i}><i style={{ width: `${x}%` }} /></span>)}</div>
+}
 export const Vacio: React.FC<{ titulo: string; children?: React.ReactNode }> = ({ titulo, children }) => <div className="nv-vacio"><h2>{titulo}</h2>{children && <p>{children}</p>}</div>
 export const Cargando: React.FC<{ filas?: number }> = ({ filas = 5 }) => (
   <div role="status" aria-label="Cargando" className="nv-cargando">{Array.from({ length: filas }, (_, i) => <span key={i} />)}</div>

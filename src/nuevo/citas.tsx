@@ -7,7 +7,7 @@ import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
 import { nombreBarbero } from '../utils/equipo'
 import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
-  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
+  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav, useTurno,
 } from './base'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
@@ -21,10 +21,11 @@ const nombreDe = (cita: CitaAdmin) => cita.cliente_nombre?.trim() || 'Cliente si
 /** Una cita del inicio: a la izquierda la silla en 3D, que dice cómo va. */
 const EnLaLista: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) => {
   const { ir } = useNav()
+  const turno = useTurno()
   const e = estadoCita(cita, ahora)
   const min = minutosDe(cita, ahora)
   const silla = sillaDe(e, cita.confirmacion, min)
-  const detalle = e === 'servicio' ? textoFase(min) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''
+  const detalle = e === 'servicio' ? textoFase(min, turno) : e === 'proxima' ? faltaPara(cita.inicio, ahora) : cita.visit_ticket ? queSeHizo(cita.visit_ticket) : ''
   return (
     <button type="button" className="nv-renglon nv-cita nv-turno" onClick={() => ir({ s: 'cita', id: cita.id, previa: cita })}>
       <span className="nv-turno-s" role="img" aria-label={SILLAS[silla]}><Img n={silla} l={84} /></span>
@@ -69,6 +70,7 @@ export const Inicio: React.FC = () => {
 
 const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: number }> = ({ citas, fecha, hoy, ahora }) => {
   const { ir } = useNav()
+  const turno = useTurno()
   return (
     <>
       {agruparCitas(citas, fecha, hoy, ahora).map((g) => (
@@ -83,7 +85,7 @@ const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: n
                   <time>{hora(x.inicio)}</time>
                   <span className="nv-texto">
                     <b>{nombreDe(x)}</b>
-                    {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min) : queSeHizo(x.visit_ticket!)}</small>}
+                    {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min, turno) : queSeHizo(x.visit_ticket!)}</small>}
                     {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
                     {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
                   </span>
@@ -135,6 +137,7 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
   const { datos, error, recarga } = useDatos<CitaAdmin>(`cita:${id}`, async () => conFolio(await getCita(id)))
   // Qué recordatorio confirmó solo viene en la lista del día, no en la cita suelta.
   const { datos: deHoy } = useCitas(currentDate)
+  const turno = useTurno()
   const cita = datos || previa
   const tel = cita?.cliente_telefono || ''
   const { datos: perfil } = useDatos(tel ? `cliente:${tel}` : '', () => getCliente(tel), 60_000)
@@ -175,7 +178,7 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
         <section className="nv-una">
           <header><h2>{nombre}</h2><EstadoDe cita={cita} ahora={ahora} /></header>
           {sentado && <div className="nv-grande" role="img" aria-label={SILLAS[silla]}><Img n={silla} l={360} /></div>}
-          {e === 'servicio' && <div className="nv-una-s"><Barras minutos={min} /><p><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p></div>}
+          {e === 'servicio' && <div className="nv-una-s"><Barras minutos={min} /><p><span>{textoFase(min, turno)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p></div>}
           <p>{visitas}</p>
           <Telefono t={tel} />
           {e === 'proxima' && cita.sin_respuesta_llamadas && <span className="nv-rotulo nv-r-ambar">No contestó la llamada</span>}
