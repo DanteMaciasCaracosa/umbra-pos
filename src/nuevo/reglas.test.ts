@@ -114,13 +114,27 @@ test('registros: cuentas por servicio y dinero del rango', () => {
   assert.equal(registrosDe(records, [], '2026-01-01', '2026-01-31').resumen.ticketCount, 0)
 })
 
-test('barras del dashboard: día, semana o mes, sin perder ventas', () => {
+test('barras del dashboard: hora, día, semana o mes, sin perder ventas', () => {
   const dias = Array.from({ length: 30 }, (_, i) => ({ fecha: `2026-12-${String(i + 1).padStart(2, '0')}`, ventas: 10, umbra: 0, gastos: 0, tickets: 1 }))
-  assert.equal(barrasDe(dias, '2026-12-28', HOY).titulo, 'Ventas por día')
-  const semanas = barrasDe(dias, '2026-12-01', HOY)
-  assert.deepEqual(semanas.barras.map((x) => x.etiqueta), ['1-6', '7-13', '14-20', '21-27', '28-30'])
-  assert.equal(semanas.barras.reduce((n, x) => n + x.valor, 0), 300)
-  assert.deepEqual(barrasDe(dias, '2026-10-01', HOY).barras.map((x) => [x.etiqueta, x.valor]), [['oct', 0], ['nov', 0], ['dic', 300]])
+  const de = (a: string, b: string, tickets: Ticket[] = []) => barrasDe({ dias, tickets }, a, b)
+  const suma = (x: ReturnType<typeof de>) => [x.barras.reduce((n, y) => n + y.valor, 0), x.barras.reduce((n, y) => n + y.tickets, 0)]
+  const semana = de('2026-12-28', HOY)
+  assert.deepEqual([semana.titulo, semana.barras.map((x) => x.etiqueta).join()], ['Ventas por día', 'Lun,Mar,Mié'])
+  const mes = de('2026-12-01', HOY)
+  assert.deepEqual([mes.barras.length, mes.barras.filter((x) => x.etiqueta).map((x) => x.etiqueta).join(), mes.barras[7].texto], [30, '1,8,15,22,29', 'Martes 8 de diciembre de 2026'])
+  assert.deepEqual(suma(mes), [300, 30])
+  const semanas = de('2026-10-01', HOY)
+  assert.equal(semanas.titulo, 'Ventas por semana')
+  assert.deepEqual([semanas.barras[0].texto, semanas.barras.filter((x) => x.etiqueta).map((x) => x.etiqueta).join()], ['1 al 4 de octubre de 2026', 'oct,nov,dic'])
+  assert.deepEqual(suma(semanas), [300, 30])
+  const meses = de('2026-03-10', HOY)
+  assert.deepEqual([meses.titulo, meses.barras.length, meses.barras[9].etiqueta, meses.barras[9].texto, meses.barras[0].texto], ['Ventas por mes', 10, 'dic', 'Diciembre 2026', 'Marzo 2026'])
+  assert.deepEqual(suma(meses), [300, 30])
+  const horas = de(HOY, HOY, [ticket('a', ['corte'], { appointmentStart: mx('11:20') }), ticket('b', ['corte'], { appointmentStart: mx('13:00') }), ticket('c', ['corte'], { appointmentStart: mx('13:40') })])
+  assert.deepEqual(horas.barras.map((x) => [x.etiqueta, x.tickets]), [['11\u00a0a.m.', 1], ['12\u00a0p.m.', 0], ['1\u00a0p.m.', 2]])
+  assert.equal(horas.barras[2].texto, '1:00\u00a0p.m. a 2:00\u00a0p.m.')
+  assert.equal(horas.barras[2].valor, horas.barras[0].valor * 2)
+  assert.deepEqual(de(HOY, HOY).barras, [])
 })
 
 test('gastos frecuentes: los guardados y los que más se repiten, sin acentos ni mayúsculas repetidas', () => {

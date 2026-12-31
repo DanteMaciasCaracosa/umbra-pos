@@ -1,34 +1,26 @@
-/* Entrada: la silla de la barbería sobre el teclado del PIN, y la espera mientras cargan los datos. */
-.na { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; overflow: hidden; background: #f3f3f3; color: #000; border-top: env(safe-area-inset-top, 0) solid #000; font-family: Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 22px; letter-spacing: 0; -webkit-tap-highlight-color: transparent; }
-.na-logo { flex: none; display: block; width: 148px; height: auto; }
-.na-escena { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding-top: clamp(16px, 4vh, 34px); }
-/* La silla se para en la orilla del teclado. */
-.na-silla { flex: 1; min-height: 0; width: 100%; max-width: 420px; margin: 10px 0 -12px; object-fit: contain; object-position: bottom; animation: na-llega .8s cubic-bezier(.2,.8,.2,1); }
-.na-panel { flex: none; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 28px 24px max(20px, calc(env(safe-area-inset-bottom, 0px) + 4px)); border-radius: 36px 36px 0 0; background: #000; color: #fff; }
-.na h1 { font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
-.na-puntos { display: flex; gap: 16px; margin-top: 20px; }
-.na-puntos i { width: 14px; height: 14px; border-radius: 99px; box-shadow: inset 0 0 0 1.5px #6e6e6e; transition: background-color .15s ease, box-shadow .15s ease, transform .2s cubic-bezier(.2,.8,.2,1); }
-.na-puntos i.na-on { background: #fff; box-shadow: none; transform: scale(1.1); }
-.na-revisa i { animation: na-late 1s ease-in-out infinite; } .na-revisa i:nth-child(2) { animation-delay: .08s; } .na-revisa i:nth-child(3) { animation-delay: .16s; } .na-revisa i:nth-child(4) { animation-delay: .24s; } .na-revisa i:nth-child(5) { animation-delay: .32s; } .na-revisa i:nth-child(6) { animation-delay: .4s; }
-.na-mal { animation: na-no .36s ease; }
-.na-error { min-height: 20px; max-width: 320px; margin: 10px 0 4px; text-align: center; font-size: 15px; line-height: 20px; font-weight: 500; color: #ff9aa4; }
-.na-teclas { display: grid; grid-template-columns: repeat(3, minmax(0, 104px)); justify-content: center; width: 100%; gap: 2px 14px; }
-.na-teclas button { display: flex; align-items: center; justify-content: center; height: 68px; border-radius: 24px; background: transparent; color: #fff; font: inherit; font-size: 31px; font-weight: 500; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform .15s cubic-bezier(.2,.8,.2,1), background-color .15s ease, opacity .15s ease; }
-.na-teclas button:active:not(:disabled) { transform: scale(.94); background: #2b2b2b; } .na-teclas button[aria-label]:disabled { opacity: .3; }
-.na button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
-@media (hover: hover) { .na-teclas button:hover:not(:disabled) { background: #1c1c1c; } }
-@media (max-height: 700px) { .na-panel { padding-top: 20px; } .na-puntos { margin-top: 14px; } .na-error { margin: 6px 0 2px; } .na-teclas button { height: 56px; font-size: 27px; } .na-logo { width: 124px; } }
-@media (max-height: 500px) { .na-silla { display: none; } .na-escena { flex: none; padding: 14px; } .na-panel { flex: 1; overflow-y: auto; } }
-@media (min-width: 900px) {
-  .na { flex-direction: row; padding: 14px; gap: 14px; } .na-escena { justify-content: center; padding: 4vh 0 0; } .na-logo { width: 220px; } .na-silla { flex: 0 1 620px; max-width: 620px; margin: 3vh 0 0; }
-  .na-panel { justify-content: center; width: min(44%, 520px); border-radius: 32px; } .na h1 { font-size: 24px; line-height: 30px; } .na-puntos { gap: 18px; margin-top: 26px; } .na-error { margin: 18px 0 14px; } .na-teclas { gap: 8px 18px; } .na-teclas button { height: 76px; }
-}
-.na-carga { align-items: center; justify-content: center; background: #fff; } .na-carga .na-logo { width: 168px; }
+/* Entrada: solo el PIN y el teclado, sobre blanco. Y la espera mientras cargan los datos. */
+.na { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; overflow-y: auto; background: #fff; color: #000; border-top: env(safe-area-inset-top, 0) solid #000; padding: 30px 28px max(18px, env(safe-area-inset-bottom, 0px)); font-family: Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 22px; letter-spacing: 0; -webkit-tap-highlight-color: transparent; }
+.na-logo { flex: none; display: block; width: 92px; height: auto; }
+.na-pin { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 28px 0 20px; }
+.na h1 { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.025em; }
+.na-puntos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 24px; }
+.na-puntos i { display: flex; align-items: center; justify-content: center; height: 58px; border-radius: 14px; background: #f3f3f3; transition: background-color .15s ease, box-shadow .15s ease; }
+.na-puntos i::after { content: ''; width: 12px; height: 12px; border-radius: 99px; background: #000; transform: scale(0); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+.na-puntos i.na-on::after { transform: none; } .na-puntos i.na-va { background: #fff; box-shadow: inset 0 0 0 2px #000; }
+.na-revisa i::after { animation: na-late 1s ease-in-out infinite; }
+.na-mal { animation: na-no .36s ease; } .na-mal i.na-va { box-shadow: inset 0 0 0 2px #c81e3a; }
+.na-error { min-height: 40px; margin-top: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: #b3102a; }
+.na-teclas { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; }
+.na-teclas button { display: flex; align-items: center; justify-content: center; height: 72px; border-radius: 20px; background: transparent; font: inherit; font-size: 30px; font-weight: 500; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background-color .15s ease, opacity .15s ease; }
+.na-teclas button:active:not(:disabled) { background: #ececec; } .na-teclas button[aria-label]:disabled { opacity: .25; }
+.na button:focus-visible { outline: 2px solid #000; outline-offset: -4px; }
+@media (hover: hover) { .na-teclas button:hover:not(:disabled) { background: #f3f3f3; } }
+@media (max-height: 700px) { .na { padding-top: 22px; } .na-pin { padding: 18px 0 8px; } .na h1 { font-size: 26px; line-height: 32px; } .na-puntos { margin-top: 18px; } .na-puntos i { height: 50px; } .na-error { min-height: 22px; margin-top: 8px; } .na-teclas button { height: 58px; font-size: 27px; } }
+/* En pantallas grandes todo queda junto y al centro. */
+@media (min-width: 620px) { .na { align-items: center; justify-content: center; } .na > * { width: 372px; } .na .na-logo { width: 108px; margin-right: 264px; } .na-pin { flex: none; padding: 40px 0 16px; } }
+.na-carga { align-items: center; justify-content: center; } .na-carga .na-logo { width: 148px; margin: 0; }
 .na-carga span { display: block; width: 120px; height: 4px; margin-top: 34px; border-radius: 9px; background: #ececec; overflow: hidden; }
 .na-carga i { display: block; width: 45%; height: 100%; border-radius: 9px; background: #000; animation: na-pasa 1.1s ease-in-out infinite; }
-@media (min-width: 900px) { .na-carga { flex-direction: column; } }
-@media (prefers-reduced-motion: reduce) { .na-silla { animation: none; } }
-@keyframes na-llega { from { transform: translateY(16px) scale(.97); opacity: 0; } }
-@keyframes na-late { 50% { opacity: .35; } }
+@keyframes na-late { 50% { opacity: .3; } }
 @keyframes na-no { 20% { transform: translateX(-9px); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } 88% { transform: translateX(3px); } }
 @keyframes na-pasa { from { transform: translateX(-110%); } to { transform: translateX(230%); } }

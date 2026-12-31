@@ -1,7 +1,7 @@
 // Reglas del diseño nuevo, sin React ni red, para poder probarlas.
 import type { CitaAdmin, DailyRecord, Expense, RetardoBarbero, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
-import { calculateFinancialSummary, getServicePrice, type FinancialSummary } from '../utils/calculations'
+import { calculateFinancialSummary, calculateTicketTotal, getServicePrice, type FinancialSummary } from '../utils/calculations'
 import { barbero, fasesDelDia } from '../utils/equipo'
 import { getExpenseDisplayName } from '../utils/expenseDisplay'
 import { horaDoce } from '../utils/fechas'
@@ -232,25 +232,47 @@ export const registrosDe = (records: Record<string, DailyRecord>, retardos: Reta
   }
 }
 
-export interface Barra { etiqueta: string; valor: number; a: string; b: string }
-/** Por día hasta 10 días, por semana hasta diez semanas y por mes de ahí en adelante. */
-export const barrasDe = (dias: DiaRegistro[], a: string, b: string): { titulo: string; barras: Barra[] } => {
+export interface Barra { etiqueta: string; texto: string; valor: number; tickets: number }
+const HORA_24 = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', hourCycle: 'h23' })
+/** Un día, por hora; hasta mes y medio, por día; hasta medio año, por semana; y de ahí en adelante, por mes. */
+export const barrasDe = (r: Pick<Registros, 'dias' | 'tickets'>, a: string, b: string): { titulo: string; barras: Barra[] } => {
+  if (a === b) {
+    const de = r.tickets.map((t) => {
+      const ms = [t.appointmentStart, t.timestamp].map((x) => Date.parse(x || '')).find(Number.isFinite)
+      return { h: ms === undefined ? 12 : Number(HORA_24.format(ms)), valor: calculateTicketTotal(t, a) }
+    })
+    if (!de.length) return { titulo: 'Ventas por hora', barras: [] }
+    const ini = Math.min(...de.map((x) => x.h))
+    const cuantas = Math.max(...de.map((x) => x.h)) - ini + 1
+    const cada = cuantas <= 6 ? 1 : cuantas <= 12 ? 2 : 3
+    return {
+      titulo: 'Ventas por hora',
+      barras: Array.from({ length: cuantas }, (_, i) => {
+        const suyos = de.filter((x) => x.h === ini + i)
+        return { etiqueta: i % cada ? '' : horaDoce(`${ini + i}:00`).replace(':00', ''), texto: `${horaDoce(`${ini + i}:00`)} a ${horaDoce(`${ini + i + 1}:00`)}`, valor: suyos.reduce((n, x) => n + x.valor, 0), tickets: suyos.length }
+      }),
+    }
+  }
   const total = Math.round((fecha(b).getTime() - fecha(a).getTime()) / 86_400_000) + 1
+  const modo = total <= 45 ? 'día' : total <= 190 ? 'semana' : 'mes'
+  const inicio = (k: string) => { const x = modo === 'día' ? k : modo === 'mes' ? `${k.slice(0, 7)}-01` : lunesDe(k); return x < a ? a : x }
   const barras = new Map<string, Barra>()
-  const modo = total <= 10 ? 'día' : total <= 70 ? 'semana' : 'mes'
-  const tramo = (k: string): [string, string, string] => {
-    if (modo === 'día') return [k, k, abreviado(k)]
-    if (modo === 'mes') return [`${k.slice(0, 7)}-01`, finDeMes(k.slice(0, 7)), MESES[partes(k)[1] - 1].slice(0, 3)]
-    const l = lunesDe(k)
-    const ini = l < a ? a : l
-    const fin = masDias(l, 6) > b ? b : masDias(l, 6)
-    return [ini, fin, `${partes(ini)[2]}-${partes(fin)[2]}`]
+  let mes = ''
+  for (let k = a, i = 0; k <= b; k = masDias(k, 1)) {
+    const ini = inicio(k)
+    if (barras.has(ini)) continue
+    const nuevo = ini.slice(0, 7) !== mes
+    mes = ini.slice(0, 7)
+    const fin = masDias(lunesDe(ini), 6)
+    barras.set(ini, {
+      // Con muchas barras solo se rotulan algunas: cada siete días, o la primera semana de cada mes.
+      etiqueta: modo === 'día' ? (total <= 10 ? abreviado(ini) : i % 7 ? '' : String(partes(ini)[2])) : modo === 'semana' && !nuevo ? '' : MESES[partes(ini)[1] - 1].slice(0, 3),
+      texto: modo === 'día' ? completa(ini) : modo === 'mes' ? mesLargo(mes) : `${textoRango(ini, fin > b ? b : fin)} de ${(fin > b ? b : fin).slice(0, 4)}`,
+      valor: 0, tickets: 0,
+    })
+    i += 1
   }
-  for (let k = a; k <= b; k = masDias(k, 1)) {
-    const [ini, fin, etiqueta] = tramo(k)
-    if (!barras.has(ini)) barras.set(ini, { etiqueta, valor: 0, a: ini, b: fin })
-  }
-  for (const d of dias) { const x = barras.get(tramo(d.fecha)[0]); if (x) x.valor += d.ventas }
+  for (const d of r.dias) { const x = barras.get(inicio(d.fecha)); if (x) { x.valor += d.ventas; x.tickets += d.tickets } }
   return { titulo: `Ventas por ${modo}`, barras: [...barras.values()] }
 }
 

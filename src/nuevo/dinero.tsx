@@ -5,33 +5,14 @@ import { calculateTicketTotal, type BarberGanancia } from '../utils/calculations
 import { barbero, nombreBarbero } from '../utils/equipo'
 import { Busto, Cabeza, Cargando, Falla, Fila, Img, Par, Pliegue, Redondo, Texto, Vacio, useNav } from './base'
 import { useRango } from './calendario'
+import { Anillo, Grafica } from './grafica'
 import { Dias } from './tiempo'
 import { DetalleGasto, RenglonGasto } from './venta'
-import { PLURAL, SERVICIOS, barrasDe, enOrden, gastosDe, hora, larga, pesos, queSeHizo, registrosDe, textoRango } from './reglas'
+import { PLURAL, SERVICIOS, barrasDe, enOrden, gastosDe, hora, larga, pesos, queSeHizo, registrosDe } from './reglas'
 
 const TONOS = ['#000', '#777', '#b4b4b4', '#4d4d4d', '#949494']
 const TONO_GERENTE = '#1f7a45'
 const TONO_UMBRA = '#e4e4e4'
-/** El dinero del día en un anillo: lo de cada barbero y lo de UMBRA. */
-const Anillo: React.FC<{ partes: Array<{ id: string; valor: number; tono: string }>; children: React.ReactNode }> = ({ partes, children }) => {
-  const total = partes.reduce((n, x) => n + Math.max(0, x.valor), 0)
-  const hueco = partes.filter((x) => x.valor > 0).length > 1 ? 1.1 : 0
-  let va = 0
-  return (
-    <div className="nv-anillo">
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        <circle cx="100" cy="100" r="88" fill="none" stroke="#f0f0f0" strokeWidth="18" />
-        {total > 0 && partes.filter((x) => x.valor > 0).map((x) => {
-          const parte = (x.valor / total) * 100
-          const inicio = va
-          va += parte
-          return <circle key={x.id} cx="100" cy="100" r="88" fill="none" stroke={x.tono} strokeWidth="18" pathLength={100} strokeDasharray={`${Math.max(.6, parte - hueco)} 100`} strokeDashoffset={-(inicio + hueco / 2)} transform="rotate(-90 100 100)" />
-        })}
-      </svg>
-      <div>{children}</div>
-    </div>
-  )
-}
 /** Lo que se le entrega a cada barbero, hoy o cualquier otro día. */
 export const Caja: React.FC = () => {
   const { records, retardos, currentDate: hoy } = usePos()
@@ -51,7 +32,10 @@ export const Caja: React.FC = () => {
         {/* Sin los retardos el pago saldría de más: mejor esperar a tenerlos. */}
         {!retardos ? <Cargando filas={4} /> : barberos.length ? (
           <>
-            <Anillo partes={[...barberos.map((x) => ({ id: x.barber, valor: x.netEarnings, tono: tonos[x.barber] })), { id: 'UMBRA', valor: s.managerGrossUtility, tono: TONO_UMBRA }]}>
+            <Anillo key={dia} partes={[
+              ...barberos.map((x) => ({ id: x.barber, nombre: nombreBarbero(x.barber), nota: 'Se le entrega', valor: x.netEarnings, tono: tonos[x.barber] })),
+              { id: 'UMBRA', nombre: 'UMBRA', nota: 'De este día', valor: s.managerGrossUtility, tono: TONO_UMBRA },
+            ]}>
               <p>Por repartir</p><b style={{ '--n': monto.length } as React.CSSProperties}>{monto}</b><small><i style={{ background: TONO_UMBRA }} />UMBRA <strong>{pesos(s.managerGrossUtility)}</strong></small>
             </Anillo>
             <div className="nv-reparte">
@@ -122,8 +106,7 @@ export const Dashboard: React.FC = () => {
   const r = useMemo(() => registrosDe(records, retardos || [], a, b), [records, retardos, a, b])
   const gastos = useMemo(() => gastosDe(records, a, b).flatMap((m) => m.lista), [records, a, b])
   const s = r.resumen
-  const { titulo, barras } = useMemo(() => barrasDe(r.dias, a, b), [r, a, b])
-  const tope = Math.max(1, ...barras.map((x) => x.valor))
+  const { titulo, barras } = useMemo(() => barrasDe(r, a, b), [r, a, b])
   const dias = [...r.dias].reverse().filter((d) => d.tickets || d.ventas || d.gastos)
   const barberos = enOrden(Object.values(s.barbers), (x) => x.barber)
   const deServicios = barberos.reduce((n, x) => n + x.umbraGenerated, 0)
@@ -142,10 +125,7 @@ export const Dashboard: React.FC = () => {
             <Par fuerte a="Utilidad neta" b={pesos(s.ownerUtility)} />
           </Pliegue>
           <Pliegue n="dashboard" titulo="Ventas" valor={pesos(s.totalIncome)}>
-            <h3>{titulo}</h3>
-            <div className="nv-barras" role="img" aria-label={barras.map((x) => `${x.etiqueta}: ${pesos(x.valor)}`).join(', ')}>
-              {barras.map((x, i) => <div key={x.a} title={`${textoRango(x.a, x.b)}: ${pesos(x.valor)}`}><i style={{ height: Math.max(4, Math.round((x.valor / tope) * 112)) }} className={i === barras.length - 1 ? 'nv-on' : ''} /><span>{x.etiqueta}</span></div>)}
-            </div>
+            <Grafica key={`${a} ${b}`} titulo={titulo} barras={barras} />
             <Par a="Servicios" b={pesos(s.serviceRevenue)} />
             <Par a="Productos" b={pesos(s.productRevenue)} />
             <Par a="Propinas" b={pesos(s.tips)} />

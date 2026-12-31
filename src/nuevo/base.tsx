@@ -138,7 +138,7 @@ export const Img: React.FC<{ n: string; l: number; clase?: string }> = ({ n, l, 
   <img src={imagen(n)} alt="" width={l} height={l} draggable={false} className={`nv-img ${clase}`} style={{ width: l, height: l }} />
 )
 
-/** El nombre de la barbería, centrado y a su tamaño. */
+/** El nombre de la barbería: en el menú del celular y arriba de la barra en computadora. */
 export const Logo: React.FC = () => <img src={imagen('logo')} alt="UMBRA Barbería" width={400} height={110} draggable={false} className="nv-logo" />
 
 // ---------- piezas ----------

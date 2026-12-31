@@ -161,7 +161,7 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-rango { margin: 12px 0 16px; text-align: center; }
 
 /* inicio */
-.nv-logo { display: block; width: 124px; height: auto; } .nv-inicio .nv-logo { flex: none; margin: 0 auto 12px; }
+.nv-logo { display: block; width: 124px; height: auto; } .nv-titulo .nv-logo { flex: none; width: 88px; margin-right: 4px; }
 .nv-inicio > main { display: flex; flex-direction: column; padding: 22px 20px var(--barra); }
 .nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 10px 4px 20px; }
 .nv-ini-c { display: flex; align-items: flex-start; gap: 12px; }
@@ -234,10 +234,15 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-cuentas > div { display: flex; flex-direction: column; align-items: center; padding: 10px 0 12px; border-radius: 20px; background: #f5f5f5; }
 .nv-cuentas img { mix-blend-mode: multiply; } .nv-cuentas b { margin-top: 2px; font-size: 22px; line-height: 27px; letter-spacing: -.02em; } .nv-cuentas span { font-size: 13px; line-height: 17px; color: var(--gri); }
 .nv-cero { opacity: .4; }
-.nv-barras { display: flex; align-items: flex-end; gap: 10px; height: 146px; margin-top: 4px; }
-.nv-barras > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.nv-barras i { width: 100%; max-width: 44px; border-radius: 10px; background: #d2d2d2; transform-origin: bottom; animation: nv-crece .6s var(--cur); } .nv-barras i.nv-on { background: #000; }
-.nv-barras span { font-size: 12px; line-height: 17px; color: var(--gri); white-space: nowrap; }
+/* La gráfica se recorre de lado con el dedo; hacia arriba y abajo, la pantalla se desplaza. */
+.nv-grafica { padding-top: 2px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.nv-grafica > p { font-size: 14px; line-height: 19px; color: var(--gri); }
+.nv-grafica > p + div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 1px; } .nv-grafica > p + div b { font-size: 26px; line-height: 32px; letter-spacing: -.03em; } .nv-grafica > p + div span { font-size: 14px; line-height: 19px; color: var(--gri); }
+.nv-barras { display: flex; align-items: flex-end; height: 164px; margin: 0 -5px; padding-top: 14px; touch-action: pan-y; cursor: pointer; border-radius: 12px; }
+.nv-barras > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 5px; }
+.nv-barras i { width: 100%; max-width: 44px; border-radius: 10px; background: #d6d6d6; transform-origin: bottom; animation: nv-crece .5s var(--cur); transition: background-color .12s ease; } .nv-barras .nv-on i { background: #000; }
+.nv-barras span { height: 17px; font-size: 12px; line-height: 17px; color: var(--gri); white-space: nowrap; } .nv-barras .nv-on span { color: #000; font-weight: 600; }
+.nv-muchas { margin: 0 -2px; } .nv-muchas > div { padding: 0 1.5px; } .nv-muchas i { border-radius: 4px; } .nv-muchas span { width: 0; display: flex; justify-content: center; }
 
 /* retardos */
 .nv-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

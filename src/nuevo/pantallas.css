@@ -33,7 +33,7 @@
 .nv-atajos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
 .nv-atajos > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 72px; border-radius: 22px; background: #fff; box-shadow: var(--som); font-size: 14px; line-height: 18px; font-weight: 600; transition: transform .2s var(--cur), background-color .2s ease; } .nv-atajos > :active { transform: scale(.97); }
 /* caja */
-.nv-anillo { position: relative; width: min(194px, 52vw); margin: 2px auto 10px; } .nv-anillo svg { display: block; width: 100%; } .nv-anillo circle + circle { animation: nv-velo .5s ease backwards; }
+.nv-anillo { position: relative; width: min(194px, 52vw); margin: 2px auto 10px; } .nv-anillo svg { display: block; width: 100%; } .nv-anillo circle + circle { animation: nv-velo .5s ease backwards; } .nv-anillo circle { transition: opacity .15s ease, stroke-width .15s ease; } .nv-marcado circle + circle:not(.nv-on) { opacity: .3; }
 .nv-anillo > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; } .nv-anillo p { font-size: 15px; line-height: 20px; color: var(--gri); }
 .nv-anillo b { font-size: min(38px, 226px / var(--n, 6)); line-height: 43px; letter-spacing: -.04em; } .nv-anillo small { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; color: var(--gri); } .nv-anillo small i { width: 9px; height: 9px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); } .nv-anillo strong { font-weight: 600; color: #000; }
 .nv-reparte > article { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; padding: 11px 2px 12px; } .nv-reparte > article + article { border-top: 1px solid var(--lin); }
@@ -46,7 +46,7 @@
 .nv-pliegues { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .nv-pliegue { border-radius: 22px; background: #fff; box-shadow: var(--som); } .nv-pliegue > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; padding: 8px 18px 8px 14px; border-radius: 22px; text-align: left; } .nv-pliegue > button > span { flex: 1; min-width: 0; font-weight: 500; } .nv-pliegue > button > b { font-size: 17px; }
 .nv-pliegue > button .nv-icono { transform: rotate(90deg); transition: transform .25s var(--cur); } .nv-abierto > button .nv-icono { transform: rotate(-90deg); }
-.nv-pliegue > div { padding: 0 18px 12px; animation: nv-sube .28s var(--cur); } .nv-pliegue > div > .nv-par, .nv-pliegue > div > .nv-fila, .nv-pliegue > div > .nv-gasto { border-top: 1px solid var(--lin); } .nv-pliegue .nv-par { min-height: 48px; } .nv-pliegue h3 { padding-top: 4px; font-size: 14px; line-height: 19px; font-weight: 500; letter-spacing: 0; color: var(--gri); } .nv-pliegue .nv-barras { margin-bottom: 14px; } .nv-pliegue .nv-cuentas { margin: 2px 0 6px; }
+.nv-pliegue > div { padding: 0 18px 12px; animation: nv-sube .28s var(--cur); } .nv-pliegue > div > .nv-par, .nv-pliegue > div > .nv-fila, .nv-pliegue > div > .nv-gasto { border-top: 1px solid var(--lin); } .nv-pliegue .nv-par { min-height: 48px; } .nv-pliegue h3 { padding-top: 4px; font-size: 14px; line-height: 19px; font-weight: 500; letter-spacing: 0; color: var(--gri); } .nv-pliegue .nv-grafica { margin-bottom: 14px; } .nv-pliegue .nv-cuentas { margin: 2px 0 6px; }
 .nv-dia-c2 { align-items: center; margin-bottom: 14px; }
 
 /* gastos */
@@ -112,7 +112,6 @@
 .nv-doble { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 6fr); gap: 14px; padding: 14px; } .nv-con-panel .nv-doble { padding-right: 14px; }
 .nv-caja { position: relative; overflow: hidden; border-radius: 28px; background: #fff; box-shadow: var(--som); }
 .nv-caja .nv-titulo { min-height: 88px; padding: 24px 24px 8px 28px; } .nv-caja .nv-titulo h2 { flex: 1; font-size: 24px; line-height: 30px; } .nv-medio .nv-caja .nv-aire { padding: 4px 24px 24px; } .nv-caja .nv-inicio > main { padding: 26px 28px 28px; } .nv-caja .nv-silla img { max-height: 460px; } .nv-caja .nv-dos { grid-template-columns: minmax(0, 1fr); } .nv-caja .nv-dos > :first-child { display: none; } .nv-caja .nv-ficha { flex-direction: row; align-items: center; gap: 14px; } .nv-medio .nv-caja .nv-titulo .nv-redondo { background: var(--cam); }
-.nv-pc .nv-inicio .nv-logo { display: none; }
 .nv-pc .nv-velo { justify-content: center; } .nv-pc .nv-hoja { width: 440px; max-height: 88dvh; padding-bottom: 24px; border-radius: 30px; animation-name: nv-sube; }
 .nv-pc .nv-aviso { bottom: 40px; }
 .nv-mes-t { padding: 18px 16px 14px; }

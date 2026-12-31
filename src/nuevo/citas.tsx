@@ -7,7 +7,7 @@ import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
 import { nombreBarbero } from '../utils/equipo'
 import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
-  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Logo, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
+  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
 } from './base'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
@@ -30,7 +30,6 @@ export const Inicio: React.FC = () => {
   return (
     <div className="nv-pan nv-inicio">
       <main>
-        <Logo />
         <section>
           {!datos && !error ? <Cargando filas={2} /> : actual ? (
             <>

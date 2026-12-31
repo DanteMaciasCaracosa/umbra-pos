@@ -57,7 +57,7 @@ const Menu: React.FC = () => {
   const { texto } = useAvisoChats()
   return (
     <div className="nv-pan">
-      <header className="nv-titulo"><h1>Menú</h1></header>
+      <header className="nv-titulo"><h1>Menú</h1><Logo /></header>
       <main className="nv-con-nav">
         <div className="nv-fichas">{(Object.keys(SECCIONES) as Seccion[]).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}><Img n={SECCIONES[x][1]} l={54} /><b>{SECCIONES[x][0]}</b>{x === 'chats' && texto && <small>{texto}</small>}</button>)}</div>
       </main>
