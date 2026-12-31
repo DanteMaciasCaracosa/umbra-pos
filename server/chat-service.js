@@ -71,6 +71,7 @@ export const ATTENTION_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_ATTENTION_PAGES = 5
 const MAX_WINDOW_LOOKBACK_PAGES = 3
 const MAX_SUMMARY_PAGES = 10 // alcanza para los siete días en que un aviso sigue vigente
+const VISIT_MS = 60 * 60 * 1000
 const MAX_MESSAGE_LENGTH = 4000
 const NO_ATTENTION = Object.freeze({ needsAttention: false, reason: null, label: null, since: null })
 
@@ -241,6 +242,30 @@ export function createChatService({
       return eligible ? [{ ...cita, ventanaHasta: eligible.ventana.hasta }] : []
     })
   }
+
+  // Quien pidió un asesor o avisó de su cita y después vino, ya fue atendido en persona. Teléfono → hora de su última visita.
+  async function recentVisits(keys) {
+    const unique = [...new Set(keys.filter(Boolean))]
+    if (!unique.length) return new Map()
+    try {
+      const result = await clientesPool.query(
+        `SELECT cliente_telefono, max(inicio) AS inicio
+         FROM citas
+         WHERE status_cita='finalizada' AND inicio >= $1 AND inicio <= $2
+           AND right(regexp_replace(cliente_telefono, '\\D', '', 'g'), 10)=ANY($3::text[])
+         GROUP BY cliente_telefono`,
+        [new Date(now() - ATTENTION_LOOKBACK_MS), new Date(now()), unique],
+      )
+      return new Map(result.rows.map((row) => [phoneKey(row.cliente_telefono), new Date(row.inicio).getTime()]))
+    } catch (error) {
+      logger.error('No se pudo revisar si el cliente ya vino:', error?.code || 'error')
+      return new Map()
+    }
+  }
+  const afterVisit = (attention, visitMs) => (
+    attention.needsAttention && ['asesor', 'aviso'].includes(attention.reason)
+      && Number.isFinite(visitMs) && visitMs + VISIT_MS > Date.parse(attention.since || 0) ? NO_ATTENTION : attention
+  )
 
   async function activeAppointmentKeysToday(candidates) {
     const keys = [...new Set(candidates
@@ -823,6 +848,10 @@ export function createChatService({
     let attention = NO_ATTENTION
     try {
       attention = await attentionFor(conversation, { appointmentToday: role === 'gerente', latest })
+      if (role !== 'gerente' && attention.needsAttention) {
+        const key = phoneKey(conversationPhone(conversation) || cliente?.telefono)
+        attention = afterVisit(attention, (await recentVisits([key])).get(key))
+      }
     } catch (error) {
       logger.error('No se pudo calcular la atención del chat:', error?.code || 'error')
     }
@@ -1257,6 +1286,12 @@ export function createChatService({
       }
     })
 
+    if (!manager) {
+      const keyOf = (item) => phoneKey(item.telefono)
+      const visits = await recentVisits(baseItems.filter((item) => item.attention.needsAttention).map(keyOf))
+      for (const item of baseItems) item.attention = afterVisit(item.attention, visits.get(keyOf(item)))
+    }
+
     const ids = baseItems.map((item) => item.conversationId)
     const [readCursors, attended] = await Promise.all([
       readStatesFor(ids, role),
@@ -1313,8 +1348,10 @@ export function createChatService({
         label: attention.label,
         since: attention.since,
       }))
+      const visits = await recentVisits(pending.map((item) => item.telefonoKey))
       const attended = await attendedStatesFor(pending.map((item) => item.conversationId))
       const active = pending.filter((item) => {
+        if (!afterVisit({ ...item, needsAttention: true }, visits.get(item.telefonoKey)).needsAttention) return false
         const marked = attended.get(item.conversationId)
         if (!marked || marked.deshecha_en) return true
         return Date.parse(marked.atendida_en || '') < Date.parse(item.since || '')

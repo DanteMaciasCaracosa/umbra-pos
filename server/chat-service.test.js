@@ -734,10 +734,12 @@ function busyChatwoot(total = 30, { delay = 0 } = {}) {
   }
   const reads = new Map()
   const marks = new Map()
+  const visitas = new Map() // conversación → hora de su última visita
   const clientesPool = { async query(sql, params) {
     if (/FROM usuarios_chatbot/.test(sql)) {
       return { rows: [].concat(params[0]).map((key) => ({ telefono: `+521${key}`, nombre: `Cliente ${Number(key.slice(-5))}`, id_chatwoot: String(Number(key.slice(-5))) })) }
     }
+    if (/max\(inicio\)/.test(sql)) return { rows: params[2].filter((key) => visitas.has(Number(key.slice(-5)))).map((key) => ({ cliente_telefono: `+521${key}`, inicio: new Date(visitas.get(Number(key.slice(-5)))) })) }
     return { rows: [] }
   } }
   const pool = { async query(sql, params) {
@@ -750,7 +752,7 @@ function busyChatwoot(total = 30, { delay = 0 } = {}) {
   } }
   const chat = createChatService({ chatwoot, clientesPool, pool, inboxId: 14, now: () => clock.t, logger: { error() {} } })
   const reset = () => { for (const key of Object.keys(counts)) counts[key] = 0 }
-  return { chat, chatwoot, clock, counts, say, phone, reset, conversations, wait: (ms) => { clock.t += ms } }
+  return { chat, chatwoot, clock, counts, say, phone, reset, conversations, visitas, wait: (ms) => { clock.t += ms } }
 }
 
 test('la bandeja no vuelve a pedir los mensajes de conversaciones sin actividad', async () => {
@@ -819,6 +821,19 @@ test('quien pide atención aparece aunque haya quedado varias páginas atrás, y
   await w.chat.markConversationAttended(140, { role: 'admin' })
   assert.deepEqual(await piden(), [], 'al marcarla como atendida desaparece')
   assert.equal((await w.chat.attentionSummary()).count, 0)
+})
+
+test('quien pidió un asesor y después vino ya no cuenta; quien vino antes de pedirlo, sí', async () => {
+  const w = busyChatwoot()
+  const pidio = T0 - 5 * 60 * 60 * 1000
+  for (const id of [4, 5, 6]) w.say(id, 'cliente', 'quiero hablar con un asesor', pidio)
+  w.visitas.set(4, pidio + 2 * 60 * 1000) // iba llegando a su cita
+  w.visitas.set(5, pidio - 24 * 60 * 60 * 1000)
+  const piden = (await w.chat.inbox({ role: 'admin', filter: 'por-atender' })).items.map((item) => item.conversationId).sort()
+  assert.deepEqual(piden, [5, 6])
+  assert.deepEqual((await w.chat.attentionSummary()).items.map((item) => item.conversationId).sort(), [5, 6])
+  assert.equal((await w.chat.getChat(w.phone(4), { role: 'admin' })).attention.needsAttention, false)
+  assert.equal((await w.chat.getChat(w.phone(6), { role: 'admin' })).attention.needsAttention, true)
 })
 
 test('leer un chat y marcarlo como atendido se refleja en la siguiente consulta, sin esperar a Chatwoot', async () => {

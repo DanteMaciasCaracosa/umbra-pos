@@ -66,6 +66,15 @@ function messageKind(message) {
   return 'unknown'
 }
 
+// Una persona que contesta desde Chatwoot sale con el nombre de la barbería, igual que el bot; pero todo lo que manda el bot lleva
+// su marca. Sin la marca, lo escribió alguien del equipo.
+function writtenByHand(message) {
+  if (messageKind(message) !== 'outgoing') return false
+  const attrs = asRecord(message?.content_attributes)
+  if (attrs.umbra_bot === true || attrs.umbra_staging === true) return false
+  return String(asRecord(message?.sender).type || message?.sender_type || '').toLowerCase() === 'user'
+}
+
 // Quién escribió el mensaje: cliente, bot, equipo (humano) o sistema.
 export function classifyAuthor(message) {
   const kind = messageKind(message)
@@ -165,6 +174,7 @@ export function buildConversation(messages, posReplies = new Map()) {
         text: messageText(message),
         at: at === null ? null : new Date(at).toISOString(),
         private: message.private === true,
+        ...(author === 'bot' && writtenByHand(message) ? { manual: true } : {}),
         failed: String(message.status || '').toLowerCase() === 'failed',
         // Confirmación de lectura de WhatsApp (Chatwoot): solo para mensajes que salen hacia el cliente.
         status: author !== 'cliente' && author !== 'sistema' && message.private !== true
@@ -238,15 +248,25 @@ export function botReceiptReason(text) {
   return null
 }
 
+// El cliente ya resolvió solo lo que necesitaba: agendó, cambió o canceló.
+const SOLVED_ALONE = /tu cita ha sido (agendada|modificada|cancelada)|\bcita cancelada\b|citas han sido canceladas/
+
+const isHumanAnswer = (item) => (item.author === 'equipo' || item.manual === true) && !item.private && !item.failed
+
 // Punto rojo: el cliente pidió un asesor o reportó un problema y nadie del
 // equipo le ha respondido después. Se apaga con la primera respuesta humana
-// (no privada y no fallida), venga del POS o de Chatwoot.
+// (no privada y no fallida), venga del POS o de Chatwoot. Si solo pidió un
+// asesor, también cuando después agendó, cambió o canceló por su cuenta.
 export function detectAttention(conversationItems, { appointmentToday = false } = {}) {
   let pending = null
   for (const item of conversationItems) {
     if (item.private) continue
-    if (item.author === 'equipo') {
-      if (!item.failed) pending = null
+    if (item.author === 'equipo' || item.manual) {
+      if (isHumanAnswer(item)) pending = null
+      continue
+    }
+    if (pending?.reason === 'asesor' && item.author === 'bot' && SOLVED_ALONE.test(normalizeText(item.text))) {
+      pending = null
       continue
     }
     let reason = null
@@ -268,7 +288,7 @@ export function detectAttention(conversationItems, { appointmentToday = false } 
     const lastIncoming = conversationItems[lastIncomingIndex]
     const humanAnsweredAfter = lastIncomingIndex >= 0 && conversationItems
       .slice(lastIncomingIndex + 1)
-      .some((item) => item.author === 'equipo' && !item.private && !item.failed)
+      .some(isHumanAnswer)
     if (lastIncoming && !humanAnsweredAfter && isAppointmentNoticeText(lastIncoming.text)) {
       return {
         needsAttention: true,

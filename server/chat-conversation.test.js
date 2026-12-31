@@ -171,6 +171,30 @@ test('el punto rojo se apaga cuando alguien del equipo responde', () => {
   assert.equal(again.since, new Date(at(30) * 1000).toISOString())
 })
 
+test('una respuesta escrita en Chatwoot con el nombre de la barbería también cuenta; la del bot, no', () => {
+  const base = [customer(1, '🎧 Hablar con asesor', 0), bot(2, '✅ Recibimos tu solicitud. Un asesor te atenderá lo antes posible.', 0)]
+  const barberia = (id, content, minutes, extra = {}) => bot(id, content, minutes, { content_attributes: {}, sender: { id: 1, name: 'UMBRA Barbería', type: 'user' }, ...extra })
+  const pide = (...mas) => detectAttention(buildConversation([...base, ...mas])).needsAttention
+  assert.equal(pide(barberia(3, 'Hola Yael, por ahora no ofrecemos ese servicio.', 9)), false)
+  assert.equal(pide(barberia(3, 'Hola Yael', 9, { status: 'failed' })), true)
+  assert.equal(pide(barberia(3, 'Tenemos estos horarios', 9, { content_attributes: { umbra_bot: true } })), true)
+})
+
+test('quien pidió un asesor y después agendó, cambió o canceló por su cuenta ya no lo necesita; una queja sí espera respuesta', () => {
+  const pidio = [customer(1, '🎧 Hablar con asesor', 0), bot(2, '✅ Recibimos tu solicitud. Un asesor te atenderá lo antes posible.', 0)]
+  const pide = (...mas) => detectAttention(buildConversation([...pidio, ...mas]))
+  for (const texto of ['✅ *¡Listo, tu cita ha sido agendada!* 👤 *Nombre:* Alan', '🚫 *¡Cita cancelada!* 📆 *Fecha:* Miércoles', '✅ *Tu cita ha sido cancelada exitosamente.*', '✅ *Tu cita ha sido modificada exitosamente*']) {
+    assert.equal(pide(bot(3, texto, 20)).needsAttention, false, texto)
+  }
+  for (const texto of ['✅ *¡Asistencia confirmada!*', '📅 *Confirma tu cita* Estás por agendar', '⏰ *Esa cita ya pasó:* jueves', 'Opciones: • 📅 Agendar una cita • 🚫 Cancelar cita(s)']) {
+    assert.equal(pide(bot(3, texto, 20)).needsAttention, true, texto)
+  }
+  const otra = pide(bot(3, '✅ *¡Listo, tu cita ha sido agendada!*', 20), customer(4, '🎧 Hablar con asesor', 40))
+  assert.deepEqual([otra.needsAttention, otra.since], [true, new Date(at(40) * 1000).toISOString()])
+  const queja = detectAttention(buildConversation([bot(1, '✅ Recibimos tu queja. Un asesor la revisará.', 0), bot(2, '✅ *¡Listo, tu cita ha sido agendada!*', 20)]))
+  assert.equal(queja.needsAttention, true)
+})
+
 test('pausa aproximada del bot tras un mensaje humano', () => {
   const items = buildConversation([customer(1, 'Hola', 0), agent(2, 'Hola', 1)])
   assert.equal(botPause(items, T0 + 5 * 60 * 1000, 15).active, true)
