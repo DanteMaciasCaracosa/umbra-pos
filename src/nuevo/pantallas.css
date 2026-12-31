@@ -24,6 +24,9 @@
 .nv-cuando > div { padding: 0 16px 0 18px; } .nv-cuando > div + div { border-left: 1px solid #dedede; } .nv-cuando dt { font-size: 14px; line-height: 19px; color: var(--gri); } .nv-cuando dd { margin-top: 1px; font-size: 16px; line-height: 22px; font-weight: 600; }
 .nv-una > p.nv-una-f { margin: 10px 4px 0; font-size: 15px; }
 .nv-una-s { margin: 16px 4px 0; } .nv-una-s p { display: flex; justify-content: space-between; margin-top: 10px; font-weight: 500; }
+.nv-grande { display: flex; justify-content: center; margin: 4px 0 -4px; }
+.nv-grande img { width: min(100%, 46vh, 380px) !important; height: auto !important; aspect-ratio: 1; }
+.nv-grande + .nv-una-s { margin: 8px 4px 16px; }
 .nv-visita { margin-top: 16px; padding: 16px 20px 18px; } .nv-visita > h2 { margin-bottom: 4px; font-size: 18px; line-height: 24px; letter-spacing: -.01em; } .nv-tarjeta.nv-visita > * + * { border-top: 0; }
 .nv-visita .nv-par { min-height: 38px; padding: 5px 0; } .nv-visita .nv-par b { font-weight: 500; } .nv-tarjeta.nv-visita > .nv-par-f { margin: 6px 0 4px; padding-top: 14px; border-top: 1px solid var(--lin); } .nv-visita .nv-par-f b { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
 .nv-visita > p:not(.nv-par) { margin-top: 4px; font-size: 15px; line-height: 21px; color: var(--gri); overflow-wrap: anywhere; }

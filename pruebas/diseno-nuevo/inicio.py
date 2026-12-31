@@ -35,6 +35,17 @@ with sync_playwright() as p:
         ok(boton.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(0, 0, 0)' and c['height'] >= 44 and t['x'] + t['width'] <= c['x'] and t['height'] < 50, f'{n}botón negro junto al título, en un renglón {c} {t}')
         foto(g, ('pc_' if pc else 'm_') + '50_inicio')
         if not pc:
+            # dentro de la cita de quien está sentado se ve en grande; en la de quien no, no
+            def abre_cita(quien):
+                fila(quien).scroll_into_view_if_needed(); fila(quien).click(); g.wait_for_timeout(900)
+            def cierra_cita():
+                g.locator('.nv-capa').get_by_role('button', name='Regresar').first.click(); g.wait_for_timeout(600)
+            for quien, cual in (('Marco Díaz', DOS), ('Óscar León', DUDA), ('Diego Cruz', None), ('Jorge Lima', None)):
+                abre_cita(quien); x = g.locator('.nv-capa .nv-grande')
+                if cual:
+                    c = x.locator('img').bounding_box(); ok(x.get_attribute('aria-label') == cual and c['width'] >= 300 and x.locator('img').evaluate('i=>i.complete&&i.naturalWidth>300'), f'{quien} sentado en grande {c}'); foto(g, 'm_53_cita_' + quien.split()[0])
+                else: ok(x.count() == 0, f'{quien} sin persona en grande')
+                cierra_cita()
             # registrar desde la lista: la silla queda sola y en verde
             fila('Marco Díaz').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Guardar').click()
             g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(700)

@@ -133,6 +133,8 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
   const ahora = useAhora()
   const [hoja, setHoja] = useState<'' | 'falta' | 'cancelar' | 'corregir'>('')
   const { datos, error, recarga } = useDatos<CitaAdmin>(`cita:${id}`, async () => conFolio(await getCita(id)))
+  // Qué recordatorio confirmó solo viene en la lista del día, no en la cita suelta.
+  const { datos: deHoy } = useCitas(currentDate)
   const cita = datos || previa
   const tel = cita?.cliente_telefono || ''
   const { datos: perfil } = useDatos(tel ? `cliente:${tel}` : '', () => getCliente(tel), 60_000)
@@ -147,6 +149,9 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
   const nombre = nombreDe(cita)
   const min = minutosDe(cita, ahora)
   const empezo = ahora >= inicio
+  // Dentro de la cita de quien está en la silla, se le ve sentado en grande; en las demás no.
+  const sentado = fecha === currentDate && (e === 'servicio' || e === 'sin-registrar')
+  const silla = sillaDe(e, deHoy?.find((x) => Number(x.id) === id)?.confirmacion ?? cita.confirmacion, min)
   const aviso = attentionForAppointment(id)
   const cambio = () => { void recarga(); refresca('citas:'); refresca('cliente:') }
   const marcarFalta = async () => {
@@ -169,6 +174,8 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
       <main className="nv-aire">
         <section className="nv-una">
           <header><h2>{nombre}</h2><EstadoDe cita={cita} ahora={ahora} /></header>
+          {sentado && <div className="nv-grande" role="img" aria-label={SILLAS[silla]}><Img n={silla} l={360} /></div>}
+          {e === 'servicio' && <div className="nv-una-s"><Barras minutos={min} /><p><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p></div>}
           <p>{visitas}</p>
           <Telefono t={tel} />
           {e === 'proxima' && cita.sin_respuesta_llamadas && <span className="nv-rotulo nv-r-ambar">No contestó la llamada</span>}
@@ -177,7 +184,6 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
             <div><dt>Hora</dt><dd>{hora(cita.inicio)}</dd></div>
           </dl>
           {e === 'proxima' && fecha === currentDate && <p className="nv-una-f">{faltaPara(cita.inicio, ahora)}</p>}
-          {e === 'servicio' && <div className="nv-una-s"><Barras minutos={min} /><p><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p></div>}
         </section>
         {tel && (
           <Atajos>
