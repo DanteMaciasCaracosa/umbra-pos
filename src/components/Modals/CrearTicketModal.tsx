@@ -39,8 +39,7 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
   // Quien ya se fue solo aparece en los tickets donde ya estaba.
   const atienden = calculationDate < ROSTER_CHANGE_DATE ? getBarbersForDate(calculationDate) : fasesDelDia(calculationDate).map((x) => x.id)
   const roster = [...atienden, ...(isEditingTicket ? initialBarbers.filter((x) => !atienden.includes(x)) : [])]
-  // Casi siempre es corte: ya viene elegido y se quita con un toque.
-  const [selectedServices, setSelectedServices] = useState<Record<string, number>>(editingTicket ? {} : { corte: 1 })
+  const [selectedServices, setSelectedServices] = useState<Record<string, number>>({})
   const [selectedBarbers, setSelectedBarbers] = useState<BarberId[]>(initialBarbers)
   const [showBarbers, setShowBarbers] = useState(false)
   const [applyBarbersToDay, setApplyBarbersToDay] = useState(false)
@@ -82,6 +81,11 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
       return newState
     })
   }
+
+  // «Aplicar al resto del día» solo se habilita si lo marcado es distinto de lo que ya viene marcado ese día.
+  const delDia = normalizeBarberSelection(defaultBarbers, calculationDate)
+  const marcados = roster.filter((x) => selectedBarbers.includes(x))
+  const distinto = marcados.length > 0 && (marcados.length !== delDia.length || marcados.some((x) => !delDia.includes(x)))
 
   const items = Object.entries(selectedServices).map(([serviceId, quantity]) => ({
     serviceId,
@@ -134,7 +138,7 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
     setSaving(true)
     setSaveError('')
     try {
-      await onSave(ticket, applyBarbersToDay)
+      await onSave(ticket, applyBarbersToDay && distinto && items.length > 0)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'No se pudo guardar la visita.')
     } finally {
@@ -265,9 +269,9 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
                 <label
                   htmlFor="apply-barbers-to-day"
                   className={`mt-2 flex items-start gap-3 rounded-xl border-2 px-3 py-3 transition-colors ${
-                    items.length === 0
+                    !distinto
                       ? 'cursor-not-allowed border-zinc-100 bg-zinc-50 text-zinc-400'
-                      : applyBarbersToDay
+                      : applyBarbersToDay && distinto
                         ? 'cursor-pointer border-amber-500 bg-amber-50 text-amber-950 shadow-sm'
                         : 'cursor-pointer border-zinc-200 bg-white text-zinc-700 hover:border-amber-400'
                   }`}
@@ -276,15 +280,15 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
                     id="apply-barbers-to-day"
                     name="applyBarberSelectionToDay"
                     type="checkbox"
-                    disabled={items.length === 0}
-                    checked={applyBarbersToDay}
+                    disabled={!distinto}
+                    checked={applyBarbersToDay && distinto}
                     onChange={(event) => setApplyBarbersToDay(event.target.checked)}
                     className="mt-0.5 h-5 w-5 shrink-0 accent-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-bold">
                       Aplicar al resto del día
-                      {applyBarbersToDay && (
+                      {applyBarbersToDay && distinto && (
                         <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
                           Activado
                         </span>

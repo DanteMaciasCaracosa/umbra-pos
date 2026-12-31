@@ -47,7 +47,8 @@ with sync_playwright() as p:
                 else: ok(x.count() == 0, f'{quien} sin persona en grande')
                 cierra_cita()
             # registrar desde la lista: la silla queda sola y en verde
-            fila('Marco Díaz').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Guardar').click()
+            fila('Marco Díaz').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(600)
+            ok(g.get_by_role('button', name='Guardar').is_disabled(), 'sin elegir servicio no se guarda'); g.locator('.nv-capa:not(.nv-tapada) .nv-serv', has_text='Corte').click(); g.get_by_role('button', name='Guardar').click()
             g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(700)
             x = g.locator('.nv-capa').get_by_role('button', name='Regresar')
             if x.count(): x.first.click(); g.wait_for_timeout(700)

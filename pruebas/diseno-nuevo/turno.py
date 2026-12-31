@@ -23,8 +23,10 @@ with sync_playwright() as p:
         g.get_by_role('button', name=__import__('re').compile('^Barberos')).click(); g.wait_for_timeout(600); return g.locator('.nv-hoja')
     marca = lambda quien: g.locator('.nv-hoja').get_by_role('checkbox', name=quien)
     palanca = lambda: g.locator('.nv-hoja').get_by_role('switch')
+    def corte():
+        x = g.locator('.nv-capa:not(.nv-tapada) .nv-serv', has_text='Corte'); ok(x.get_attribute('aria-pressed') == 'false', 'el corte no viene elegido'); x.click()
     def guarda():
-        g.get_by_role('button', name='Guardar').click(); g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(700)
+        corte(); g.get_by_role('button', name='Guardar').click(); g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(700)
         x = g.locator('.nv-capa').get_by_role('button', name='Regresar')
         if x.count(): x.first.click(); g.wait_for_timeout(700)
     fases({'Andrés Vega': 'Fase 1, con Ángel', 'Emilio Rey': 'Fase 2, con David', 'Marco Díaz': 'Fase 3, con Sebastián'}, 'con tres')
@@ -48,7 +50,7 @@ with sync_playwright() as p:
     g.get_by_role('button', name='Nuevo ticket').click(); g.wait_for_timeout(700); hoja()
     ok(marca('Sebastián').get_attribute('aria-checked') == 'false' and palanca().is_disabled(), 'el ticket sin cita también viene así')
     marca('David').click(); marca('Sebastián').click(); ok(palanca().is_enabled(), 'para regresarlos se habilita'); palanca().click()
-    g.locator('.nv-hoja').get_by_role('button', name='Listo').click(); g.wait_for_timeout(500); g.get_by_role('button', name='Guardar').click(); g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(900)
+    g.locator('.nv-hoja').get_by_role('button', name='Listo').click(); g.wait_for_timeout(500); corte(); g.get_by_role('button', name='Guardar').click(); g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(900)
     fases({'Andrés Vega': 'Fase 1, con Ángel', 'Emilio Rey': 'Fase 2, con David'}, 'de regreso tres')
     g.reload(); entra(g); g.locator('.nv-inicio .nv-cita').first.wait_for(); g.wait_for_timeout(900); fases({'Andrés Vega': 'Fase 1, con Ángel', 'Emilio Rey': 'Fase 2, con David'}, 'al volver a entrar')
     ok(not g.errores, str(g.errores)); b.close()

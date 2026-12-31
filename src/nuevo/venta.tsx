@@ -47,8 +47,8 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
     const estaban = ticket ? normalizeBarberSelection(ticket.participatingBarbers, fecha) : []
     return enOrden([...atienden, ...estaban.filter((x) => !atienden.includes(x))], (x) => x)
   }, [fecha, ticket])
-  // Casi siempre es corte: ya viene elegido y se quita con un toque.
-  const [servicios, setServicios] = useState<Record<string, number>>(() => (ticket ? Object.fromEntries(ticket.items.map((x) => [x.serviceId, x.quantity])) : { corte: 1 }))
+  // Un ticket nuevo empieza sin nada elegido.
+  const [servicios, setServicios] = useState<Record<string, number>>(() => (ticket ? Object.fromEntries(ticket.items.map((x) => [x.serviceId, x.quantity])) : {}))
   const [polvo, setPolvo] = useState(() => (ticket ? polvosDe(ticket) : 0))
   const [barberos, setBarberos] = useState<BarberId[]>(() => normalizeBarberSelection(ticket ? ticket.participatingBarbers : records[fecha]?.barberSelectionDefault, fecha))
   const [todoElDia, setTodoElDia] = useState(false)
@@ -164,7 +164,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
               return <button key={x} type="button" role="checkbox" aria-checked={on} onClick={() => setBarberos(on ? barberos.filter((y) => y !== x) : [...barberos, x])}><Busto gerente={barbero(x)?.gerente} l={48} /><b>{nombreBarbero(x)}</b><i>{on && <Icono n="listo" t={16} />}</i></button>
             })}
           </div>
-          <Interruptor on={todoElDia && distinto && items.length > 0} disabled={!items.length || !quien.length || !distinto} cambia={setTodoElDia}>Aplicar al resto del día</Interruptor>
+          <Interruptor on={todoElDia && distinto} disabled={!quien.length || !distinto} cambia={setTodoElDia}>Aplicar al resto del día</Interruptor>
           <Boton disabled={!quien.length} onClick={() => setHoja('')}>Listo</Boton>
         </Hoja>
       )}
