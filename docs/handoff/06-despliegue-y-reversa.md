@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: silla de colores, chats con aviso real, lista de espera nueva (31-dic-2026, 09:50 a 10:16), pantalla y servidor
+## Publicado ahora: fecha a la vista en el chat, «Atendido» y silla con duda (31-dic-2026, 11:20)
+
+- Servidor: `chat-service.js` (el chat abierto respeta «Atendido» y muestra el mismo aviso que la lista). Reversa: `sh /home/admin/pos-backups/atendido_20261231_171726/regresar.sh`.
+- Pantalla: `index-CvP_7p8e.js`. Reversa: `sh /home/admin/pos-backups/nuevo_20261231_172007/regresar.sh`.
+- Para regresar las dos cosas: primero la pantalla y después el servidor.
+
+## Publicado antes: silla de colores, chats con aviso real, lista de espera nueva (31-dic-2026, 09:50 a 10:16), pantalla y servidor
 Para regresar todo, en este orden:
 1. Pantalla de las 09:52 (la silla cambia de tamaño con el nombre): `/home/admin/pos-backups/nuevo_20261231_160618/regresar.sh`; pantalla de las 09:00: `/home/admin/pos-backups/nuevo_20261231_155240/regresar.sh`.
 2. Servidor de las 09:50 (contaba chats ya atendidos): `/home/admin/pos-backups/atencion_20261231_161535/regresar.sh`; servidor de las 00:35: el anterior y después `/home/admin/pos-backups/confirma_20261231_154948/regresar.sh`.
