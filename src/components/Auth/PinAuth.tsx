@@ -4,6 +4,8 @@ import { setAdminPin, Rol, Permiso } from '../../utils/adminAuth'
 import { FueraDeHorario } from './FueraDeHorario'
 import type { EstadoFueraDeHorario } from '../../utils/gerente'
 import { estadoFueraDeHorario } from '../../utils/gerente'
+import { TecladoPin } from '../../nuevo/Acceso'
+import { leerDiseno } from '../../nuevo/diseno'
 
 interface PinAuthProps {
   onAuthSuccess: () => void
@@ -15,6 +17,8 @@ export const PinAuth: React.FC<PinAuthProps> = ({ onAuthSuccess, horarioBloquead
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const [bloqueo, setBloqueo] = useState<EstadoFueraDeHorario | null>(horarioBloqueado)
+  // Antes del PIN no se sabe quién entra: la entrada nueva es para todos, salvo donde se eligió el diseño anterior.
+  const [nuevo] = useState(() => leerDiseno() === 'nuevo')
 
   const verifyPin = async (value: string) => {
     setChecking(true)
@@ -85,6 +89,18 @@ export const PinAuth: React.FC<PinAuthProps> = ({ onAuthSuccess, horarioBloquead
 
   if (bloqueo) {
     return <FueraDeHorario horario={bloqueo} onReintentar={() => setBloqueo(null)} />
+  }
+
+  if (nuevo) {
+    return (
+      <TecladoPin
+        puestos={pin.length}
+        revisando={checking}
+        error={error}
+        pon={(digito) => { if (!pin) setError(''); handlePinInput(digito) }}
+        borra={() => { if (!checking) handleDelete() }}
+      />
+    )
   }
 
   return (

@@ -119,7 +119,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
   const toca = (id: string) => setServicios((s) => { const n = { ...s }; if (n[id]) delete n[id]; else n[id] = 1; return n })
   const Servicio = (id: string) => (
     <button key={id} type="button" aria-pressed={Boolean(servicios[id])} onClick={() => toca(id)} className={`nv-serv ${servicios[id] ? 'nv-on' : ''}`}>
-      <Img n={`s_${id}`} l={84} /><b>{PLURAL[id][0]}{servicios[id] > 1 ? ` × ${servicios[id]}` : ''}</b><small>{pesos(precioServicio(id, fecha))}</small>{servicios[id] ? <i><Icono n="listo" t={14} /></i> : null}
+      <Img n={`s_${id}`} l={74} /><b>{PLURAL[id][0]}{servicios[id] > 1 ? ` × ${servicios[id]}` : ''}</b><small>{pesos(precioServicio(id, fecha))}</small>{servicios[id] ? <i><Icono n="listo" t={14} /></i> : null}
     </button>
   )
   return (
@@ -131,7 +131,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
         <div className="nv-servs">
           {SERVICIOS.map(Servicio)}
           <button type="button" aria-pressed={polvo > 0} onClick={() => setHoja('polvo')} className={`nv-serv ${polvo ? 'nv-on' : ''}`}>
-            <Img n="polvo" l={84} /><b>Productos</b><small>{polvo ? `Polvo × ${polvo}` : 'Agregar'}</small>{polvo ? <i><Icono n="listo" t={14} /></i> : null}
+            <Img n="polvo" l={74} /><b>Productos</b><small>{polvo ? `Polvo × ${polvo}` : 'Agregar'}</small>{polvo ? <i><Icono n="listo" t={14} /></i> : null}
           </button>
         </div>
         <div className="nv-ajustes">

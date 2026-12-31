@@ -5,6 +5,7 @@ import { useChatAttention } from '../context/ChatAttentionContext'
 import { useBotFallos } from '../context/BotFallosContext'
 import { buscarConversacion, leerEnlaceChat } from '../utils/enlaceChat'
 import { leerBandeja, precargarBandeja } from '../utils/chatInbox'
+import { useBarraBlanca } from './Acceso'
 import { usePendientes } from './atencion'
 import { Activa, Boton, Img, NavContexto, Pregunta, type Listo, type Navegacion, type Pestana, type Ruta, useNav } from './base'
 import { Agenda, Cita, Citas, Inicio, Logo } from './citas'
@@ -53,7 +54,7 @@ const Menu: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) => {
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Menú</h1></header>
       <main className="nv-con-nav">
-        <div className="nv-fichas">{fichas.map(([t, i, r, b]) => <button key={t} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir(r)}><Img n={i} l={56} /><span className="nv-texto"><b>{t}</b>{b && <small>{b}</small>}</span></button>)}</div>
+        <div className="nv-fichas">{fichas.map(([t, i, r, b]) => <button key={t} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir(r)}><Img n={i} l={50} /><span className="nv-texto"><b>{t}</b>{b && <small>{b}</small>}</span></button>)}</div>
         <Boton tipo="texto" className="nv-sep" onClick={() => setPregunta(true)}><Icono n="regresar" t={18} />Volver al diseño anterior</Boton>
       </main>
       {pregunta && <Pregunta titulo="¿Volver al diseño anterior?" sub="Sus datos no cambian. Podrá regresar al diseño nuevo desde el botón de arriba." si="Volver al diseño anterior" cierra={() => setPregunta(false)} hacer={async () => { window.setTimeout(alAnterior, 0) }} />}
@@ -131,13 +132,7 @@ export const AppNueva: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) =
       .catch(() => { if (vigente) avisa('No se pudo abrir el chat del correo', { mal: true }) })
     return () => { vigente = false }
   }, [enlace, ir, avisa])
-  // La barra del teléfono toma el color de la pantalla.
-  useEffect(() => {
-    const m = document.querySelector('meta[name="theme-color"]')
-    const previo = m?.getAttribute('content') || ''
-    m?.setAttribute('content', '#ffffff')
-    return () => { m?.setAttribute('content', previo) }
-  }, [])
+  useBarraBlanca()
 
   // Con el teclado abierto la app ocupa solo lo que queda a la vista: el campo y los botones nunca quedan tapados.
   const todo = useRef<HTMLDivElement>(null)

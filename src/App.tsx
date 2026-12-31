@@ -17,6 +17,7 @@ import { leerEnlaceChat } from './utils/enlaceChat'
 import type { EstadoFueraDeHorario } from './utils/gerente'
 import { guardarDiseno, leerDiseno, type Diseno } from './nuevo/diseno'
 import { LimiteNuevo } from './nuevo/LimiteNuevo'
+import { Preparando } from './nuevo/Acceso'
 
 // Solo lo descarga el administrador: el gerente sigue con las pantallas de siempre.
 const AppNueva = lazy(() => import('./nuevo/AppNueva'))
@@ -96,7 +97,7 @@ const AppContent: React.FC = () => {
   }
 
   if (!isStateReady) {
-    return <LoadingScreen />
+    return esAdmin() && leerDiseno() === 'nuevo' ? <Preparando /> : <LoadingScreen />
   }
 
   // El punto rojo del chat se consulta solo con sesión iniciada.
@@ -140,7 +141,7 @@ const ConDiseno: React.FC<LayoutProps> = (props) => {
   if (admin && diseno === 'nuevo') {
     return (
       <LimiteNuevo alAnterior={() => cambia('anterior')}>
-        <Suspense fallback={<LoadingScreen />}>
+        <Suspense fallback={<Preparando />}>
           <AppNueva alAnterior={() => cambia('anterior')} />
         </Suspense>
       </LimiteNuevo>
