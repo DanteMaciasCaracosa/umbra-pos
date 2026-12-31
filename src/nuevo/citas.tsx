@@ -48,7 +48,7 @@ export const Inicio: React.FC = () => {
   const tarjeta = (citas: CitaAdmin[]) => <div className="nv-tarjeta nv-citas-l">{citas.map((x) => <EnLaLista key={x.id} cita={x} ahora={ahora} />)}</div>
   return (
     <div className="nv-pan nv-inicio">
-      <header className="nv-titulo"><h1>Citas de hoy</h1><Redondo i="mas" e="Nuevo ticket" onClick={() => ir({ s: 'ticket', fecha: currentDate })} /></header>
+      <header className="nv-titulo"><h1>Citas de hoy</h1><Boton className="nv-nuevo" onClick={() => ir({ s: 'ticket', fecha: currentDate })}>Nuevo ticket</Boton></header>
       <main className="nv-con-nav">
         <Falla>{error}</Falla>
         {!datos ? !error && <Cargando /> : !recientes.length && !demas.length ? <Vacio titulo="Sin citas">Las citas de hoy aparecerán aquí.</Vacio> : (

@@ -31,6 +31,8 @@ with sync_playwright() as p:
         medidas = set(g.locator('.nv-inicio .nv-turno-s').evaluate_all('x=>x.map(e=>Math.round(e.getBoundingClientRect().width)+"x"+Math.round(e.getBoundingClientRect().height))'))
         ok(len(medidas) == 1, f'{n}todas las sillas miden igual {medidas}')
         ok(g.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{n}no se sale de lado')
+        boton = g.locator('.nv-inicio .nv-titulo button', has_text='Nuevo ticket'); c, t = boton.bounding_box(), g.locator('.nv-inicio .nv-titulo h1').bounding_box()
+        ok(boton.evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(0, 0, 0)' and c['height'] >= 44 and t['x'] + t['width'] <= c['x'] and t['height'] < 50, f'{n}botón negro junto al título, en un renglón {c} {t}')
         foto(g, ('pc_' if pc else 'm_') + '50_inicio')
         if not pc:
             # registrar desde la lista: la silla queda sola y en verde
