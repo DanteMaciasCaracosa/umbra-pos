@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CitaAdmin } from '../types'
 import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
@@ -29,7 +29,7 @@ const EnSilla: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) 
   return (
     <>
       <div className="nv-ini-c">
-        <button type="button" onClick={ver}><h1>{nombreDe(cita)}</h1><span>Cita de las {hora(cita.inicio)}</span></button>
+        <button type="button" onClick={ver}><Nombre>{nombreDe(cita)}</Nombre><span>Cita de las {hora(cita.inicio)}</span></button>
         {cita.cliente_telefono && (
           <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(cita)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: cita.cliente_telefono!, nombre: nombreDe(cita) })} />
         )}
@@ -100,6 +100,30 @@ export const Inicio: React.FC = () => {
       </main>
     </div>
   )
+}
+const LETRA_MINIMA = 22
+/** El nombre se ajusta al renglón, así la silla mide siempre lo mismo; solo los muy largos ocupan dos, con letra más chica. */
+const Nombre: React.FC<{ children: string }> = ({ children }) => {
+  const h1 = useRef<HTMLHeadingElement>(null)
+  useLayoutEffect(() => {
+    const e = h1.current
+    if (!e) return
+    const mide = () => {
+      e.style.fontSize = ''
+      e.classList.remove('nv-dos-r')
+      if (e.scrollWidth <= e.clientWidth) return
+      const cabe = Math.floor((parseFloat(getComputedStyle(e).fontSize) * e.clientWidth) / (e.scrollWidth + 1) * 2) / 2
+      e.style.fontSize = `${Math.max(LETRA_MINIMA, cabe)}px`
+      e.classList.toggle('nv-dos-r', cabe < LETRA_MINIMA)
+    }
+    mide()
+    let ancho = e.clientWidth
+    const o = new ResizeObserver(() => { if (e.clientWidth !== ancho) { ancho = e.clientWidth; mide() } })
+    o.observe(e.parentElement!)
+    void document.fonts?.ready.then(mide)
+    return () => o.disconnect()
+  }, [children])
+  return <h1 ref={h1}>{children}</h1>
 }
 /** Con un cliente en servicio hay una persona sentada; al cambiar, la silla nueva aparece sin que se mueva nada más. */
 const Silla: React.FC<{ n?: SillaDe }> = ({ n = 'silla' }) => (
