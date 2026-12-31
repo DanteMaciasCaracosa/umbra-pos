@@ -1,6 +1,7 @@
 @import './letra.css';
 /* Diseño nuevo del administrador. Todo vive dentro de .nv para no tocar las pantallas de siempre. */
 
+html:has(.nv), body:has(.nv) { background: #fff; }
 .nv {
   /* En el iPhone, abierto como app, abajo está la franja de inicio: la barra sube y todo lo que va encima sube con ella. */
   --abajo: max(16px, env(safe-area-inset-bottom, 0px) - 8px); --barra: calc(72px + var(--abajo) + 34px); --pie: max(22px, env(safe-area-inset-bottom, 0px));

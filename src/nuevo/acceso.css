@@ -1,26 +1,23 @@
-/* Entrada: solo el PIN y el teclado, sobre blanco. Y la espera mientras cargan los datos. */
-.na { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; overflow-y: auto; background: #fff; color: #000; border-top: env(safe-area-inset-top, 0) solid #000; padding: 30px 28px max(18px, env(safe-area-inset-bottom, 0px)); font-family: Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 22px; letter-spacing: 0; -webkit-tap-highlight-color: transparent; }
-.na-logo { flex: none; display: block; width: 92px; height: auto; }
-.na-pin { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 28px 0 20px; }
-.na h1 { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.025em; }
-.na-puntos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 24px; }
-.na-puntos i { display: flex; align-items: center; justify-content: center; height: 58px; border-radius: 14px; background: #f3f3f3; transition: background-color .15s ease, box-shadow .15s ease; }
-.na-puntos i::after { content: ''; width: 12px; height: 12px; border-radius: 99px; background: #000; transform: scale(0); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
-.na-puntos i.na-on::after { transform: none; } .na-puntos i.na-va { background: #fff; box-shadow: inset 0 0 0 2px #000; }
-.na-revisa i::after { animation: na-late 1s ease-in-out infinite; }
-.na-mal { animation: na-no .36s ease; } .na-mal i.na-va { box-shadow: inset 0 0 0 2px #c81e3a; }
-.na-error { min-height: 40px; margin-top: 12px; font-size: 15px; line-height: 20px; font-weight: 500; color: #b3102a; }
-.na-teclas { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; }
-.na-teclas button { display: flex; align-items: center; justify-content: center; height: 72px; border-radius: 20px; background: transparent; font: inherit; font-size: 30px; font-weight: 500; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background-color .15s ease, opacity .15s ease; }
-.na-teclas button:active:not(:disabled) { background: #ececec; } .na-teclas button[aria-label]:disabled { opacity: .25; }
-.na button:focus-visible { outline: 2px solid #000; outline-offset: -4px; }
-@media (hover: hover) { .na-teclas button:hover:not(:disabled) { background: #f3f3f3; } }
-@media (max-height: 700px) { .na { padding-top: 22px; } .na-pin { padding: 18px 0 8px; } .na h1 { font-size: 26px; line-height: 32px; } .na-puntos { margin-top: 18px; } .na-puntos i { height: 50px; } .na-error { min-height: 22px; margin-top: 8px; } .na-teclas button { height: 58px; font-size: 27px; } }
-/* En pantallas grandes todo queda junto y al centro. */
-@media (min-width: 620px) { .na { align-items: center; justify-content: center; } .na > * { width: 372px; } .na .na-logo { width: 108px; margin-right: 264px; } .na-pin { flex: none; padding: 40px 0 16px; } }
-.na-carga { align-items: center; justify-content: center; } .na-carga .na-logo { width: 148px; margin: 0; }
-.na-carga span { display: block; width: 120px; height: 4px; margin-top: 34px; border-radius: 9px; background: #ececec; overflow: hidden; }
-.na-carga i { display: block; width: 45%; height: 100%; border-radius: 9px; background: #000; animation: na-pasa 1.1s ease-in-out infinite; }
-@keyframes na-late { 50% { opacity: .3; } }
+/* Entrada: todo negro, de orilla a orilla, con el logo, el PIN y el teclado en un solo bloque al centro. */
+.na { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; overflow-y: auto; background: #000; color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px calc(env(safe-area-inset-bottom, 0px) + 16px); font-family: Figtree, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 22px; letter-spacing: 0; -webkit-tap-highlight-color: transparent; }
+/* El iPhone a veces deja sin cubrir una franja abajo: que sea del mismo color que la pantalla. */
+html:has(.na), body:has(.na) { background: #000; }
+.na > :first-child { margin-top: auto; } .na > :last-child { margin-bottom: auto; }
+.na-logo { flex: none; display: block; width: 112px; height: auto; filter: invert(1); }
+/* El aviso crece hacia arriba: ni los puntos ni el teclado se mueven. */
+.na h1 { flex: none; display: flex; align-items: flex-end; justify-content: center; max-width: 300px; min-height: 44px; margin-top: clamp(14px, 4.6vh, 40px); text-align: center; font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: 0; color: #a6a6a6; } .na h1.na-error { color: #ff7d88; }
+.na-puntos { flex: none; display: flex; gap: 20px; margin: 22px 0 clamp(24px, 6.2vh, 54px); }
+.na-puntos i { width: 12px; height: 12px; border-radius: 99px; box-shadow: inset 0 0 0 1.5px #6b6b6b; transition: background-color .12s ease, box-shadow .12s ease, transform .2s cubic-bezier(.2,.8,.2,1); }
+.na-puntos i.na-on { background: #fff; box-shadow: none; transform: scale(1.08); }
+.na-revisa i { animation: na-late 1s ease-in-out infinite; } .na-revisa i:nth-child(2) { animation-delay: .08s; } .na-revisa i:nth-child(3) { animation-delay: .16s; } .na-revisa i:nth-child(4) { animation-delay: .24s; } .na-revisa i:nth-child(5) { animation-delay: .32s; } .na-revisa i:nth-child(6) { animation-delay: .4s; }
+.na-mal { animation: na-no .36s ease; }
+.na-teclas { --t: clamp(56px, 9.1vh, 78px); flex: none; display: grid; grid-template-columns: repeat(3, var(--t)); gap: calc(var(--t) * .2) calc(var(--t) * .34); }
+.na-teclas button { display: flex; align-items: center; justify-content: center; width: var(--t); height: var(--t); border-radius: 99px; background: #1c1c1c; color: #fff; font: inherit; font-size: calc(var(--t) * .42); font-weight: 400; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background-color .25s ease, opacity .15s ease; }
+.na-teclas button:active:not(:disabled) { background: #5c5c5c; transition-duration: 0s; } .na-teclas button[aria-label] { background: transparent; } .na-teclas button[aria-label]:disabled { opacity: .3; }
+.na button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (hover: hover) { .na-teclas button:hover:not(:disabled) { background: #2b2b2b; } }
+.na-carga span { display: block; width: 112px; height: 3px; margin-top: 34px; border-radius: 9px; background: #2b2b2b; overflow: hidden; }
+.na-carga i { display: block; width: 45%; height: 100%; border-radius: 9px; background: #fff; animation: na-pasa 1.1s ease-in-out infinite; }
+@keyframes na-late { 50% { opacity: .35; } }
 @keyframes na-no { 20% { transform: translateX(-9px); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } 88% { transform: translateX(3px); } }
 @keyframes na-pasa { from { transform: translateX(-110%); } to { transform: translateX(230%); } }

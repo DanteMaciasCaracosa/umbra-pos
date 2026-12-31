@@ -4,7 +4,7 @@ import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
 import { buscarConversacion, leerEnlaceChat } from '../utils/enlaceChat'
 import { leerBandeja, precargarBandeja } from '../utils/chatInbox'
-import { useBarraBlanca } from './Acceso'
+import { useBarra } from './Acceso'
 import { usePendientes } from './atencion'
 import { Activa, Boton, Img, Logo, Lugar, NavContexto, type Listo, type Navegacion, type Pestana, type Ruta, useNav } from './base'
 import { Cita, Citas, CitasDeHoy, Inicio } from './citas'
@@ -162,7 +162,7 @@ export const AppNueva: React.FC = () => {
       .catch(() => { if (vigente) avisa('No se pudo abrir el chat del correo', { mal: true }) })
     return () => { vigente = false }
   }, [enlace, ir, avisa])
-  useBarraBlanca()
+  useBarra('#ffffff')
   // Si la ventana se angosta, la sección abierta pasa a ser una pantalla más, como en el celular.
   useEffect(() => {
     if (pc || !seccion) return
