@@ -4,8 +4,7 @@ import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
   agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enInicio, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, ventasDeProductos,
-} from './reglas.ts'
+  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, ventasDeProductos, sillaDe } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
 const HOY = '2026-12-30'
@@ -243,4 +242,10 @@ test('el periodo se lee con mes, día o rango, y siempre con el año', () => {
   assert.equal(periodo('2026-12-21', '2026-12-27', HOY), '21 al 27 de diciembre de 2026')
   assert.equal(periodo('2026-11-28', '2026-12-05', HOY), '28 de noviembre al 5 de diciembre de 2026')
   assert.equal(periodo('2026-12-28', '2027-01-03', '2027-01-08'), '28 de diciembre de 2026 al 3 de enero de 2027')
+})
+
+test('la silla dice cómo va la cita: por venir, en servicio, atendida o falta', () => {
+  assert.deepEqual([sillaDe('proxima'), sillaDe('proxima', 'ocho-pm'), sillaDe('proxima', 'dos-horas')], ['silla_proxima', 'silla_proxima_amarilla', 'silla_proxima_verde'])
+  assert.deepEqual([sillaDe('servicio', null, 10), sillaDe('servicio', 'ocho-pm', 10), sillaDe('servicio', 'dos-horas', 10), sillaDe('servicio', 'dos-horas', 71)], ['silla_ocupada', 'silla_amarilla', 'silla_verde', 'silla_duda'])
+  assert.deepEqual([sillaDe('asistio', 'dos-horas'), sillaDe('falta', 'dos-horas'), sillaDe('sin-registrar')], ['silla_atendida', 'silla_roja', 'silla_duda'])
 })

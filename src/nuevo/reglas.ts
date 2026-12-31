@@ -136,13 +136,18 @@ export const SILLAS = {
   silla: 'Silla libre', silla_ocupada: 'Cliente sentado, sin confirmar', silla_amarilla: 'Cliente sentado, confirmó el aviso de las 8 p.m.',
   silla_verde: 'Cliente sentado, confirmó dos horas antes', silla_roja: 'No asistió',
   silla_duda: 'Más de 70 minutos sin registrar, quizá no asistió', silla_atendida: 'Atendido',
+  silla_proxima: 'Por venir, sin confirmar', silla_proxima_amarilla: 'Por venir, confirmó el aviso de las 8 p.m.', silla_proxima_verde: 'Por venir, confirmó dos horas antes',
 } as const
 export type SillaDe = keyof typeof SILLAS
 /** Pasados estos minutos sin registrar la visita, es posible que no haya asistido. */
 export const DUDA_MIN = 70
-/** Amarillo si confirmó el aviso de las 8 p.m., verde si confirmó el de dos horas antes; ya atendido o si faltó, la silla sola, en verde o en rojo. */
+/**
+ * Amarillo si confirmó el aviso de las 8 p.m., verde si confirmó el de dos horas antes: antes de su hora, la silla sola; ya en servicio, con la persona.
+ * Sin confirmar y por venir, silla negra con «?». Atendida, metal blanco con verde; si faltó, roja.
+ */
 export const sillaDe = (estado: EstadoCita, confirmacion?: CitaAdmin['confirmacion'], minutos = 0): SillaDe => (
   estado === 'falta' ? 'silla_roja' : estado === 'asistio' ? 'silla_atendida' : estado === 'sin-registrar' || (estado === 'servicio' && minutos > DUDA_MIN) ? 'silla_duda'
+    : estado === 'proxima' ? (confirmacion === 'dos-horas' ? 'silla_proxima_verde' : confirmacion === 'ocho-pm' ? 'silla_proxima_amarilla' : 'silla_proxima')
     : estado !== 'servicio' ? 'silla' : confirmacion === 'dos-horas' ? 'silla_verde' : confirmacion === 'ocho-pm' ? 'silla_amarilla' : 'silla_ocupada'
 )
 /** Las del día, en orden y sin las canceladas. */

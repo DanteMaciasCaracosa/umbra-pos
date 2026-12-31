@@ -16,8 +16,15 @@ with sync_playwright() as p:
         b, g = abre(p, **medida); g.locator('.nv-inicio .nv-cita').first.wait_for(); g.wait_for_timeout(900)
         fila = lambda quien: g.locator('.nv-inicio .nv-cita', has_text=quien)
         silla = lambda quien: fila(quien).locator('.nv-turno-s').get_attribute('aria-label')
-        for quien, cual in (('Andrés Vega', SIN), ('Emilio Rey', OCHO), ('Marco Díaz', DOS), ('Óscar León', DUDA), ('Diego Cruz', 'Atendido'), ('Raúl Peña', 'No asistió'), ('Luis Ramos', 'Silla libre')):
+        for quien, cual in (('Andrés Vega', SIN), ('Emilio Rey', OCHO), ('Marco Díaz', DOS), ('Óscar León', DUDA), ('Diego Cruz', 'Atendido'), ('Raúl Peña', 'No asistió'), ('Luis Ramos', 'Por venir, confirmó el aviso de las 8 p.m.'), ('Jorge Lima', 'Por venir, sin confirmar')):
             ok(silla(quien) == cual, f'{n}{quien}: {silla(quien)}')
+        if not pc:
+            # al confirmar el aviso de dos horas antes, la que viene pasa a verde
+            for hora, estado in (('17:00', 'confirmada_1hr_antes'),):
+                pide('__sql?b=cli&q=' + urllib.parse.quote(f"UPDATE citas SET estado_recordatorio='{estado}' WHERE inicio='2026-12-30T{hora}:00-06:00'"))
+            g.reload(); entra(g); g.locator('.nv-inicio .nv-cita').first.wait_for(); g.wait_for_timeout(900)
+            ok(silla('Iván Soto') == 'Por venir, confirmó dos horas antes', f'próxima verde {silla("Iván Soto")}')
+            fila('Iván Soto').scroll_into_view_if_needed(); foto(g, 'm_52_por_venir')
         nombres = g.locator('.nv-inicio .nv-cita b:first-child').all_inner_texts()
         ok(nombres[:3] == ['Andrés Vega', 'Emilio Rey', 'Marco Díaz'], f'{n}las recién empezadas van arriba {nombres[:3]}')
         ok(g.locator('.nv-inicio .nv-turno-s img').evaluate_all('x=>x.every(i=>i.complete&&i.naturalWidth>50)'), f'{n}las sillas cargan')
