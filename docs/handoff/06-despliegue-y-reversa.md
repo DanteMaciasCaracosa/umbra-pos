@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: fecha a la vista en el chat, «Atendido» y silla con duda (31-dic-2026, 11:20)
+## Publicado ahora: silla verde de «atendido» (31-dic-2026, 13:25)
+
+Solo pantalla (`index-CvP_7p8e.js`); el servidor no cambia. Cuando la visita ya quedó registrada, la silla sale sola y en verde, como la roja de quien faltó.
+
+Regresar: `/home/admin/pos-backups/nuevo_20261231_192448/regresar.sh` (vuelve a la pantalla de las 11:20).
+
+## Publicado antes: fecha a la vista en el chat, «Atendido» y silla con duda (31-dic-2026, 11:20)
 
 - Servidor: `chat-service.js` (el chat abierto respeta «Atendido» y muestra el mismo aviso que la lista). Reversa: `sh /home/admin/pos-backups/atendido_20261231_171726/regresar.sh`.
 - Pantalla: `index-CvP_7p8e.js`. Reversa: `sh /home/admin/pos-backups/nuevo_20261231_172007/regresar.sh`.
