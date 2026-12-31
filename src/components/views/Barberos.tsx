@@ -3,6 +3,7 @@ import { Scissors } from 'lucide-react'
 import { usePos } from '../../context/PosContext'
 import { formatCleaningDate, getCleaningRotationWeeks } from '../../utils/cleaningRotation.js'
 import type { CleaningAssignment } from '../../utils/cleaningRotation.js'
+import { fasesDelDia, nombreBarbero } from '../../utils/equipo'
 import { RetardosPanel } from './RetardosPanel'
 
 const formatDate = (date: string) => {
@@ -15,7 +16,7 @@ const AssignmentCard: React.FC<{ assignment: CleaningAssignment }> = ({ assignme
     <div className="flex items-start justify-between gap-3">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Barbero</p>
-        <h4 className="mt-1 text-lg font-bold text-zinc-900">{assignment.barber}</h4>
+        <h4 className="mt-1 text-lg font-bold text-zinc-900">{nombreBarbero(assignment.barber)}</h4>
       </div>
       <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-800">
         Lote {assignment.lot}
@@ -28,8 +29,9 @@ const AssignmentCard: React.FC<{ assignment: CleaningAssignment }> = ({ assignme
 )
 
 export const Barberos: React.FC = () => {
-  const { currentDate } = usePos()
-  const weeks = useMemo(() => getCleaningRotationWeeks(currentDate, 3), [currentDate])
+  const { currentDate, equipo } = usePos()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- el equipo llega con la caja y cambia el rol
+  const weeks = useMemo(() => getCleaningRotationWeeks(currentDate, 3, (fecha) => fasesDelDia(fecha).map((x) => x.id)), [currentDate, equipo])
 
   return (
     <div className="min-h-full bg-zinc-50 pb-4">

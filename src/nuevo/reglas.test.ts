@@ -4,8 +4,9 @@ import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
   agruparCitas, avanceFases, barrasDe, dicho, enOrden, enSilla, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  pesos, queSeHizo, registrosDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
+  pesos, porHora, queSeHizo, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
 } from './reglas.ts'
+import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
 const HOY = '2026-12-30'
 const mx = (h: string, d = HOY) => `${d}T${h}:00-06:00`
@@ -121,4 +122,42 @@ test('gastos frecuentes: los guardados y los que más se repiten, sin acentos ni
   const records = { '2026-12-20': { date: '2026-12-20', tickets: [], expenses: [g('1', 'agua'), g('2', 'Insumos'), g('3', 'insúmos'), g('4', 'Agua '), g('5', 'agua'), g('6', 'Foco')], isClosed: true } }
   assert.deepEqual(frecuentes(records, HOY, ['Velador'], []), ['Velador', 'Agua', 'Insúmos'])
   assert.deepEqual(frecuentes(records, HOY, [], ['AGUA']), ['Insúmos'])
+})
+
+test('las citas se juntan por hora y dentro de cada hora van por minuto', () => {
+  const g = porHora(['2026-12-30T15:40:00-06:00', '2026-12-30T15:20:00-06:00', '2026-12-30T14:00:00-06:00', '2026-12-30T12:05:00-06:00'], (x) => x)
+  assert.deepEqual(g.map((x) => [x.h, x.lista.map((y) => y.min)]), [['3', ['20', '40']], ['2', ['00']], ['12', ['05']]])
+})
+
+test('el recibo lista cada servicio con el precio de ese día', () => {
+  const ticket = { items: [{ serviceId: 'barba', quantity: 1 }, { serviceId: 'corte', quantity: 2 }], products: [{ id: 'polvo', name: 'Polvo ($200 c/u)', amount: 400, quantity: 2 }], tip: 50 }
+  assert.deepEqual(renglonesDe(ticket, '2026-12-30'), [['Corte × 2', 360], ['Barba', 80], ['Polvo × 2', 400], ['Propina', 50]])
+  assert.deepEqual(renglonesDe({ ...ticket, products: [], tip: 0 }, '2026-12-31')[0], ['Corte × 2', 400])
+})
+
+test('la hora de la visita se reparte entre los que atienden', () => {
+  assert.equal(textoFase(25, ['Ángel', 'David', 'Sebastián']), 'Fase 2, con David')
+  assert.equal(textoFase(35, ['Ángel', 'David']), 'Fase 2, con David')
+  assert.equal(textoFase(80, ['Ángel', 'David']), 'Fase 2, con David')
+  assert.equal(textoFase(10, ['Ángel']), 'Con Ángel')
+  assert.deepEqual(avanceFases(45, 4), [100, 100, 100, 0])
+  assert.deepEqual(avanceFases(30, 3), [100, 50, 0])
+})
+
+test('la limpieza se turna parejo cuando cambia el equipo, y sigue igual con los tres de siempre', () => {
+  const semanas = (equipo: string[]) => getCleaningRotationWeeks('2026-12-28', 12, () => equipo)
+  assert.deepEqual(semanas(['Ángel', 'David', 'Sebastián']), getCleaningRotationWeeks('2026-12-28', 12))
+  for (const equipo of [['Ana', 'Beto'], ['Ana', 'Beto', 'Caro'], ['Ana', 'Beto', 'Caro', 'Dani']]) {
+    const turnos = new Map(equipo.map((x) => [x, 0]))
+    for (const s of semanas(equipo)) {
+      assert.notEqual(s.monday[0].barber, s.monday[1].barber)
+      assert.notDeepEqual(s.monday[0].tasks, s.monday[1].tasks)
+      for (const x of [...s.monday, s.thursday]) turnos.set(x.barber, turnos.get(x.barber)! + 1)
+    }
+    assert.equal(new Set(turnos.values()).size, 1, equipo.join())
+  }
+  assert.equal(semanas(['Ana'])[0].monday[0].tasks.length, 4)
+  // Una baja a media semana: el lunes fue con tres y el jueves ya con dos.
+  const [semana] = getCleaningRotationWeeks('2026-12-28', 1, (k) => (k < '2026-12-30' ? ['Ángel', 'David', 'Sebastián'] : ['Ángel', 'David']))
+  assert.ok(['Ángel', 'David'].includes(semana.thursday.barber))
 })

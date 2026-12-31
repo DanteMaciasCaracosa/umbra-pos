@@ -4,7 +4,7 @@
 // Los permisos los decide el servidor por rol; aquí solo sirven para mostrar u
 // ocultar botones. El backend vuelve a validarlos en cada petición.
 export type Rol = 'admin' | 'gerente'
-export type Permiso = 'chat:leer' | 'chat:responder' | 'bot-fallos:ver' | 'bot-fallos:gestionar'
+export type Permiso = 'chat:leer' | 'chat:responder'
 
 export interface HorarioSesionGerente {
   abre: string

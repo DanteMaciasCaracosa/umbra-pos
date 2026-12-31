@@ -1,25 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
 import type { CitaAdmin } from '../types'
 import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
 import { cancelarCita, getCita, getCliente, markChatAppointmentAttended } from '../utils/adminApi'
 import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
+import { nombreBarbero } from '../utils/equipo'
 import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
-  Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Fila, Hoja, Img, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
+  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
 } from './base'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
-import LOGO from './img/logo.webp'
+import { Dias, Horas, Reloj } from './tiempo'
 import {
-  DOS_HORAS, agruparCitas, dicho, enLista, enOrden, enSilla, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, siguienteCita, telefonoCorto, textoFase, tonoMinutos,
+  DOS_HORAS, agruparCitas, dicho, enLista, enOrden, enSilla, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, siguienteCita, telefonoCorto, textoFase, tonoMinutos,
 } from './reglas'
 
 const nombreDe = (cita: CitaAdmin) => cita.cliente_nombre?.trim() || 'Cliente sin nombre'
 
 export const Inicio: React.FC = () => {
   const { currentDate } = usePos()
-  const { ir, aPestana, pc } = useNav()
+  const { ir } = useNav()
   const ahora = useAhora()
   const { datos, error } = useCitas(currentDate)
   const citas = datos || []
@@ -28,7 +29,6 @@ export const Inicio: React.FC = () => {
   const min = actual ? minutosDe(actual, ahora) : 0
   return (
     <div className="nv-pan nv-inicio">
-      {!pc && <header className="nv-logo"><Logo /></header>}
       <main>
         <section>
           {!datos && !error ? <Cargando filas={2} /> : actual ? (
@@ -41,7 +41,7 @@ export const Inicio: React.FC = () => {
                   <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(actual)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: actual.cliente_telefono!, nombre: nombreDe(actual) })} />
                 )}
               </div>
-              <div className="nv-silla" key={actual.id}><Img n="silla" l={292} /></div>
+              <Silla key={actual.id} ocupada />
               <Barras minutos={min} />
               <p className="nv-fase"><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p>
               <Boton onClick={() => ir({ s: 'ticket', fecha: currentDate, cita: actual })}>Registrar visita</Boton>
@@ -52,13 +52,13 @@ export const Inicio: React.FC = () => {
                 <h1>Silla disponible</h1>
                 <span>{sigue ? `${nombreDe(sigue)} llega a las ${hora(sigue.inicio)}` : datos ? 'No hay más citas por hoy' : 'No se pudieron cargar las citas'}</span>
               </div></div>
-              <div className="nv-silla"><Img n="silla" l={280} /></div>
+              <Silla />
               <Falla>{datos ? '' : error}</Falla>
             </>
           )}
         </section>
         <div className="nv-dos">
-          <button type="button" className="nv-ficha" onClick={() => aPestana('agenda')}>
+          <button type="button" className="nv-ficha" onClick={() => ir({ s: 'citas' })}>
             <Img n="agenda" l={44} /><Texto a="Citas de hoy" b={sigue ? `Siguiente, ${hora(sigue.inicio)}` : 'Sin más citas'} />
           </button>
           <button type="button" className="nv-ficha" onClick={() => ir({ s: 'ticket', fecha: currentDate })}>
@@ -69,7 +69,10 @@ export const Inicio: React.FC = () => {
     </div>
   )
 }
-export const Logo: React.FC = () => <img src={LOGO} alt="UMBRA Barbería" className="nv-logo-i" />
+/** La silla sobre el nombre de la barbería; con un cliente en servicio, hay una persona sentada. */
+const Silla: React.FC<{ ocupada?: boolean }> = ({ ocupada }) => (
+  <div className="nv-silla"><Img n="umbra" l={340} clase="nv-marca" /><Img n={ocupada ? 'silla_ocupada' : 'silla'} l={300} /></div>
+)
 
 const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: number }> = ({ citas, fecha, hoy, ahora }) => {
   const { ir } = useNav()
@@ -77,68 +80,69 @@ const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: n
     <>
       {agruparCitas(citas, fecha, hoy, ahora).map((g) => (
         <section key={g.titulo || 'todas'}>
-          {g.titulo && <h2 className="nv-h3"><span>{g.titulo}</span><span className="nv-gris-t">{g.citas.length}</span></h2>}
-          <div className="nv-tarjeta">
-            {g.citas.map((x) => {
-              const e = estadoCita(x, ahora)
-              const min = minutosDe(x, ahora)
-              const linea = e === 'servicio' ? textoFase(min) : x.visit_ticket ? queSeHizo(x.visit_ticket) : ''
-              return (
-                <Fila key={x.id} clase="nv-cita" onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
-                  <span className="nv-hr">{hora(x.inicio)}</span>
-                  <span className="nv-texto">
-                    <b>{nombreDe(x)}</b>
-                    {linea && <small>{linea}</small>}
-                    {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
-                    {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
-                  </span>
-                  <EstadoDe cita={x} ahora={ahora} />
-                  {e === 'servicio' && <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b>}
-                </Fila>
-              )
-            })}
-          </div>
+          {g.titulo && <h2 className="nv-h3">{g.titulo}</h2>}
+          <Horas lista={g.citas} cuando={(x) => x.inicio} ahora={g.titulo === 'En servicio'} fila={(x, minuto) => {
+            const e = estadoCita(x, ahora)
+            const min = minutosDe(x, ahora)
+            return (
+              <button key={x.id} type="button" className="nv-renglon nv-cita" onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
+                {minuto}
+                <span className="nv-texto">
+                  <b>{nombreDe(x)}</b>
+                  {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min) : queSeHizo(x.visit_ticket!)}</small>}
+                  {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
+                  {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
+                </span>
+                <EstadoDe cita={x} ahora={ahora} />
+                {e === 'servicio' && <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b>}
+              </button>
+            )
+          }} />
         </section>
       ))}
     </>
   )
 }
 
-export const Agenda: React.FC = () => {
+const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`
+/** Las citas de un día; se abre en hoy. En computadora, el mes completo queda a la vista. */
+export const Citas: React.FC<{ fecha?: string }> = ({ fecha }) => {
+  const { currentDate } = usePos()
+  const seccion = useContext(Lugar) === 'seccion'
+  const ahora = useAhora()
+  const [elegido, setElegido] = useState(fecha || '')
+  const dia = elegido || currentDate
+  const [mes, setMes] = useState(dia.slice(0, 7))
+  const { datos, error } = useCitas(dia)
+  const faltas = (datos || []).filter((x) => x.status_cita === 'inasistencia').length
+  const hasta = masDias(currentDate, 7)
+  return (
+    <div className="nv-pan">
+      <Cabeza titulo="Citas" />
+      <Dias dia={dia} hoy={currentDate} elige={setElegido} hasta={hasta} />
+      <main className="nv-aire nv-citas">
+        {seccion && <aside className="nv-tarjeta nv-mes-t"><Mes grande mes={mes} cambiaMes={setMes} hoy={currentDate} a={dia} elige={setElegido} hasta={hasta} /></aside>}
+        <div>
+          <div className="nv-dia"><h2>{dia === currentDate ? 'Hoy' : larga(dia)}</h2><p>{datos?.length ? `${cuantas(datos.length, 'cita', 'citas')}${faltas ? `, ${cuantas(faltas, 'inasistencia', 'inasistencias')}` : ''}` : ''}</p></div>
+          <Falla>{error}</Falla>
+          {!datos ? !error && <Cargando /> : datos.length ? <Lista citas={datos} fecha={dia} hoy={currentDate} ahora={ahora} /> : <Vacio titulo="Sin citas">Ese día no tiene citas agendadas.</Vacio>}
+        </div>
+      </main>
+    </div>
+  )
+}
+/** En la computadora, las citas de hoy van junto a la silla. */
+export const CitasDeHoy: React.FC = () => {
   const { currentDate } = usePos()
   const { ir } = useNav()
   const ahora = useAhora()
   const { datos, error } = useCitas(currentDate)
   return (
     <div className="nv-pan">
-      <header className="nv-titulo"><h1>Citas de hoy</h1><Redondo i="calendario" e="Ver otros días" onClick={() => ir({ s: 'citas' })} /></header>
-      <main className="nv-con-nav">
-        <Falla>{error}</Falla>
-        {!datos ? !error && <Cargando /> : datos.length ? <Lista citas={datos} fecha={currentDate} hoy={currentDate} ahora={ahora} />
-          : <Vacio titulo="Sin citas">Las citas de hoy aparecerán aquí.</Vacio>}
-      </main>
-    </div>
-  )
-}
-
-export const Citas: React.FC<{ fecha?: string }> = ({ fecha }) => {
-  const { currentDate } = usePos()
-  const ahora = useAhora()
-  const [dia, setDia] = useState(fecha || currentDate)
-  const [mes, setMes] = useState(dia.slice(0, 7))
-  const { datos, error } = useCitas(dia)
-  const faltas = (datos || []).filter((x) => x.status_cita === 'inasistencia').length
-  return (
-    <div className="nv-pan">
-      <Cabeza titulo="Citas" />
+      <header className="nv-titulo"><h2>Citas de hoy</h2><Redondo i="mas" e="Nuevo ticket" onClick={() => ir({ s: 'ticket', fecha: currentDate })} /></header>
       <main className="nv-aire">
-        <Mes grande mes={mes} cambiaMes={setMes} hoy={currentDate} a={dia} elige={setDia} hasta={masDias(currentDate, 7)} />
-        <div className="nv-dia">
-          <h2>{larga(dia)}</h2>
-          <p>{!datos ? (error ? '' : 'Cargando') : datos.length ? `${datos.length} ${datos.length === 1 ? 'cita' : 'citas'}${faltas ? `, ${faltas} ${faltas === 1 ? 'inasistencia' : 'inasistencias'}` : ''}` : 'Sin citas'}</p>
-        </div>
         <Falla>{error}</Falla>
-        {!datos ? !error && <Cargando filas={4} /> : <Lista citas={datos} fecha={dia} hoy={currentDate} ahora={ahora} />}
+        {!datos ? !error && <Cargando /> : datos.length ? <Lista citas={datos} fecha={currentDate} hoy={currentDate} ahora={ahora} /> : <Vacio titulo="Sin citas">Las citas de hoy aparecerán aquí.</Vacio>}
       </main>
     </div>
   )
@@ -179,25 +183,34 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
   const registrar = () => { setHoja(''); ir({ s: 'ticket', fecha, cita, ...(ticket ? { ticket } : {}) }) }
   const faltasDe = perfil?.inasistencias || 0
   const total = ticket ? calculateTicketTotal(ticket, fecha) : 0
+  const atendieron = ticket ? enOrden(getTicketBarbers(ticket, fecha), (x) => x).map(nombreBarbero) : []
+  const visitas = perfil ? `${cuantas(perfil.stats.finalizadas, 'visita', 'visitas')}${faltasDe ? `, ${cuantas(faltasDe, 'inasistencia', 'inasistencias')}` : ''}${perfil.estado === 'baneado' ? ', bloqueado' : ''}` : ' '
   return (
     <div className="nv-pan">
-      <Cabeza titulo="">{tel && <Redondo i="chat" t={22} e={`Abrir chat con ${nombre}`} onClick={() => ir({ s: 'chat', telefono: tel, nombre })} />}</Cabeza>
+      <Cabeza titulo="Cita" />
       <main className="nv-aire">
-        <section className="nv-det">
-          <p className="nv-det-h">{dicho(fecha, currentDate)} a las {hora(cita.inicio)}</p>
-          <h2>{nombre}</h2>
-          <Telefono t={tel} />
-          <div className="nv-det-s">
-            <div>
-              {ticket && <p>{queSeHizo(ticket)}<br />{pesos(total)}</p>}
-              <EstadoDe cita={cita} ahora={ahora} />
-              {e === 'proxima' && <p>{fecha === currentDate ? faltaPara(cita.inicio, ahora) : 'Cita próxima'}</p>}
-              {e === 'proxima' && cita.sin_respuesta_llamadas && <span className="nv-rotulo nv-r-ambar">No contestó la llamada</span>}
-            </div>
-            {e !== 'servicio' && <Img n={ticket?.items.length ? (ticket.items.some((x) => x.serviceId === 'corte') ? 's_corte' : `s_${ticket.items[0].serviceId}`) : ticket ? 'polvo' : 'agenda'} l={ticket ? 116 : 84} />}
+        <section className={`nv-pase ${e === 'servicio' ? 'nv-pase-on' : ''}`}>
+          <div className="nv-pase-h">
+            <Reloj v={cita.inicio} l={76} />
+            <span className="nv-texto"><b>{dicho(fecha, currentDate)}</b><small>{e === 'proxima' && fecha === currentDate ? faltaPara(cita.inicio, ahora) : e === 'servicio' ? 'En servicio' : ''}</small></span>
+            <EstadoDe cita={cita} ahora={ahora} />
+            {e === 'servicio' && <b className={`nv-pase-m nv-m-${tonoMinutos(min)}`}>{min} min</b>}
           </div>
-          {e === 'servicio' && <><Barras minutos={min} /><p className="nv-fase"><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p></>}
+          {e === 'servicio' && <div className="nv-pase-f"><Barras minutos={min} /><p>{textoFase(min)}</p></div>}
+          <div className="nv-pase-c">
+            <h2>{nombre}</h2>
+            <p>{visitas}</p>
+            <Telefono t={tel} />
+            {e === 'proxima' && cita.sin_respuesta_llamadas && <span className="nv-rotulo nv-r-ambar">No contestó la llamada</span>}
+          </div>
         </section>
+        {tel && (
+          <Atajos>
+            <Atajo i="telefono" t="Llamar" tel={tel} />
+            <Atajo i="chat" t="Chat" onClick={() => ir({ s: 'chat', telefono: tel, nombre })} />
+            <Atajo i="persona" t="Perfil" onClick={() => ir({ s: 'cliente', telefono: tel, nombre })} />
+          </Atajos>
+        )}
         <Falla>{error || atender.error}</Falla>
         {aviso && (
           <div className="nv-atencion">
@@ -206,19 +219,14 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
           </div>
         )}
         {ticket && (
-          <div className="nv-tarjeta nv-sep">
-            {ticket.items.length > 0 && <Par a="Barberos" b={enLista(enOrden(getTicketBarbers(ticket, fecha), (x) => x))} />}
-            {ticket.tip > 0 && <Par a="Propina" b={pesos(ticket.tip)} />}
-            <Par a="Total" b={pesos(total)} />
-            {ticket.notes && <Par a="Nota" b={ticket.notes} />}
-          </div>
+          <section className="nv-recibo">
+            {renglonesDe(ticket, fecha).map(([t, monto]) => <Par key={t} a={t} b={pesos(monto)} />)}
+            <Par fuerte a="Total" b={pesos(total)} />
+            {ticket.items.length > 0 && <p>{atendieron.length > 1 ? 'Atendieron' : 'Atendió'} {enLista(atendieron)}</p>}
+            {ticket.notes && <p>{ticket.notes}</p>}
+          </section>
         )}
         <div className="nv-acciones">
-          {tel && (
-            <Accion i="persona" onClick={() => ir({ s: 'cliente', telefono: tel, nombre })}>
-              <Texto a="Ver perfil del cliente" b={perfil ? `${perfil.stats.finalizadas} ${perfil.stats.finalizadas === 1 ? 'visita' : 'visitas'}${faltasDe ? `, ${faltasDe} ${faltasDe === 1 ? 'inasistencia' : 'inasistencias'}` : ''}${perfil.estado === 'baneado' ? ', bloqueado' : ''}` : ' '} />
-            </Accion>
-          )}
           {empezo && ['pendiente', 'finalizada'].includes(cita.status_cita) && <Accion i="falta" onClick={() => setHoja('falta')}><Texto a="Marcar inasistencia" /></Accion>}
           {cita.status_cita === 'pendiente' && ahora < inicio + DOS_HORAS && <Accion i="cancelar" rojo onClick={() => setHoja('cancelar')}><Texto a="Cancelar cita" /></Accion>}
         </div>

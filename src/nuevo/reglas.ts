@@ -2,6 +2,7 @@
 import type { CitaAdmin, DailyRecord, Expense, RetardoBarbero, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import { calculateFinancialSummary, getServicePrice, type FinancialSummary } from '../utils/calculations'
+import { barbero, fasesDelDia } from '../utils/equipo'
 import { getExpenseDisplayName } from '../utils/expenseDisplay'
 import { getMexicoDateKey } from '../utils/formatting'
 import { getProductQuantity } from '../utils/productCatalog'
@@ -78,8 +79,29 @@ export const queSeHizo = (ticket: Pick<Ticket, 'items' | 'products' | 'tip'>): s
   return mayuscula(enLista(lista) || (ticket.tip > 0 ? 'propina' : ''))
 }
 
+/** Lo mismo, renglón por renglón y con su precio. */
+export const renglonesDe = (ticket: Pick<Ticket, 'items' | 'products' | 'tip'>, k: string): Array<[string, number]> => [
+  ...[...(ticket.items || [])].sort((a, b) => SERVICIOS.indexOf(a.serviceId) - SERVICIOS.indexOf(b.serviceId))
+    .map((x): [string, number] => [`${mayuscula(ROTULO_SERVICIO[x.serviceId] || x.serviceId)}${x.quantity > 1 ? ` × ${x.quantity}` : ''}`, getServicePrice(x.serviceId, k) * x.quantity]),
+  ...(ticket.products || []).map((x): [string, number] => [`${x.id === 'polvo' ? 'Polvo' : x.name}${getProductQuantity(x) > 1 ? ` × ${getProductQuantity(x)}` : ''}`, Number(x.amount || 0)]),
+  ...(ticket.tip > 0 ? [['Propina', ticket.tip] as [string, number]] : []),
+]
+
+/** Junta lo que pasó en la misma hora, en el orden en que viene; dentro de cada hora va del minuto 0 al 59. */
+export interface Hora<T> { h: string; lista: Array<{ x: T; min: string }> }
+export const porHora = <T,>(lista: T[], cuando: (x: T) => string): Hora<T>[] => {
+  const horas: Hora<T>[] = []
+  for (const x of lista) {
+    const [h = '', min = ''] = hora(cuando(x)).split(':')
+    const ultima = horas[horas.length - 1]
+    if (ultima?.h === h) ultima.lista.push({ x, min }); else horas.push({ h, lista: [{ x, min }] })
+  }
+  for (const x of horas) x.lista.sort((a, b) => a.min.localeCompare(b.min))
+  return horas
+}
+
 export type EstadoCita = 'proxima' | 'servicio' | 'sin-registrar' | 'asistio' | 'falta' | 'cancelada'
-/** Una visita dura una hora (tres fases de 20 minutos); pasados 90 minutos sin registro ya no se considera en la silla. */
+/** Una visita dura una hora; pasados 90 minutos sin registro ya no se considera en la silla. */
 export const EN_SILLA_MS = 90 * MINUTO
 export const estadoCita = (cita: CitaAdmin, ahora: number): EstadoCita => {
   if (cita.status_cita.startsWith('cancelada')) return 'cancelada'
@@ -89,10 +111,10 @@ export const estadoCita = (cita: CitaAdmin, ahora: number): EstadoCita => {
   return lleva < 0 ? 'proxima' : lleva <= EN_SILLA_MS ? 'servicio' : 'sin-registrar'
 }
 export const minutosDe = (cita: CitaAdmin, ahora: number): number => Math.max(0, Math.floor((ahora - Date.parse(cita.inicio)) / MINUTO))
-const FASES = ['Ángel', 'David', 'Sebastián']
+const deHoy = () => fasesDelDia(getMexicoDateKey(new Date())).map((x) => x.nombre)
 /** Los barberos siempre en el orden de sus fases. */
-export const enOrden = <T,>(lista: T[], nombre: (x: T) => string): T[] => (
-  [...lista].sort((a, b) => (FASES.indexOf(nombre(a)) + 4) % 4 - (FASES.indexOf(nombre(b)) + 4) % 4)
+export const enOrden = <T,>(lista: T[], id: (x: T) => string): T[] => (
+  [...lista].sort((a, b) => (barbero(id(a))?.fase ?? 99) - (barbero(id(b))?.fase ?? 99))
 )
 /** «Llega en 8 min», «Llega en 2 h 10 min». */
 export const faltaPara = (inicio: string, ahora: number): string => {
@@ -100,9 +122,15 @@ export const faltaPara = (inicio: string, ahora: number): string => {
   const h = Math.floor(min / 60)
   return `Llega en ${h ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`}`
 }
-export const faseDe = (minutos: number): number => Math.min(2, Math.floor(minutos / 20))
-export const textoFase = (minutos: number): string => `Fase ${faseDe(minutos) + 1}, con ${FASES[faseDe(minutos)]}`
-export const avanceFases = (minutos: number): number[] => [0, 1, 2].map((i) => Math.max(0, Math.min(100, (minutos - i * 20) * 5)))
+// La hora de la visita se reparte en partes iguales entre quienes atienden ese día: con tres, 20 minutos cada uno.
+export const faseDe = (minutos: number, n = deHoy().length): number => Math.max(0, Math.min(n - 1, Math.floor((minutos * n) / 60)))
+export const textoFase = (minutos: number, equipo = deHoy()): string => {
+  const quien = equipo[faseDe(minutos, equipo.length)]
+  return equipo.length > 1 ? `Fase ${faseDe(minutos, equipo.length) + 1}, con ${quien}` : quien ? `Con ${quien}` : ''
+}
+export const avanceFases = (minutos: number, n = deHoy().length): number[] => (
+  Array.from({ length: Math.max(1, n) }, (_, i) => Math.round(Math.max(0, Math.min(100, ((minutos * n) / 60 - i) * 100))))
+)
 export const tonoMinutos = (minutos: number): 'bien' | 'aviso' | 'mal' => (minutos > 70 ? 'mal' : minutos > 60 ? 'aviso' : 'bien')
 
 /** Quien está por terminar va primero: es la cita en servicio que empezó antes. */
@@ -132,7 +160,6 @@ export const agruparCitas = (citas: CitaAdmin[], fecha: string, hoy: string, aho
 // ---------- lista de espera: grupos de cinco, por orden de llegada, cada 10 minutos ----------
 export const POR_GRUPO = 5
 export const CADA_GRUPO_MS = 10 * MINUTO
-export const ORDINALES = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo']
 export const esperando = (x: WaitlistCliente) => x.status === 'waiting' || x.status === 'notified'
 export interface HoraLibre { hora: string; llave: string; desde: number; ultimo: number; grupos: Array<number | null> }
 /** La hora que se está ofreciendo en este momento, si hay una: la última avisada, futura y sin tomar. */

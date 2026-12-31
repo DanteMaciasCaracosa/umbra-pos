@@ -1,4 +1,5 @@
 import type { Ticket, Expense, Service, DailyRecord, RetardoBarbero, BarberId } from '../types'
+import { conservaDe, idsDelDia, nombreBarbero } from './equipo'
 
 const SERVICES: Record<string, Service> = {
   corte: { id: 'corte', name: 'Corte', price: 180 },
@@ -31,20 +32,6 @@ export const COMMISSION_CHANGE_START_DATE = '2026-12-01'
 
 // El roster cambió el 5 de octubre; los tickets anteriores conservan la nómina histórica.
 export const ROSTER_CHANGE_DATE = '2026-10-05'
-
-// Porcentaje de su parte de servicios que conserva cada barbero desde el 1/12/2026.
-export const BARBER_KEEP_PERCENT: Record<string, number> = {
-  'Sebastián': 60,
-  'David': 60,
-  'Ángel': 60,
-}
-
-export const BARBERS: BarberId[] = Object.keys(BARBER_KEEP_PERCENT) as BarberId[]
-
-// Sólo para conservar los cierres históricos: Sebastián retenía 80% hasta el 30/11/2026.
-const HISTORIC_BARBER_KEEP_PERCENT: Record<string, number> = {
-  'Sebastián': 80,
-}
 
 // José solo permanece en el cálculo histórico anterior al cambio de roster.
 const OLD_BARBER_IDS: BarberId[] = ['Sebastián', 'José', 'David']
@@ -94,7 +81,7 @@ export interface FinancialSummary {
 const roundMoney = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100
 
 export const getBarbersForDate = (date?: string): BarberId[] => (
-  date && date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : BARBERS
+  date && date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : idsDelDia(date)
 )
 
 export const normalizeBarberSelection = (selection: unknown, date?: string): BarberId[] => {
@@ -110,6 +97,9 @@ export const normalizeBarberSelection = (selection: unknown, date?: string): Bar
 export const getTicketBarbers = (ticket: Ticket, date?: string): BarberId[] => (
   normalizeBarberSelection(ticket.participatingBarbers, date || ticket.date)
 )
+
+/** «Sebastián, David, Ángel», con el nombre actual de cada uno. */
+export const nombresDelTicket = (ticket: Ticket, date?: string): string => getTicketBarbers(ticket, date).map(nombreBarbero).join(', ')
 
 const getTicketCalculationParticipants = (ticket: Ticket, date: string): string[] => {
   if (date < ROSTER_CHANGE_DATE) {
@@ -147,12 +137,7 @@ export const getServicePrice = (serviceId: string, date?: string): number => {
   return ORIGINAL_SERVICE_PRICES[serviceId] ?? basePrice
 }
 
-export const getBarberKeepPercent = (barber: string, date?: string): number => {
-  if (date && date < COMMISSION_CHANGE_START_DATE) {
-    return HISTORIC_BARBER_KEEP_PERCENT[barber] ?? BARBER_KEEP_PERCENT[barber] ?? 0
-  }
-  return BARBER_KEEP_PERCENT[barber] ?? 0
-}
+export const getBarberKeepPercent = (barber: string, date?: string): number => conservaDe(barber, date)
 
 export const calculateTicketTotals = (
   items: Ticket['items'],

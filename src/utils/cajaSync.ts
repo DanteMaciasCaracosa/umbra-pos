@@ -1,4 +1,5 @@
-import type { DailyRecord, RetardoBarbero } from '../types'
+import type { Barbero, DailyRecord, RetardoBarbero } from '../types'
+import { ponerEquipo } from './equipo'
 
 // Copia de la caja que ve este aparato. El servidor es la única verdad: cada movimiento se manda solo, y después se piden
 // los días que cambiaron (por este aparato o por cualquier otro).
@@ -6,6 +7,7 @@ export interface EstadoCaja {
   records: Record<string, DailyRecord>
   /** null mientras no se hayan podido leer: nunca se calcula un pago «sin retardos» por falta de datos. */
   retardos: RetardoBarbero[] | null
+  equipo: Barbero[] | null
   /** Cambia cada vez que cambia cualquier número de la caja. */
   version: string
   hoy: string
@@ -31,14 +33,17 @@ interface RespuestaCambios {
   borrados: string[]
   retardosHuella: string
   retardos?: RetardoBarbero[]
+  equipoHuella?: string
+  equipo?: Barbero[]
 }
 
 const SIN_CONEXION = 'Sin conexión con el servidor: los números de Caja pueden no estar al día.'
 
 export class CajaSync {
-  estado: EstadoCaja = { records: {}, retardos: null, version: '', hoy: '', epoch: 0, error: null }
+  estado: EstadoCaja = { records: {}, retardos: null, equipo: null, version: '', hoy: '', epoch: 0, error: null }
   private huellas: Record<string, string> = {}
   private retardosHuella = ''
+  private equipoHuella = ''
   private pendientes = 0
   private movimientos = 0
   private enCurso: Promise<void> | null = null
@@ -63,7 +68,7 @@ export class CajaSync {
       let respuesta: RespuestaCambios
       try {
         respuesta = await this.pedir('/caja/cambios', 'POST', {
-          version: this.estado.version, dias: this.huellas, retardos: this.retardosHuella,
+          version: this.estado.version, dias: this.huellas, retardos: this.retardosHuella, equipo: this.equipoHuella,
         }, this.estado.epoch) as unknown as RespuestaCambios
       } catch (cause) {
         this.poner({ error: cause instanceof ErrorCaja && cause.status ? cause.message : SIN_CONEXION })
@@ -84,9 +89,12 @@ export class CajaSync {
       }
       this.huellas = huellas
       this.retardosHuella = respuesta.retardosHuella
+      this.equipoHuella = respuesta.equipoHuella || ''
+      // Primero el equipo: los pagos que se calculan con estos días dependen de él.
+      if (respuesta.equipo) ponerEquipo(respuesta.equipo)
       this.poner({
         records, version: respuesta.version, hoy: respuesta.hoy, epoch: respuesta.epoch, error: null,
-        ...(respuesta.retardos ? { retardos: respuesta.retardos } : {}),
+        ...(respuesta.retardos ? { retardos: respuesta.retardos } : {}), ...(respuesta.equipo ? { equipo: respuesta.equipo } : {}),
       })
       return
     }

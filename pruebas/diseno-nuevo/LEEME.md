@@ -4,8 +4,9 @@ Recorren la pantalla real en un navegador contra el servidor real del POS, con u
 
     npm run build
     node pruebas/diseno-nuevo/banco.mjs dist 23880 <carpeta_servidor> <carpeta_esquemas> &   # PostgreSQL en 127.0.0.1:5544, usuario postgres
-    python3 pruebas/diseno-nuevo/toques.py    # citas, tickets, gastos, registros contra el servidor, barberos, clientes, espera, asistente
+    python3 pruebas/diseno-nuevo/toques.py    # citas, tickets, gastos, registros, caja y dashboard contra el servidor, retardos, clientes, espera
     # volver a levantar el banco (los toques cambian datos)
     python3 pruebas/diseno-nuevo/toques2.py   # chats, botón de regresar, error de red, volver al diseño anterior, gerente sin cambios
+    python3 pruebas/diseno-nuevo/toques3.py   # barberos (alta, edición, baja, regreso) y versión de computadora
 
 Los esquemas (`clientes.sql`, `pos_umbra.sql`) son la estructura sin datos de las dos bases, igual que en `pruebas/dinero`.

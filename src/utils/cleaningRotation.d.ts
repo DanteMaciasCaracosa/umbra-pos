@@ -12,5 +12,5 @@ export interface CleaningWeek {
   thursday: CleaningAssignment
 }
 
-export function getCleaningRotationWeeks(referenceDate: string, count?: number): CleaningWeek[]
+export function getCleaningRotationWeeks(referenceDate: string, count?: number, quienes?: (fecha: string) => string[]): CleaningWeek[]
 export function formatCleaningDate(date: string): string

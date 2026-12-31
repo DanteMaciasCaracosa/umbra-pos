@@ -1,26 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import type { BarberId, BotFalloDetalle, FalloEstado, RetardoBarbero } from '../types'
+import type { Barbero as DatosDeBarbero, BarberId, RetardoBarbero } from '../types'
 import { usePos } from '../context/PosContext'
-import { useBotFallos } from '../context/BotFallosContext'
 import {
-  corregirBotFallo, corregirRetardo, descartarBotFallo, deshacerRetardo, getBotFallo, getBotFallos, previsualizarRetardo, registrarRetardo, resolverBotFalloAMano, type RetardoPreview,
+  agregarBarbero, corregirRetardo, darDeAltaBarbero, darDeBajaBarbero, deshacerRetardo, editarBarbero, previsualizarRetardo, registrarRetardo, type RetardoPreview,
 } from '../utils/adminApi'
-import { tienePermiso } from '../utils/adminAuth'
-import { FILTRO_ESTADOS, clienteSinAtender, estadoBadge, evidenciaAutor, formatFalloFecha, haceTiempo, iaPasos, revisionAviso, type Tono } from '../utils/botFallos'
-import { BARBERS, calculateDailyEarnings } from '../utils/calculations'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
+import { barbero, conservaDe, fasesDelDia, nombreBarbero, trabaja } from '../utils/equipo'
 import {
-  Boton, Cabeza, Cargando, Chip, Falla, Fila, Hoja, Img, Par, Pregunta, Redondo, Rotulo, Texto, Vacio, refresca, useAccion, useAhora, useDatos, useNav,
+  Boton, Busto, Cabeza, Chip, Falla, Fila, Hoja, Img, Interruptor, Par, Pregunta, Redondo, Texto, useAccion, useNav,
 } from './base'
 import { Icono } from './iconos'
-import { dicho, enLista, horaTexto, larga, mayuscula, pesos } from './reglas'
+import { Dia } from './tiempo'
+import { corta, dicho, digitos, horaTexto, larga, masDias, mayuscula, pesos, telefonoCorto } from './reglas'
 
-const EQUIPO = ['Ángel', 'David', 'Sebastián'].filter((x) => (BARBERS as string[]).includes(x)) as BarberId[]
 const ahoraMexico = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
 const mueve = (hhmm: string, n: number) => { const [h, m] = hhmm.split(':').map(Number); const t = Math.max(0, Math.min(1439, h * 60 + m + n)); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
 
 const Retardo: React.FC<{ previo?: RetardoBarbero; cierra: () => void }> = ({ previo, cierra }) => {
-  const { refrescarCaja } = usePos()
+  const { refrescarCaja, currentDate } = usePos()
   const { avisa } = useNav()
   const [quien, setQuien] = useState<BarberId | ''>(previo?.barberId || '')
   // En la mañana propone la hora actual; más tarde no, porque el descuento saldría enorme por un descuido.
@@ -36,7 +33,7 @@ const Retardo: React.FC<{ previo?: RetardoBarbero; cierra: () => void }> = ({ pr
       previsualizarRetardo(quien, llego, previo?.attendanceDate, previo?.id).then((x) => {
         if (!vigente) return
         setError('')
-        if (x.alreadyRegistered) setNota(`Ya hay un retardo de ${quien} registrado hoy.`)
+        if (x.alreadyRegistered) setNota(`Ya hay un retardo de ${nombreBarbero(quien)} registrado hoy.`)
         else if (!x.eligible) setNota(x.message)
         else setVista(x)
       }).catch((e: unknown) => { if (vigente) setNota(e instanceof globalThis.Error ? e.message : 'No se pudo calcular el descuento.') })
@@ -45,8 +42,8 @@ const Retardo: React.FC<{ previo?: RetardoBarbero; cierra: () => void }> = ({ pr
   }, [quien, llego, previo?.attendanceDate, previo?.id, setError])
   return (
     <Hoja titulo={previo ? 'Corregir retardo' : 'Registrar retardo'} cierra={cierra}>
-      {previo ? <p className="nv-hoja-s">{previo.barberId}, {larga(previo.attendanceDate).toLowerCase()}</p> : (
-        <div className="nv-trio">{EQUIPO.map((x) => <button key={x} type="button" aria-pressed={quien === x} onClick={() => setQuien(x)} className={quien === x ? 'nv-on' : ''}><Img n="barberos" l={54} />{x}</button>)}</div>
+      {previo ? <p className="nv-hoja-s">{nombreBarbero(previo.barberId)}, {larga(previo.attendanceDate).toLowerCase()}</p> : (
+        <div className="nv-trio">{fasesDelDia(currentDate).map((x) => <button key={x.id} type="button" aria-pressed={quien === x.id} onClick={() => setQuien(x.id)} className={quien === x.id ? 'nv-on' : ''}><Busto gerente={x.gerente} l={54} />{x.nombre}</button>)}</div>
       )}
       <div className="nv-llego">
         <b>Hora de llegada</b>
@@ -61,66 +58,38 @@ const Retardo: React.FC<{ previo?: RetardoBarbero; cierra: () => void }> = ({ pr
           if (previo) await corregirRetardo(previo.id, llego)
           else await registrarRetardo(quien as BarberId, llego)
           await refrescarCaja().catch(() => undefined)
-          avisa(previo ? 'Retardo corregido' : `Retardo de ${quien} registrado`)
+          avisa(previo ? 'Retardo corregido' : `Retardo de ${nombreBarbero(quien)} registrado`)
         }, 'No se pudo guardar el retardo.').then((bien) => { if (bien) cierra() })
       }}>Guardar retardo</Boton>
     </Hoja>
   )
 }
 
-export const Barberos: React.FC = () => {
-  const { records, retardos, currentDate, refrescarCaja } = usePos()
+const Retardos: React.FC<{ de?: BarberId }> = ({ de }) => {
+  const { retardos, currentDate, refrescarCaja } = usePos()
   const { avisa } = useNav()
-  const [hoja, setHoja] = useState<'' | 'nuevo' | 'limpieza'>('')
   const [elegido, setElegido] = useState<RetardoBarbero | null>(null)
   const [modo, setModo] = useState<'' | 'editar' | 'anular'>('')
   const [todos, setTodos] = useState(false)
-  const lista = retardos || []
-  const hoy = lista.filter((x) => x.attendanceDate === currentDate && !x.voidedAt)
-  const pagos = calculateDailyEarnings(records[currentDate]?.tickets || [], currentDate, hoy)
-  const turnos = useMemo(() => getCleaningRotationWeeks(currentDate, 4).flatMap((s) => [
-    { fecha: s.mondayDate, quienes: s.monday }, { fecha: s.thursdayDate, quienes: [s.thursday] },
-  ]).filter((x) => x.fecha >= currentDate), [currentDate])
+  const lista = (retardos || []).filter((x) => !de || x.barberId === de)
   const cierra = () => { setElegido(null); setModo('') }
+  const quien = elegido ? nombreBarbero(elegido.barberId) : ''
   return (
-    <div className="nv-pan">
-      <Cabeza titulo="Barberos" />
-      <main className="nv-aire">
+    <>
+      <h2 className="nv-h3">Retardos</h2>
+      {!lista.length ? <p className="nv-esp-n">{retardos ? 'Sin retardos registrados.' : 'No se pudieron cargar los retardos.'}</p> : (
         <div className="nv-tarjeta">
-          {EQUIPO.map((x) => {
-            const r = hoy.find((y) => y.barberId === x)
-            return <Fila key={x} clase="nv-alta"><Img n="barberos" l={56} /><Texto a={x} b={r ? <span className="nv-m-mal">Llegó a las {horaTexto(r.arrivalTime)}</span> : 'Sin retardo hoy'} clase="nv-texto-g" /><b>{pesos(pagos[x]?.netEarnings || 0)}</b></Fila>
-          })}
+          {lista.slice(0, todos ? undefined : 5).map((x) => (
+            <Fila key={x.id} onClick={() => setElegido(x)} clase={x.voidedAt ? 'nv-anulado' : ''}>
+              <Dia k={x.attendanceDate} />
+              <Texto a={de ? `Llegó a las ${horaTexto(x.arrivalTime)}` : nombreBarbero(x.barberId)} b={x.voidedAt ? 'Anulado' : de ? dicho(x.attendanceDate, currentDate) : `Llegó a las ${horaTexto(x.arrivalTime)}`} /><b>{pesos(-x.deductionAmount)}</b>
+            </Fila>
+          ))}
         </div>
-        <h2 className="nv-h3">Limpieza</h2>
-        <div className="nv-tarjeta">
-          {turnos.slice(0, 2).map((x) => <Fila key={x.fecha} onClick={() => setHoja('limpieza')}><Img n="limpieza" l={44} /><Texto a={`${x.fecha === currentDate ? 'Hoy' : larga(x.fecha)}, ${enLista(x.quienes.map((q) => q.barber))}`} b={x.quienes.flatMap((q) => q.tasks).map((t) => t.replace(/\.$/, '')).join('. ')} clase="nv-dosl" /></Fila>)}
-        </div>
-        <h2 className="nv-h3">Retardos</h2>
-        {!lista.length ? <p className="nv-esp-s">{retardos ? 'Sin retardos registrados.' : 'No se pudieron cargar los retardos.'}</p> : (
-          <>
-            <div className="nv-tarjeta">
-              {lista.slice(0, todos ? undefined : 5).map((x) => (
-                <Fila key={x.id} onClick={() => setElegido(x)} clase={x.voidedAt ? 'nv-anulado' : ''}>
-                  <Texto a={x.barberId} b={`${dicho(x.attendanceDate, currentDate)}, llegó a las ${horaTexto(x.arrivalTime)}${x.voidedAt ? ', anulado' : ''}`} /><b>{pesos(-x.deductionAmount)}</b>
-                </Fila>
-              ))}
-            </div>
-            {lista.length > 5 && !todos && <Boton tipo="texto" onClick={() => setTodos(true)}>Ver todos</Boton>}
-          </>
-        )}
-      </main>
-      <footer className="nv-pie"><Boton onClick={() => setHoja('nuevo')}>Registrar retardo</Boton></footer>
-      {hoja === 'nuevo' && <Retardo cierra={() => setHoja('')} />}
-      {hoja === 'limpieza' && (
-        <Hoja titulo="Limpieza" cierra={() => setHoja('')}>
-          <div className="nv-largo">
-            {turnos.map((x) => <section key={x.fecha}><h3>{x.fecha === currentDate ? 'Hoy' : larga(x.fecha)}</h3>{x.quienes.map((q) => <p key={q.barber}><b>{q.barber}</b><span>{q.tasks.join(' ')}</span></p>)}</section>)}
-          </div>
-        </Hoja>
       )}
+      {lista.length > 5 && !todos && <Boton tipo="texto" onClick={() => setTodos(true)}>Ver todos</Boton>}
       {elegido && !modo && (
-        <Hoja titulo={elegido.barberId} sub={`${larga(elegido.attendanceDate)}, llegó a las ${horaTexto(elegido.arrivalTime)}`} cierra={cierra}>
+        <Hoja titulo={quien} sub={`${larga(elegido.attendanceDate)}, llegó a las ${horaTexto(elegido.arrivalTime)}`} cierra={cierra}>
           <div className="nv-tarjeta nv-abajo">
             <Par a="Descuento" b={pesos(-elegido.deductionAmount)} /><Par a="Registró" b={mayuscula(elegido.registeredBy === 'admin' ? 'administrador' : 'gerente')} />
             {(elegido.editHistory || []).map((x, i) => <Par key={i} a="Antes" b={`${horaTexto(x.previous.arrivalTime)}, ${pesos(-x.previous.deductionAmount)}`} />)}
@@ -130,88 +99,145 @@ export const Barberos: React.FC = () => {
       )}
       {elegido && modo === 'editar' && <Retardo previo={elegido} cierra={cierra} />}
       {elegido && modo === 'anular' && (
-        <Pregunta titulo="¿Anular el retardo?" sub={`${elegido.barberId} recupera ${pesos(elegido.deductionAmount)} en su pago de ese día.`} si="Anular retardo" rojo cierra={cierra}
+        <Pregunta titulo="¿Anular el retardo?" sub={`${quien} recupera ${pesos(elegido.deductionAmount)} en su pago de ese día.`} si="Anular retardo" rojo cierra={cierra}
           hacer={async () => { await deshacerRetardo(elegido.id); await refrescarCaja().catch(() => undefined); avisa('Retardo anulado') }} />
       )}
-    </div>
+    </>
   )
 }
 
-const TONO: Record<Tono, string> = { rojo: 'rojo', ambar: 'ambar', verde: 'verde', gris: 'gris', oscuro: 'gris' }
-export const Asistente: React.FC = () => {
-  const { summary } = useBotFallos()
-  const { ir } = useNav()
-  const ahora = useAhora(60_000)
-  const [estado, setEstado] = useState<FalloEstado | ''>('')
-  const [cuantos, setCuantos] = useState(50)
-  const { datos, error } = useDatos(`fallas:${estado}:${cuantos}`, async () => {
-    let items: Awaited<ReturnType<typeof getBotFallos>>['items'] = []
-    let hay = true
-    while (hay && items.length < cuantos) {
-      const r = await getBotFallos({ estado, offset: items.length })
-      items = items.concat(r.items)
-      hay = r.hasMore && r.items.length > 0
-    }
-    return { items, hay }
-  }, 15_000)
-  const aviso = revisionAviso(summary?.revision, ahora)
-  const abiertas = (summary?.nuevos || 0) + (summary?.enCorreccion || 0)
-  return (
-    <div className="nv-pan">
-      <Cabeza titulo="Asistente" />
-      <main className="nv-aire">
-        <section className="nv-robot">
-          <Img n="asistente" l={104} />
-          <h2>{!summary ? 'Consultando' : aviso ? 'Sin revisión reciente' : abiertas ? (abiertas === 1 ? '1 falla por revisar' : `${abiertas} fallas por revisar`) : 'En orden'}</h2>
-          <p>{aviso || (summary?.revision.ultimaCorrida ? `Última revisión ${haceTiempo(summary.revision.ultimaCorrida, ahora)}, ${summary.revision.conversaciones} conversaciones` : ' ')}</p>
-        </section>
-        <div className="nv-chips nv-chips-m">{FILTRO_ESTADOS.map((x) => <Chip key={x.id} on={estado === x.id} onClick={() => { setEstado(x.id); setCuantos(50) }}>{x.label}</Chip>)}</div>
-        <Falla>{error}</Falla>
-        {!datos ? !error && <Cargando /> : datos.items.length ? (
-          <div className="nv-tarjeta">
-            {datos.items.map((x) => { const b = estadoBadge(x); return <Fila key={x.id} onClick={() => ir({ s: 'falla', id: x.id })}><Texto a={x.tipo || 'Falla del asistente'} b={<>{x.clienteNombre || 'Cliente'}, {haceTiempo(x.ocurrioEn, ahora)}{clienteSinAtender(x) && <span className="nv-m-mal nv-bloque">Cliente sin atender</span>}</>} clase="nv-suelto" /><Rotulo tono={TONO[b.tono]}>{b.label}</Rotulo></Fila> })}
-          </div>
-        ) : <Vacio titulo="Sin fallas" />}
-        {datos?.hay && <Boton tipo="texto" onClick={() => setCuantos(cuantos + 50)}>Ver más</Boton>}
-      </main>
-    </div>
-  )
-}
-
-export const FallaBot: React.FC<{ id: string }> = ({ id }) => {
+const cargo = (x: DatosDeBarbero) => (x.gerente ? 'Gerente' : 'Barbero')
+export const Barberos: React.FC = () => {
+  const { retardos, currentDate, equipo, refrescarCaja } = usePos()
   const { ir, avisa } = useNav()
-  const { refresh } = useBotFallos()
-  const { datos: x, error, poner } = useDatos<BotFalloDetalle>(`falla:${id}`, async () => (await getBotFallo(id)).caso, 5_000)
-  const [hoja, setHoja] = useState<'' | 'corregir' | 'descartar' | 'resolver'>('')
-  const [nota, setNota] = useState('')
-  const decide = async (accion: () => Promise<{ caso: BotFalloDetalle }>, texto: string) => { poner((await accion()).caso); refresca('fallas:'); refresh(); avisa(texto) }
-  if (!x) return <div className="nv-pan"><Cabeza titulo="Falla" /><main className="nv-aire">{error ? <Falla>{error}</Falla> : <Cargando />}</main></div>
-  const b = estadoBadge(x)
-  const pasos = iaPasos(x)
-  const puede = tienePermiso('bot-fallos:gestionar') && x.acciones.corregir
-  const abre = (h: typeof hoja) => { setNota(''); setHoja(h) }
+  const [hoja, setHoja] = useState(false)
+  const [regresa, setRegresa] = useState<DatosDeBarbero | null>(null)
+  const activos = fasesDelDia(currentDate)
+  const fuera = (equipo || []).filter((x) => x.periodos.length > 0 && !trabaja(x, currentDate))
   return (
     <div className="nv-pan">
-      <Cabeza titulo="Falla">{x.clienteTelefono && <Redondo i="chat" t={22} e="Abrir chat del cliente" onClick={() => ir({ s: 'chat', telefono: x.clienteTelefono, nombre: x.clienteNombre })} />}</Cabeza>
+      <Cabeza titulo="Barberos" />
       <main className="nv-aire">
-        <section className="nv-falla">
-          <Rotulo tono={TONO[b.tono]}>{b.label}</Rotulo><h2>{x.tipo || 'Falla del asistente'}</h2><p>{x.clienteNombre || 'Cliente'}, {formatFalloFecha(x.ocurrioEn)}</p>
-          {clienteSinAtender(x) && <p className="nv-m-mal">Cliente sin atender</p>}
-        </section>
-        <Falla>{error}</Falla>
-        {pasos.length > 0 && <div className="nv-tarjeta nv-abajo">{pasos.map((p) => <Par key={p.id} a={p.label} b={{ hecho: <Icono n="listo" color="#15803d" />, actual: 'En curso', pendiente: '', fallo: <span className="nv-m-mal">Falló</span> }[p.estado]} />)}{x.ia.mensaje && <p className="nv-parrafo">{x.ia.mensaje}</p>}</div>}
-        {([['Resumen', x.resumen], ['Qué pidió el cliente', x.pidioCliente], ['Qué hizo el asistente', x.hizoBot], ['Por qué pasó', x.causaProbable], ['Qué se propone corregir', x.arregloPropuesto], ['Nota', x.nota || '']] as const).filter(([, t]) => t).map(([t, c]) => <section key={t}><h2 className="nv-h3">{t}</h2><p className="nv-suelta">{c}</p></section>)}
-        {x.evidencia.length > 0 && <><h2 className="nv-h3">Conversación</h2><div className="nv-evid">{x.evidencia.map((m) => <div key={`${m.id}-${m.hora || ''}`} className={m.de === 'cliente' ? '' : 'nv-yo'}><small>{evidenciaAutor(m.de)}</small><p>{m.texto}</p></div>)}</div></>}
-        {x.ia.commitUrl && <a className="nv-enlace" href={x.ia.commitUrl} target="_blank" rel="noopener noreferrer">Ver el cambio <Icono n="externo" t={16} /></a>}
+        <div className="nv-equipo">
+          {activos.map((x, i) => {
+            const tarde = (retardos || []).find((y) => y.barberId === x.id && y.attendanceDate === currentDate && !y.voidedAt)
+            const ultimo = x.periodos[x.periodos.length - 1].hasta
+            return (
+              // Sin la lista del servidor no hay nada que editar: se muestra el equipo y ya.
+              <button key={x.id} type="button" disabled={!equipo} onClick={() => ir({ s: 'barbero', id: x.id })} className={x.gerente ? 'nv-gerente' : ''}>
+                <Busto gerente={x.gerente} l={84} />
+                <span className="nv-texto"><b>{x.nombre}</b><small className={x.gerente ? 'nv-oro' : ''}>{cargo(x)}</small><small>Fase {i + 1}, recibe {conservaDe(x.id, currentDate)}{'\u00a0'}%</small>{tarde && <small className="nv-m-mal">Llegó a las {horaTexto(tarde.arrivalTime)}</small>}{ultimo && <small className="nv-m-aviso">Hoy es su último día</small>}</span>
+                {equipo && <Icono n="sigue" t={16} color="#b5b5b5" />}
+              </button>
+            )
+          })}
+          {equipo && <button type="button" className="nv-agrega" onClick={() => ir({ s: 'barbero' })}><Img n="barbero_mas" l={84} /><span className="nv-texto"><b>Agregar barbero</b></span></button>}
+        </div>
+        <Retardos />
+        {fuera.length > 0 && (
+          <>
+            <h2 className="nv-h3">Ya no trabajan</h2>
+            <div className="nv-tarjeta">{fuera.map((x) => <Fila key={x.id} onClick={() => setRegresa(x)}><Texto a={x.nombre} b={`Hasta el ${corta(x.periodos[x.periodos.length - 1].hasta || currentDate)}`} /></Fila>)}</div>
+          </>
+        )}
       </main>
-      {puede && <footer className="nv-pie"><Boton onClick={() => abre('corregir')}>{x.acciones.reintento ? 'Reintentar corrección' : 'Corregir'}</Boton><div className="nv-dosb"><Boton tipo="gris" onClick={() => abre('resolver')}>Ya se resolvió</Boton><Boton tipo="gris" onClick={() => abre('descartar')}>Descartar</Boton></div></footer>}
-      {hoja === 'corregir' && <Pregunta titulo="¿Corregir y publicar?" sub="La IA corregirá el asistente y, si todas las pruebas pasan, lo subirá a producción." si="Corregir" cierra={() => setHoja('')} hacer={() => decide(() => corregirBotFallo(id), 'Corrección enviada')} />}
-      {(hoja === 'descartar' || hoja === 'resolver') && (
-        <Pregunta titulo={hoja === 'descartar' ? '¿Descartar la falla?' : '¿Ya se resolvió?'} sub="Puede dejar una nota; no es obligatoria." si={hoja === 'descartar' ? 'Descartar' : 'Marcar como resuelta'} cierra={() => setHoja('')}
-          hacer={() => decide(() => (hoja === 'descartar' ? descartarBotFallo(id, nota) : resolverBotFalloAMano(id, nota)), hoja === 'descartar' ? 'Falla descartada' : 'Falla resuelta')}>
-          <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} maxLength={500} aria-label="Nota" placeholder="Nota" className="nv-campo nv-area nv-abajo" />
+      <footer className="nv-pie"><Boton onClick={() => setHoja(true)}>Registrar retardo</Boton></footer>
+      {hoja && <Retardo cierra={() => setHoja(false)} />}
+      {regresa && (
+        <Pregunta titulo={`¿${regresa.nombre} vuelve a trabajar?`} sub="Desde hoy aparecerá en los tickets, el reparto, las fases y la limpieza." si="Dar de alta" cierra={() => setRegresa(null)}
+          hacer={async () => { await darDeAltaBarbero(regresa.id); await refrescarCaja(); avisa(`${regresa.nombre} está de alta`) }} />
+      )}
+    </div>
+  )
+}
+
+/** Alta y edición de un barbero. Lo que ya ganó en otros días no cambia con nada de esto. */
+export const Barbero: React.FC<{ id?: string }> = ({ id }) => {
+  const { currentDate, refrescarCaja } = usePos()
+  const { atras, avisa } = useNav()
+  const previo = id ? barbero(id) : undefined
+  const activos = fasesDelDia(currentDate)
+  const lugar = activos.findIndex((x) => x.id === id) + 1
+  const [nombre, setNombre] = useState(previo?.nombre || '')
+  const [telefono, setTelefono] = useState(telefonoCorto(previo?.telefono))
+  const [gerente, setGerente] = useState(previo?.gerente || false)
+  const [parte, setParte] = useState(String(previo ? conservaDe(previo.id, currentDate) : 60))
+  const [fase, setFase] = useState(lugar)
+  const [baja, setBaja] = useState(false)
+  const [ultimo, setUltimo] = useState(currentDate)
+  const { ocupado, error, haz } = useAccion()
+  const conserva = Number(parte)
+  const bien = nombre.trim().length > 1 && parte !== '' && conserva <= 100 && [0, 10].includes(digitos(telefono).length)
+  const cambio = !previo || nombre.trim() !== previo.nombre || digitos(telefono) !== (previo.telefono || '') || gerente !== previo.gerente || conserva !== conservaDe(previo.id, currentDate) || fase !== lugar
+  const mueve5 = (n: number) => setParte(String(Math.max(0, Math.min(100, conserva + n))))
+  const guardar = async () => {
+    const datos = { nombre: nombre.trim(), telefono: digitos(telefono), gerente, conserva }
+    if (previo) await editarBarbero(previo.id, { ...datos, ...(fase !== lugar ? { fase } : {}) })
+    else await agregarBarbero(datos)
+    await refrescarCaja().catch(() => undefined)
+    atras()
+    avisa(previo ? 'Cambios guardados' : `${datos.nombre} está de alta`)
+  }
+  return (
+    <div className="nv-pan">
+      <Cabeza titulo={previo ? 'Editar barbero' : 'Agregar barbero'} />
+      <main className="nv-aire">
+        <section className={`nv-ficha-b ${gerente ? 'nv-gerente' : ''}`}><Busto gerente={gerente} l={136} /><h2>{nombre.trim() || 'Nombre'}</h2><p className={gerente ? 'nv-oro' : ''}>{gerente ? 'Gerente' : 'Barbero'}</p></section>
+        <div className="nv-forma">
+          <label><span>Nombre</span><input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={30} autoComplete="off" autoCapitalize="words" className="nv-campo" /></label>
+          <label><span>Teléfono</span><input type="tel" inputMode="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} maxLength={16} autoComplete="off" placeholder="Opcional" className="nv-campo" /></label>
+        </div>
+        <Interruptor on={gerente} cambia={setGerente}>Gerente</Interruptor>
+        <div className="nv-ajuste">
+          <span className="nv-texto"><b>Recibe de cada servicio</b><small>{previo ? 'El cambio cuenta desde hoy' : 'El resto es para UMBRA'}</small></span>
+          <div className="nv-paso"><Redondo i="menos" t={18} e="Bajar 5 %" disabled={conserva <= 0} onClick={() => mueve5(-5)} /><label><input inputMode="numeric" value={parte} onChange={(e) => setParte(e.target.value.replace(/\D/g, '').slice(0, 3))} aria-label="Porcentaje que recibe" /><span>%</span></label><Redondo i="mas" t={18} e="Subir 5 %" disabled={conserva >= 100} onClick={() => mueve5(5)} /></div>
+        </div>
+        {previo && lugar > 0 && activos.length > 1 && (
+          <div className="nv-ajuste"><b>Fase en la visita</b><div className="nv-chips-v">{activos.map((x, i) => <Chip key={x.id} on={fase === i + 1} onClick={() => setFase(i + 1)}>{i + 1}</Chip>)}</div></div>
+        )}
+        <Falla>{error}</Falla>
+        {previo && (
+          <>
+            <Retardos de={previo.id} />
+            {!previo.periodos[previo.periodos.length - 1].hasta && activos.length > 1 && <Boton tipo="texto-rojo" className="nv-sep" onClick={() => setBaja(true)}>Dar de baja</Boton>}
+          </>
+        )}
+      </main>
+      <footer className="nv-pie"><Boton ocupado={ocupado} disabled={!bien || !cambio} onClick={() => { void haz(guardar, 'No se pudo guardar. Intente de nuevo.') }}>{previo ? 'Guardar cambios' : 'Dar de alta'}</Boton></footer>
+      {baja && previo && (
+        <Pregunta titulo={`¿Dar de baja a ${previo.nombre}?`} sub="Dejará de aparecer en los tickets, el reparto, las fases y la limpieza. Lo que ya ganó se conserva." si="Dar de baja" rojo cierra={() => setBaja(false)}
+          hacer={async () => { await darDeBajaBarbero(previo.id, ultimo); await refrescarCaja().catch(() => undefined); atras(); avisa(`${previo.nombre} se dio de baja`) }}>
+          <p className="nv-campo-t">Su último día de trabajo</p>
+          <div className="nv-cuatro nv-mitad">{[currentDate, masDias(currentDate, -1)].map((k) => <Chip key={k} on={ultimo === k} onClick={() => setUltimo(k)}>{dicho(k, currentDate)}</Chip>)}</div>
         </Pregunta>
       )}
+    </div>
+  )
+}
+
+export const Limpieza: React.FC = () => {
+  const { currentDate, equipo } = usePos()
+  const turnos = useMemo(() => getCleaningRotationWeeks(currentDate, 4, (k) => fasesDelDia(k).map((x) => x.id)).flatMap((s) => [
+    { fecha: s.mondayDate, quienes: s.monday }, { fecha: s.thursdayDate, quienes: [s.thursday] },
+  ]).filter((x) => x.fecha >= currentDate),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- el equipo llega con la caja y cambia el rol
+  [currentDate, equipo])
+  return (
+    <div className="nv-pan">
+      <Cabeza titulo="Limpieza" />
+      <main className="nv-aire nv-limpieza">
+        {turnos.map((x, i) => (
+          <section key={x.fecha} className={`nv-aseo ${i ? '' : 'nv-aseo-on'}`}>
+            <header><Dia k={x.fecha} negro={!i} l={64} /><span className="nv-texto"><b>{x.fecha <= masDias(currentDate, 1) ? dicho(x.fecha, currentDate) : larga(x.fecha).split(' ')[0]}</b><small>{corta(x.fecha)}</small></span>{!i && <Img n="limpieza" l={76} />}</header>
+            {x.quienes.map((q) => (
+              <article key={q.barber}>
+                <Busto gerente={barbero(q.barber)?.gerente} l={48} />
+                <div><h3>{nombreBarbero(q.barber)}</h3><ul>{q.tasks.map((t) => <li key={t}>{t.replace(/\.$/, '')}</li>)}</ul></div>
+              </article>
+            ))}
+          </section>
+        ))}
+      </main>
     </div>
   )
 }

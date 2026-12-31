@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { ChevronDown, Minus, Plus, X } from 'lucide-react'
 import { Ticket, CitaAdmin, BarberId } from '../../types'
-import { SERVICES_LIST, calculateTicketTotals, getBarbersForDate, getServicePrice, normalizeBarberSelection } from '../../utils/calculations'
+import { fasesDelDia, nombreBarbero } from '../../utils/equipo'
+import { ROSTER_CHANGE_DATE, SERVICES_LIST, calculateTicketTotals, getBarbersForDate, getServicePrice, normalizeBarberSelection } from '../../utils/calculations'
 import { createFixedProductLine, getProductQuantity } from '../../utils/productCatalog'
 import { createRecordId, formatCurrency, formatDateFull, formatTime, getLocalDateKey, montoATexto, montoTecleado } from '../../utils/formatting'
 import { CampoDinero } from '../CampoDinero'
@@ -21,12 +22,7 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
 }) => {
   const admin = esAdmin()
   const calculationDate = editingTicket?.date || defaultDate || getLocalDateKey()
-  const barberDisplayOrder = calculationDate < '2026-10-05'
-    ? ['Sebastián', 'José', 'David']
-    : ['Ángel', 'David', 'Sebastián']
-  const roster = [...getBarbersForDate(calculationDate)].sort((left, right) => (
-    barberDisplayOrder.indexOf(left) - barberDisplayOrder.indexOf(right)
-  ))
+  const roster = calculationDate < ROSTER_CHANGE_DATE ? getBarbersForDate(calculationDate) : fasesDelDia(calculationDate).map((x) => x.id)
   const isEditingTicket = Boolean(editingTicket)
   const ticketBarbersKey = editingTicket?.participatingBarbers?.join('|') || ''
   const defaultBarbersKey = defaultBarbers?.join('|') || ''
@@ -257,7 +253,7 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
                       }}
                       className="h-4 w-4 accent-zinc-900"
                     />
-                    {barber}
+                    {nombreBarbero(barber)}
                   </label>
                 ))}
                 {items.length > 0 && selectedBarbers.length === 0 && (

@@ -1,19 +1,17 @@
 import React from 'react'
-import { DollarSign, BarChart3, Users, Scissors, FileText, Bot } from 'lucide-react'
+import { DollarSign, BarChart3, Users, Scissors, FileText } from 'lucide-react'
 import { esAdmin } from '../../utils/adminAuth'
 
-export type Tab = 'caja' | 'dashboard' | 'registros' | 'citas' | 'barberos' | 'fallos'
+export type Tab = 'caja' | 'dashboard' | 'registros' | 'citas' | 'barberos'
 
 interface BottomTabsProps {
   activeTab: Tab
   onTabChange: (tab: Tab) => void
   // Pestañas con punto rojo (p. ej. un cliente pidió hablar con un asesor).
   attentionTabs?: Partial<Record<Tab, boolean>>
-  // Fallos del bot: la pestaña solo existe para quien tiene ese permiso (administrador).
-  showFallos?: boolean
 }
 
-export const BottomTabs: React.FC<BottomTabsProps> = ({ activeTab, onTabChange, attentionTabs = {}, showFallos = false }) => {
+export const BottomTabs: React.FC<BottomTabsProps> = ({ activeTab, onTabChange, attentionTabs = {} }) => {
   const admin = esAdmin()
   // El buscador de clientes y la lista de espera viven dentro de Citas.
   const tabs: { id: Tab; label: string; icon: typeof DollarSign }[] = admin
@@ -23,7 +21,6 @@ export const BottomTabs: React.FC<BottomTabsProps> = ({ activeTab, onTabChange, 
       { id: 'registros', label: 'Registros', icon: FileText },
       { id: 'citas', label: 'Clientes', icon: Users },
       { id: 'barberos', label: 'Barberos', icon: Scissors },
-      ...(showFallos ? [{ id: 'fallos' as const, label: 'Bot', icon: Bot }] : []),
     ]
     : [
       { id: 'caja', label: 'Caja', icon: DollarSign },
@@ -43,8 +40,8 @@ export const BottomTabs: React.FC<BottomTabsProps> = ({ activeTab, onTabChange, 
         <button
           key={id}
           onClick={() => onTabChange(id)}
-          aria-label={attentionTabs[id] ? `${label}: ${id === 'fallos' ? 'hay fallos del bot por revisar' : 'hay clientes esperando respuesta'}` : label}
-          className={`relative ${tabs.length > 5 ? 'flex-auto px-1' : 'flex-1 px-1'} flex flex-col items-center gap-1 py-3 rounded-full transition-all ${
+          aria-label={attentionTabs[id] ? `${label}: hay clientes esperando respuesta` : label}
+          className={`relative flex-1 px-1 flex flex-col items-center gap-1 py-3 rounded-full transition-all ${
             activeTab === id ? 'bg-white text-zinc-900' : 'text-zinc-400 hover:text-white'
           }`}
         >
@@ -54,7 +51,7 @@ export const BottomTabs: React.FC<BottomTabsProps> = ({ activeTab, onTabChange, 
               <span className={`absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ${activeTab === id ? 'ring-white' : 'ring-zinc-950'}`} aria-hidden="true" />
             )}
           </span>
-          <span className={`font-medium ${tabs.length > 5 ? 'text-[11px] tracking-tight min-[400px]:text-xs' : 'text-xs'}`}>{label}</span>
+          <span className="text-xs font-medium">{label}</span>
         </button>
       ))}
     </nav>

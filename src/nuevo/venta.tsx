@@ -4,18 +4,19 @@ import { CampoDinero } from '../components/CampoDinero'
 import { usePos } from '../context/PosContext'
 import { getCita } from '../utils/adminApi'
 import { calculateTicketTotals, getBarbersForDate, normalizeBarberSelection } from '../utils/calculations'
+import { barbero, nombreBarbero } from '../utils/equipo'
 import { getExpenseDisplayName } from '../utils/expenseDisplay'
 import { createRecordId, montoATexto, montoTecleado } from '../utils/formatting'
 import { FIXED_PRODUCT_CATALOG, createFixedProductLine } from '../utils/productCatalog'
 import { confirmAndDeleteVisit, isNoShowDueForVisit } from '../utils/visitDeletion'
-import { Boton, Cabeza, Chip, Falla, Fila, Hoja, Img, Interruptor, Pregunta, Redondo, Texto, Vacio, refresca, useAccion, useNav } from './base'
+import { Boton, Busto, Cabeza, Chip, Falla, Fila, Hoja, Img, Interruptor, Pregunta, Redondo, Texto, Vacio, refresca, useAccion, useNav } from './base'
 import { Icono } from './iconos'
+import { Dias } from './tiempo'
 import {
-  DOS_HORAS, PLURAL, SERVICIOS, dicho, enLista, frecuentes, hora, larga, mayuscula, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo,
+  DOS_HORAS, PLURAL, SERVICIOS, dicho, enLista, enOrden, frecuentes, hora, larga, mayuscula, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo,
 } from './reglas'
 
 const POLVO = FIXED_PRODUCT_CATALOG.polvo.unitPrice
-const ORDEN: BarberId[] = ['Ángel', 'David', 'Sebastián', 'José']
 
 const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: () => void; quitar?: boolean }> = ({ inicial, listo, cierra, quitar }) => {
   const [n, setN] = useState(Math.max(1, inicial))
@@ -39,7 +40,7 @@ const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: 
 export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: TicketDatos }> = ({ fecha, cita, ticket }) => {
   const { records, currentDate, addTicket, updateTicket, deleteTicket, correctAttendance, reopenDay, closeDay } = usePos()
   const { atras, listo, avisa } = useNav()
-  const equipo = useMemo(() => [...getBarbersForDate(fecha)].sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b)), [fecha])
+  const equipo = useMemo(() => enOrden(getBarbersForDate(fecha), (x) => x), [fecha])
   const [servicios, setServicios] = useState<Record<string, number>>(() => Object.fromEntries((ticket?.items || []).map((x) => [x.serviceId, x.quantity])))
   const [polvo, setPolvo] = useState(() => (ticket ? polvosDe(ticket) : 0))
   const [barberos, setBarberos] = useState<BarberId[]>(() => normalizeBarberSelection(ticket ? ticket.participatingBarbers : records[fecha]?.barberSelectionDefault, fecha))
@@ -135,7 +136,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
           </button>
         </div>
         <div className="nv-ajustes">
-          <Fila onClick={() => setHoja('barberos')}><b>Barberos</b><span>{enLista(quien) || 'Seleccionar'}</span></Fila>
+          <Fila onClick={() => setHoja('barberos')}><b>Barberos</b><span>{enLista(quien.map(nombreBarbero)) || 'Seleccionar'}</span></Fila>
           <Fila onClick={() => setHoja('propina')}><b>Propina</b><span>{pesos(tip)}</span></Fila>
           <Fila onClick={() => setHoja('nota')}><b>Nota</b><span className="nv-corta">{nota.trim() || 'Agregar'}</span></Fila>
         </div>
@@ -150,7 +151,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
           <div className="nv-elige">
             {equipo.map((x) => {
               const on = barberos.includes(x)
-              return <button key={x} type="button" role="checkbox" aria-checked={on} onClick={() => setBarberos(on ? barberos.filter((y) => y !== x) : [...barberos, x])}><Img n="barberos" l={48} /><b>{x}</b><i>{on && <Icono n="listo" t={16} />}</i></button>
+              return <button key={x} type="button" role="checkbox" aria-checked={on} onClick={() => setBarberos(on ? barberos.filter((y) => y !== x) : [...barberos, x])}><Busto gerente={barbero(x)?.gerente} l={48} /><b>{nombreBarbero(x)}</b><i>{on && <Icono n="listo" t={16} />}</i></button>
             })}
           </div>
           <Interruptor on={todoElDia && items.length > 0} disabled={!items.length || !quien.length} cambia={setTodoElDia}>Aplicar al resto del día</Interruptor>
@@ -232,19 +233,22 @@ const suma = (l: Expense[]) => l.reduce((n, x) => n + Number(x.amount || 0), 0)
 export const Gastos: React.FC = () => {
   const { currentDate, records } = usePos()
   const { ir } = useNav()
-  const lista = [...(records[currentDate]?.expenses || [])].reverse()
+  const [elegido, setElegido] = useState('')
+  const dia = elegido || currentDate
+  const lista = [...(records[dia]?.expenses || [])].reverse()
   return (
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Gastos</h1></header>
+      <Dias dia={dia} hoy={currentDate} elige={setElegido} />
       <main className="nv-aire">
-        <section className="nv-cifra"><div><p>Hoy</p><b>{pesos(suma(lista))}</b></div><Img n="gastos" l={84} /></section>
+        <section className="nv-cifra"><div><p>{dia === currentDate ? 'Hoy' : larga(dia)}</p><b>{pesos(suma(lista))}</b></div><Img n="gastos" l={84} /></section>
         {lista.length ? (
           <div className="nv-tarjeta nv-sep">
-            {lista.map((x) => <Fila key={x.id} onClick={() => ir({ s: 'gasto', fecha: currentDate, gasto: x })}><Texto a={getExpenseDisplayName(x)} b={hora(x.timestamp)} /><b>{pesos(x.amount)}</b></Fila>)}
+            {lista.map((x) => <Fila key={x.id} onClick={() => ir({ s: 'gasto', fecha: dia, gasto: x })}><Texto a={getExpenseDisplayName(x)} b={hora(x.timestamp)} /><b>{pesos(x.amount)}</b></Fila>)}
           </div>
-        ) : <Vacio titulo="Sin gastos hoy" />}
+        ) : <Vacio titulo={dia === currentDate ? 'Sin gastos hoy' : 'Sin gastos ese día'} />}
       </main>
-      <div className="nv-pie-nav"><Boton onClick={() => ir({ s: 'gasto', fecha: currentDate })}>Registrar gasto</Boton></div>
+      <div className="nv-pie-nav"><Boton onClick={() => ir({ s: 'gasto', fecha: dia })}>Registrar gasto</Boton></div>
     </div>
   )
 }

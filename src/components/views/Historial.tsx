@@ -6,7 +6,7 @@ import {
   calculateFinancialSummary,
   calculateTicketTotal,
   calculateTicketServiceAndTipTotal,
-  getTicketBarbers,
+  nombresDelTicket,
   getServicePrice,
   SERVICES_LIST,
 } from '../../utils/calculations'
@@ -16,6 +16,7 @@ import { RegistrarGastoModal } from '../Modals/RegistrarGastoModal'
 import { RegistrarProductoModal } from '../Modals/RegistrarProductoModal'
 import { Ticket, Expense } from '../../types'
 import { esAdmin } from '../../utils/adminAuth'
+import { nombreBarbero } from '../../utils/equipo'
 import {
   calculateProductCost,
   calculateProductGrossMargin,
@@ -402,7 +403,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
                         <div className="space-y-2">
                           {currentBarberEarnings.map((earning) => (
                             <div key={earning.barber} className="bg-zinc-50 p-3 rounded-xl flex items-center justify-between">
-                              <span className="font-semibold text-zinc-900">{earning.barber}</span>
+                              <span className="font-semibold text-zinc-900">{nombreBarbero(earning.barber)}</span>
                               <span className={`font-bold ${earning.netEarnings < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                                 {formatCurrency(earning.netEarnings)}
                               </span>
@@ -450,7 +451,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
                                   ))}
                                   {(ticket.items || []).length > 0 && (
                                     <p className="mt-1 text-xs text-zinc-600">
-                                      Participaron: {getTicketBarbers(ticket, date).join(', ')}
+                                      Participaron: {nombresDelTicket(ticket, date)}
                                     </p>
                                   )}
                                   {ticket.tip > 0 && <p className="mt-1 text-xs text-emerald-700">Propina: {formatCurrency(ticket.tip)}</p>}
@@ -503,7 +504,7 @@ export const Historial: React.FC<HistorialProps> = ({ embedded = false, onSaved 
                                   <p className="text-xs text-zinc-500">{formatTime(item.ticket.timestamp || item.ticket.date)}</p>
                                   {admin && item.ticket.clientName && <p className="mt-1 text-xs text-zinc-600">Cliente: {item.ticket.clientName}</p>}
                                   <p className="mt-1 text-xs text-zinc-600">
-                                    Participaron: {getTicketBarbers(item.ticket, date).join(', ')}
+                                    Participaron: {nombresDelTicket(item.ticket, date)}
                                   </p>
                                 </div>
                                 <p className="shrink-0 font-bold text-emerald-600">+{formatCurrency(item.amount)}</p>

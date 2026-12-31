@@ -7,6 +7,14 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
+## Segunda vuelta del diseño nuevo (30-dic-2026, noche): lista, falta publicar
+- Pantalla: Caja al centro de la barra (reparto por barbero de cualquier día), Registros solo por día, citas por hora, ficha de cita y de cliente nuevas, Lista de espera por grupos, Limpieza aparte,
+  silla ocupada, versión de computadora y sin el asistente de fallas (tampoco en el diseño anterior; las rutas `/bot-fallos` del servidor y el monitor de n8n siguen ahí).
+- Servidor: `server/equipo.js` (nuevo) guarda a los barberos en `pos_barberos` y sus cambios en `pos_barberos_cambios` (se crean y se llenan solas al arrancar). `payroll.js`, `caja.js`, `auth.js` e
+  `index.js` solo se enganchan a él. Los días pasados no cambian: con la caja real, 526 comparaciones contra el cálculo publicado y 0 distintas. Va junto con `a343d70`.
+- La pantalla nueva funciona también con el servidor de antes (Barberos queda solo de lectura), así que el orden es servidor y luego pantalla; para regresar, al revés.
+- Si se regresa el servidor después de dar de alta o de baja a alguien, vuelve el equipo fijo en el código (Sebastián, David y Ángel); las tablas se quedan sin usarse.
+
 ## Diseño nuevo del administrador (30-dic-2026, 20:06; corregido a las 20:35)
 - **Publicado ahora:** `index-C-TVgL4Y.js`, `index-DrazSGdf.css`, `AppNueva-BXX61cg8.js` y sus imágenes (commit `aed5bc8`). No se tocó `pos-api`, la base ni n8n. El gerente sigue con sus
   pantallas de siempre y no descarga `AppNueva`; la entrada con PIN (`src/nuevo/Acceso.tsx`) sí es la nueva para todos, porque antes del PIN no se sabe quién entra.

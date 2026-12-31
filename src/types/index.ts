@@ -66,12 +66,19 @@ export interface DailyRecord {
   isClosed: boolean
 }
 
-export type BarberId = 'Sebastián' | 'José' | 'David' | 'Ángel'
+/** Identificador fijo del barbero: el nombre con el que se dio de alta. Para mostrarlo, nombreBarbero(). */
+export type BarberId = string
 
-export interface Barber {
+export interface Barbero {
   id: BarberId
-  name: string
-  commissionRate?: number
+  nombre: string
+  /** Solo lo recibe el administrador. */
+  telefono?: string
+  gerente: boolean
+  /** Orden en que atiende dentro de la visita. */
+  fase: number
+  periodos: Array<{ desde: string; hasta: string | null }>
+  porcentajes: Array<{ desde: string; conserva: number }>
 }
 
 export interface RetardoBarbero {
@@ -304,74 +311,4 @@ export interface ChatAppointmentAttention {
   since: string | null
   conversationId: number
   ventanaHasta?: string
-}
-
-// ---- Fallos del bot (solo administrador): casos que detecta el monitor de n8n ----
-export type FalloGravedad = 'alta' | 'media' | 'baja'
-export type FalloEstado = 'nuevo' | 'descartado' | 'resuelto_a_mano' | 'enviado_ia' | 'arreglado'
-export type FalloIaEstado = 'en_cola' | 'trabajando' | 'pruebas_fallaron' | 'desplegado' | 'revertido' | 'error'
-
-export interface BotFalloIa {
-  estado: FalloIaEstado | null
-  enCurso: boolean
-  mensaje: string | null
-  detalle: string | null
-  actualizadoEn: string | null
-  commitUrl: string | null
-}
-
-export interface BotFalloItem {
-  id: string
-  ocurrioEn: string | null
-  clienteNombre: string
-  clienteTelefono: string
-  origen: string
-  tipo: string
-  gravedad: FalloGravedad
-  resumen: string
-  estado: FalloEstado
-  clientePendiente: boolean
-  decididoPor: string | null
-  decididoEn: string | null
-  nota: string | null
-  desplegadoEn: string | null
-  ia: BotFalloIa
-  acciones: { descartar: boolean; resolver: boolean; corregir: boolean; reintento: boolean }
-}
-
-export interface BotFalloEvidencia {
-  id: string
-  hora: string | null
-  de: 'cliente' | 'bot' | 'humano' | 'sistema'
-  texto: string
-}
-
-export interface BotFalloDetalle extends BotFalloItem {
-  conversacionId: string | null
-  pidioCliente: string
-  hizoBot: string
-  causaProbable: string
-  arregloPropuesto: string
-  evidencia: BotFalloEvidencia[]
-}
-
-export interface BotFallosRevision {
-  revisadoHasta: string | null
-  ultimaCorrida: string | null
-  conversaciones: number
-  casosDetectados: number
-  casosNuevos: number
-  erroresIa: number
-  detenido: boolean
-  horasSinCorrer: number | null
-}
-
-export interface BotFallosResumen {
-  nuevos: number
-  nuevosGraves: number
-  clientesPendientes: number
-  enCorreccion: number
-  requierenAtencion: number
-  attention: boolean
-  revision: BotFallosRevision
 }

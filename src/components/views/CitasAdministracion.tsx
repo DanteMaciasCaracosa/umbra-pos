@@ -5,7 +5,7 @@ import { usePos } from '../../context/PosContext'
 import type { CitaAdmin, Ticket } from '../../types'
 import { cancelarCita, getCita, getCitasPorFecha, markChatAppointmentAttended } from '../../utils/adminApi'
 import { esAdmin, getRol } from '../../utils/adminAuth'
-import { getTicketBarbers, SERVICES_LIST } from '../../utils/calculations'
+import { nombresDelTicket, SERVICES_LIST } from '../../utils/calculations'
 import { getMexicoDateKey } from '../../utils/formatting'
 import { confirmAndDeleteVisit } from '../../utils/visitDeletion'
 import { ChatButton } from '../Chat/ChatButton'
@@ -761,7 +761,7 @@ export const CitaAdministracionDetalle: React.FC<CitaAdministracionDetalleProps>
                 </ul>
               ) : <p className="text-sm text-zinc-500">No se encontraron servicios en el ticket.</p>}
               {visitTicket?.items?.length ? (
-                <p className="mt-3 text-sm text-zinc-700"><span className="font-semibold">Participaron:</span> {getTicketBarbers(visitTicket, visitDate).join(', ')}</p>
+                <p className="mt-3 text-sm text-zinc-700"><span className="font-semibold">Participaron:</span> {nombresDelTicket(visitTicket, visitDate)}</p>
               ) : null}
               {visitTicket?.notes && <p className="mt-3 text-sm text-zinc-600">{visitTicket.notes}</p>}
             </div>

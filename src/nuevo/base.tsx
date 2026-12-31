@@ -6,19 +6,19 @@ import { getCitasPorFecha } from '../utils/adminApi'
 import { alCambiarSesion } from '../utils/adminAuth'
 import { useActualizacionAutomatica } from '../utils/useActualizacionAutomatica'
 import { Icono, type NombreIcono } from './iconos'
-import { avanceFases, enlaceTel, estadoCita, iniciales, telefonoCorto, type EstadoCita } from './reglas'
+import { avanceFases, digitos, enlaceTel, estadoCita, iniciales, telefonoCorto, type EstadoCita } from './reglas'
 
 // ---------- navegación ----------
-export type Pestana = 'inicio' | 'agenda' | 'productos' | 'gastos' | 'menu'
+export type Pestana = 'inicio' | 'productos' | 'caja' | 'gastos' | 'menu'
 export type Ruta =
   | { s: 'cita'; id: number; previa?: CitaAdmin }
   | { s: 'ticket'; fecha: string; cita?: CitaAdmin; ticket?: Ticket }
   | { s: 'citas'; fecha?: string }
   | { s: 'chats' } | { s: 'chat'; telefono: string; nombre: string }
   | { s: 'espera' }
-  | { s: 'registros'; a?: string; b?: string } | { s: 'dashboard' }
+  | { s: 'registros'; fecha?: string } | { s: 'dashboard' }
   | { s: 'clientes' } | { s: 'cliente'; telefono: string; nombre: string }
-  | { s: 'barberos' } | { s: 'asistente' } | { s: 'falla'; id: string }
+  | { s: 'barberos' } | { s: 'barbero'; id?: string } | { s: 'limpieza' }
   | { s: 'gasto'; fecha: string; gasto?: Expense }
 export interface Listo { titulo: string; detalle: string; monto: string }
 export interface Navegacion {
@@ -39,6 +39,8 @@ export const useNav = (): Navegacion => {
   if (!nav) throw new Error('useNav necesita la app nueva')
   return nav
 }
+/** Dónde se dibuja una pantalla: encima de otra (celular), como sección completa o en el panel de la derecha (computadora). */
+export const Lugar = createContext<'capa' | 'seccion' | 'panel'>('capa')
 /** Falso en las pantallas que quedaron debajo de otra: dejan de pedir datos. */
 export const Activa = createContext(true)
 
@@ -149,14 +151,19 @@ export const Redondo: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & {
 /** Encabezado de una pantalla secundaria. */
 export const Cabeza: React.FC<{ titulo: React.ReactNode; sub?: string; cerrar?: boolean; children?: React.ReactNode }> = ({ titulo, sub, cerrar, children }) => {
   const { atras } = useNav()
+  const lugar = useContext(Lugar)
+  if (lugar === 'seccion') return <header className="nv-titulo"><h1>{titulo}</h1>{children}</header>
+  const x = cerrar || lugar === 'panel'
   return (
     <header className="nv-cabeza">
-      <Redondo i={cerrar ? 'cerrar' : 'atras'} e={cerrar ? 'Cerrar' : 'Regresar'} onClick={atras} />
+      <Redondo i={x ? 'cerrar' : 'atras'} e={x ? 'Cerrar' : 'Regresar'} onClick={atras} />
       <div className="nv-cabeza-t"><h1>{titulo}</h1>{sub && <p>{sub}</p>}</div>
       <span className="nv-cabeza-d">{children}</span>
     </header>
   )
 }
+/** El busto de un barbero: dorado si es gerente. */
+export const Busto: React.FC<{ gerente?: boolean; l: number }> = ({ gerente, l }) => <Img n={gerente ? 'gerente' : 'barberos'} l={l} />
 export const Avatar: React.FC<{ nombre: string; l?: number }> = ({ nombre, l = 48 }) => (
   <span aria-hidden="true" className="nv-avatar" style={{ width: l, height: l, fontSize: Math.round(l * 0.34) }}>{iniciales(nombre) || <Icono n="persona" t={Math.round(l * 0.45)} />}</span>
 )
@@ -189,10 +196,38 @@ export const Buscador: React.FC<{ valor: string; cambia: (x: string) => void; pi
     {valor && <button type="button" aria-label="Borrar búsqueda" onClick={() => cambia('')}><Icono n="cerrar" t={16} /></button>}
   </label>
 )
-/** El teléfono solo lo ve el administrador; tocarlo abre el marcador. */
-export const Telefono: React.FC<{ t?: string | null; clase?: string }> = ({ t, clase = '' }) => (t ? (
-  <a href={enlaceTel(t)} aria-label={`Llamar al ${telefonoCorto(t)}`} className={`nv-tel ${clase}`}><Icono n="telefono" t={18} />{telefonoCorto(t)}</a>
-) : null)
+const copiar = async (texto: string) => {
+  try { await navigator.clipboard.writeText(texto) } catch {
+    // Sin permiso del navegador se copia desde un campo escondido.
+    const e = document.createElement('textarea')
+    e.value = texto
+    e.style.cssText = 'position:fixed;top:0;opacity:0'
+    document.body.append(e)
+    e.select()
+    const bien = document.execCommand('copy')
+    e.remove()
+    if (!bien) throw new Error('No se pudo copiar')
+  }
+}
+/** El teléfono solo lo ve el administrador. El número se puede seleccionar y el botón lo copia. */
+export const Telefono: React.FC<{ t?: string | null }> = ({ t }) => {
+  const { avisa } = useNav()
+  const [hecho, setHecho] = useState(false)
+  useEffect(() => { if (!hecho) return; const r = window.setTimeout(() => setHecho(false), 1_600); return () => window.clearTimeout(r) }, [hecho])
+  if (!t) return null
+  return (
+    <p className="nv-tel">
+      <span>{telefonoCorto(t)}</span>
+      <Redondo i={hecho ? 'listo' : 'copiar'} t={18} e="Copiar el teléfono" onClick={() => { void copiar(digitos(t).slice(-10)).then(() => setHecho(true), () => avisa('No se pudo copiar el teléfono', { mal: true })) }} />
+    </p>
+  )
+}
+/** Accesos grandes debajo de una ficha: llamar, chat, perfil. */
+export const Atajos: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="nv-atajos">{children}</div>
+export const Atajo: React.FC<{ i: NombreIcono; t: string; tel?: string; onClick?: () => void }> = ({ i, t, tel, onClick }) => {
+  const dentro = <><Icono n={i} t={22} />{t}</>
+  return tel ? <a href={enlaceTel(tel)}>{dentro}</a> : <button type="button" onClick={onClick}>{dentro}</button>
+}
 export const Fila: React.FC<{ onClick?: () => void; children: React.ReactNode; clase?: string; e?: string }> = ({ onClick, children, clase = '', e }) => (onClick
   ? <button type="button" onClick={onClick} aria-label={e} className={`nv-fila ${clase}`}>{children}<Icono n="sigue" t={16} color="#b5b5b5" /></button>
   : <div className={`nv-fila ${clase}`}>{children}</div>)

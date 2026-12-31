@@ -4,7 +4,7 @@ import { usePos } from '../../context/PosContext'
 import { CrearTicketModal } from '../Modals/CrearTicketModal'
 import { RegistrarGastoModal } from '../Modals/RegistrarGastoModal'
 import { RegistrarProductoModal } from '../Modals/RegistrarProductoModal'
-import { SERVICES_LIST, getServicePrice, getTicketBarbers, calculateTicketTotals, calculateFinancialSummary } from '../../utils/calculations'
+import { SERVICES_LIST, getServicePrice, nombresDelTicket, calculateTicketTotals, calculateFinancialSummary } from '../../utils/calculations'
 import { formatCurrency, formatDateFull, formatTime, montoATexto, montoTecleado } from '../../utils/formatting'
 import { Ticket, Expense, CitaAdmin } from '../../types'
 import { CampoDinero } from '../CampoDinero'
@@ -432,7 +432,7 @@ export const CajaHoy: React.FC = () => {
                             <div className="flex justify-between gap-3 text-sm">
                               <span className="text-zinc-600">Participaron</span>
                               <span className="text-right font-semibold text-zinc-900">
-                                {getTicketBarbers(ticket, currentDate).join(', ')}
+                                {nombresDelTicket(ticket, currentDate)}
                               </span>
                             </div>
                           )}

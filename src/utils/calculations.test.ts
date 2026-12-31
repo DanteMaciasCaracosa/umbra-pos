@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  BARBER_KEEP_PERCENT,
   calculateDailyEarnings,
   calculateFinancialSummary,
   calculateTicketServiceAndTipTotal,
   calculateTicketTotals,
   getBarberKeepPercent,
+  getBarbersForDate,
   getServicePrice,
   SERVICES_LIST,
 } from './calculations.ts'
@@ -62,8 +62,8 @@ test('el precio fechado de $200 conserva la nómina 60/40 y no modifica servicio
 })
 
 test('el nuevo reparto es 60/40 para todos y mantiene el 80% histórico de Sebastián hasta noviembre', () => {
-  assert.deepEqual(BARBER_KEEP_PERCENT, {'Sebastián': 60, David: 60, 'Ángel': 60})
-  for (const barber of Object.keys(BARBER_KEEP_PERCENT)) {
+  assert.deepEqual(getBarbersForDate(), ['Sebastián', 'David', 'Ángel'])
+  for (const barber of getBarbersForDate()) {
     assert.equal(getBarberKeepPercent(barber, '2026-12-01'), 60)
   }
   assert.equal(getBarberKeepPercent('Sebastián', '2026-11-30'), 80)

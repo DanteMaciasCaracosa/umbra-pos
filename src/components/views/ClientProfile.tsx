@@ -20,7 +20,7 @@ import { ConfirmModal } from '../Modals/ConfirmModal'
 import { AjustarInasistenciasModal } from '../Modals/AjustarInasistenciasModal'
 import { CrearTicketModal } from '../Modals/CrearTicketModal'
 import { usePos } from '../../context/PosContext'
-import { getTicketBarbers, SERVICES_LIST } from '../../utils/calculations'
+import { nombresDelTicket, SERVICES_LIST } from '../../utils/calculations'
 import { ChatButton } from '../Chat/ChatButton'
 import { ClientChat } from './ClientChat'
 
@@ -276,9 +276,9 @@ export const ClientProfile: React.FC<ClientProfileProps> = ({ telefono, onBack }
                         <p><span className="font-semibold">Servicios:</span> {c.visit_ticket.items.map((item) =>
                           `${item.quantity} × ${SERVICES_LIST.find((service) => service.id === item.serviceId)?.name || item.serviceId}`
                         ).join(', ')}</p>
-                        <p className="mt-1"><span className="font-semibold">Participaron:</span> {getTicketBarbers(
+                        <p className="mt-1"><span className="font-semibold">Participaron:</span> {nombresDelTicket(
                           c.visit_ticket, getMexicoDateKey(c.inicio)
-                        ).join(', ')}</p>
+                        )}</p>
                       </div>
                     ) : null}
                     {c.status_cita === 'inasistencia' && (
@@ -570,9 +570,9 @@ export const ClientProfile: React.FC<ClientProfileProps> = ({ telefono, onBack }
                         <p>Servicios: {c.visit_ticket.items.map((item) =>
                           `${item.quantity} × ${SERVICES_LIST.find((service) => service.id === item.serviceId)?.name || item.serviceId}`
                         ).join(', ')}</p>
-                        <p className="mt-1">Participaron: {getTicketBarbers(
+                        <p className="mt-1">Participaron: {nombresDelTicket(
                           c.visit_ticket, getMexicoDateKey(c.inicio)
-                        ).join(', ')}</p>
+                        )}</p>
                       </div>
                     ) : null}
                   </div>

@@ -9,8 +9,6 @@ import { Citas } from './components/views/Citas'
 import { Barberos } from './components/views/Barberos'
 import { Registros } from './components/views/Registros'
 import { ChatAttentionProvider, useChatAttention } from './context/ChatAttentionContext'
-import { BotFallosProvider, useBotFallos } from './context/BotFallosContext'
-import { BotFallos } from './components/views/BotFallos'
 import { clearAdminPin, getHorarioGerente, getRol, esAdmin } from './utils/adminAuth'
 import { tiempoRestanteGerente } from './utils/gerente'
 import { leerEnlaceChat } from './utils/enlaceChat'
@@ -103,14 +101,12 @@ const AppContent: React.FC = () => {
   // El punto rojo del chat se consulta solo con sesión iniciada.
   return (
     <ChatAttentionProvider>
-      <BotFallosProvider>
-        <ConDiseno
-          navHidden={navHidden}
-          syncError={syncError}
-          retrySync={retrySync}
-          avisoCierre={avisoCierre}
-        />
-      </BotFallosProvider>
+      <ConDiseno
+        navHidden={navHidden}
+        syncError={syncError}
+        retrySync={retrySync}
+        avisoCierre={avisoCierre}
+      />
     </ChatAttentionProvider>
   )
 }
@@ -159,7 +155,6 @@ const AuthenticatedLayout: React.FC<LayoutProps> = ({
 }) => {
   const horarioGerente = getHorarioGerente()
   const { enabled: chatEnabled, count: chatAttentionCount } = useChatAttention()
-  const { enabled: fallosEnabled, attention: fallosAttention } = useBotFallos()
   // Si llegó por el botón del correo «pide un asesor», entra directo a la conversación de ese cliente.
   const [chatDelCorreo, setChatDelCorreo] = useState(() => (chatEnabled ? leerEnlaceChat(window.location.search) : null))
   const [activeTab, setActiveTab] = useState<Tab>(chatDelCorreo ? 'citas' : 'caja')
@@ -209,7 +204,6 @@ const AuthenticatedLayout: React.FC<LayoutProps> = ({
         {activeTab === 'registros' && <Registros />}
         {activeTab === 'citas' && <Citas chatDelCorreo={chatDelCorreo} onChatDelCorreo={terminarEnlace} />}
         {activeTab === 'barberos' && <Barberos />}
-        {activeTab === 'fallos' && fallosEnabled && <BotFallos />}
       </main>
 
       {/* Bottom Navigation - se oculta cuando hay un modal abierto */}
@@ -217,8 +211,7 @@ const AuthenticatedLayout: React.FC<LayoutProps> = ({
         <BottomTabs
           activeTab={activeTab}
           onTabChange={setActiveTab}
-          attentionTabs={{ citas: chatAttentionCount > 0, fallos: fallosAttention }}
-          showFallos={fallosEnabled}
+          attentionTabs={{ citas: chatAttentionCount > 0 }}
         />
       )}
     </div>

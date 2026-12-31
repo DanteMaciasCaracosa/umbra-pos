@@ -13,7 +13,7 @@ import { getCita, cancelarCita } from '../../utils/adminApi'
 import { CitaAdmin } from '../../types'
 import { formatDateFull, formatTime, getMexicoDateKey } from '../../utils/formatting'
 import { ConfirmModal } from '../Modals/ConfirmModal'
-import { getTicketBarbers, SERVICES_LIST } from '../../utils/calculations'
+import { nombresDelTicket, SERVICES_LIST } from '../../utils/calculations'
 import { esAdmin } from '../../utils/adminAuth'
 
 interface CitaDetailProps {
@@ -167,9 +167,9 @@ export const CitaDetail: React.FC<CitaDetailProps> = ({ cita: initialCita, onBac
               ).join(', ')}
             </p>
             <p className="mt-2 text-sm text-zinc-800">
-              <span className="font-semibold">Participaron:</span> {getTicketBarbers(
+              <span className="font-semibold">Participaron:</span> {nombresDelTicket(
                 cita.visit_ticket, getMexicoDateKey(cita.inicio)
-              ).join(', ')}
+              )}
             </p>
           </div>
         </div>

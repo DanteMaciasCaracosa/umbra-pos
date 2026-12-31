@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { usePos } from '../../context/PosContext'
-import { BARBERS } from '../../utils/calculations'
+import { idsDelDia, nombreBarbero } from '../../utils/equipo'
 import type { FinancialSummary } from '../../utils/calculations'
 import { formatCurrency } from '../../utils/formatting'
 import { esAdmin, getAdminPin } from '../../utils/adminAuth'
@@ -128,7 +128,7 @@ const OwnerBreakdownCard: React.FC<{ card: OwnerPeriodCard }> = ({ card }) => {
         {entries.map(([barber, row]) => (
           <div key={barber} className="rounded-xl bg-zinc-50 p-3">
             <div className="mb-1 flex items-center justify-between gap-3">
-              <span className="font-bold text-zinc-900">{barber}</span>
+              <span className="font-bold text-zinc-900">{nombreBarbero(barber)}</span>
               <span className="font-bold text-emerald-700">{formatCurrency(row.umbraGenerated)}</span>
             </div>
             <p className="text-xs text-zinc-500">Retención de servicios: {formatCurrency(row.deductions)}</p>
@@ -284,7 +284,7 @@ export const Dashboard: React.FC = () => {
                     {barbers.map(([barber, data]) => (
                       <article key={barber} className="rounded-xl border border-zinc-200 bg-white p-3 sm:p-4">
                         <div className="flex items-center justify-between gap-3">
-                          <h4 className="min-w-0 truncate text-sm font-bold text-zinc-900">{barber}</h4>
+                          <h4 className="min-w-0 truncate text-sm font-bold text-zinc-900">{nombreBarbero(barber)}</h4>
                           <p className="shrink-0 text-base font-bold text-emerald-700 sm:text-lg">{formatCurrency(data.netEarnings)}</p>
                         </div>
                         <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[10px] text-zinc-500 sm:text-xs">
@@ -311,9 +311,9 @@ export const Dashboard: React.FC = () => {
         <section className="px-4 py-5 sm:px-6 sm:py-8">
           <h2 className="mb-2 text-xl font-bold text-zinc-900">PAGO NETO POR BARBERO · HOY</h2>
           <div className="mt-5 space-y-3">
-            {BARBERS.map((barber) => (
+            {idsDelDia(currentDate).map((barber) => (
               <div key={barber} className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
-                <p className="font-bold text-zinc-900">{barber}</p>
+                <p className="font-bold text-zinc-900">{nombreBarbero(barber)}</p>
                 <p className={`whitespace-nowrap text-xl font-bold ${managerBarberEarnings && (managerBarberEarnings[barber] || 0) < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                   {managerBarberEarnings
                     ? formatCurrency(managerBarberEarnings[barber] || 0)

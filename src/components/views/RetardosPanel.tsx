@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Clock3, X } from 'lucide-react'
-import { BARBERS } from '../../utils/calculations'
+import { idsDelDia, nombreBarbero } from '../../utils/equipo'
 import { formatCurrency } from '../../utils/formatting'
 import { corregirRetardo, deshacerRetardo, getRetardos, previsualizarRetardo, registrarRetardo, RetardoPreview } from '../../utils/adminApi'
 import { BarberId, RetardoBarbero } from '../../types'
@@ -94,8 +94,8 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
         : await registrarRetardo(barberId, arrivalTime)
       setHistory((current) => [result.retardo, ...current.filter((item) => item.id !== result.retardo.id)])
       setNotice(editingRetardo
-        ? `Retardo corregido: ${barberId}, ${arrivalTime}, nuevo descuento ${formatCurrency(result.retardo.deductionAmount)}.`
-        : `Retardo registrado: ${barberId}, ${arrivalTime}, descuento ${formatCurrency(result.retardo.deductionAmount)}.`)
+        ? `Retardo corregido: ${nombreBarbero(barberId)}, ${arrivalTime}, nuevo descuento ${formatCurrency(result.retardo.deductionAmount)}.`
+        : `Retardo registrado: ${nombreBarbero(barberId)}, ${arrivalTime}, descuento ${formatCurrency(result.retardo.deductionAmount)}.`)
       void refrescarCaja().catch(() => undefined)
       onSaved?.()
       reset()
@@ -115,7 +115,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
       setHistory((current) => current.map((item) => item.id === pendingVoid.id
         ? { ...item, voidedAt: result.voidedAt, voidedBy: result.voidedBy, voidReason: 'Registro deshecho desde el POS' }
         : item))
-      setNotice(`Retardo de ${pendingVoid.barberId} deshecho; sus pagos se recalcularon.`)
+      setNotice(`Retardo de ${nombreBarbero(pendingVoid.barberId)} deshecho; sus pagos se recalcularon.`)
       setPendingVoid(null)
       void refrescarCaja().catch(() => undefined)
       onSaved?.()
@@ -171,7 +171,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
               <li key={item.id} className={`px-4 py-4 ${item.voidedAt ? 'opacity-60' : ''}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-bold text-zinc-900">{item.barberId}</p>
+                    <p className="font-bold text-zinc-900">{nombreBarbero(item.barberId)}</p>
                     <p className="text-sm text-zinc-600 first-letter:uppercase">{formatDate(item.attendanceDate)}</p>
                   </div>
                   <p className={`shrink-0 font-bold ${item.voidedAt ? 'text-zinc-400 line-through' : 'text-red-600'}`}>-{formatCurrency(item.deductionAmount)}</p>
@@ -226,10 +226,10 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
 
             {step === 'barber' && (
               <div className="space-y-2">
-                {BARBERS.map((barber) => (
-                  <button key={barber} type="button" onClick={() => setBarberId(barber as BarberId)}
+                {idsDelDia(currentDate).map((barber) => (
+                  <button key={barber} type="button" onClick={() => setBarberId(barber)}
                     className={`w-full rounded-xl border-2 p-4 text-left font-semibold ${barberId === barber ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200'}`}>
-                    {barber}
+                    {nombreBarbero(barber)}
                   </button>
                 ))}
               </div>
@@ -237,7 +237,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
 
             {editingRetardo && (
               <div className="mb-4 rounded-xl bg-zinc-50 p-3 text-sm font-semibold text-zinc-700">
-                {editingRetardo.barberId} · {formatDate(editingRetardo.attendanceDate)}
+                {nombreBarbero(editingRetardo.barberId)} · {formatDate(editingRetardo.attendanceDate)}
               </div>
             )}
 
@@ -252,7 +252,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
 
             {step === 'confirm' && preview && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
-                <p className="font-semibold text-zinc-900">{barberId} llegó a las {preview.arrivalTime}.</p>
+                <p className="font-semibold text-zinc-900">{nombreBarbero(barberId)} llegó a las {preview.arrivalTime}.</p>
                 <p className="text-sm text-zinc-600 mt-1">{formatDate(preview.attendanceDate)}</p>
                 <p className="text-3xl font-black text-red-700 mt-4">Se descontarán {formatCurrency(preview.deductionAmount)}.</p>
               </div>
@@ -309,7 +309,7 @@ export const RetardosPanel: React.FC<{ onSaved?: () => void }> = ({ onSaved }) =
               </button>
             </div>
             <div className="rounded-2xl bg-zinc-50 p-4 text-sm text-zinc-700">
-              <p className="font-bold text-zinc-900">{pendingVoid.barberId} · {pendingVoid.arrivalTime}</p>
+              <p className="font-bold text-zinc-900">{nombreBarbero(pendingVoid.barberId)} · {pendingVoid.arrivalTime}</p>
               <p className="mt-1">{formatDate(pendingVoid.attendanceDate)} · {formatCurrency(pendingVoid.deductionAmount)}</p>
             </div>
             {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

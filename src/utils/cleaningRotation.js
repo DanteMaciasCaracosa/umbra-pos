@@ -52,7 +52,16 @@ function assignment(barber, lot, tasks) {
   return { barber, lot, tasks: [...tasks[lot]] }
 }
 
-export function getCleaningRotationWeeks(referenceDate, count = 3) {
+// Los tres de siempre siguen su rol; con otro equipo se turnan en orden: dos el lunes y uno el jueves, cambiando de tareas en cada turno.
+const deSiempre = (lista) => lista.length === THURSDAY_ROTATION.length && THURSDAY_ROTATION.every((x) => lista.includes(x))
+function lunesDeOtroEquipo(lista, semana) {
+  if (!lista.length) return []
+  if (lista.length === 1) return [{ barber: lista[0], lot: 1, tasks: [...MONDAY_TASKS[1], ...MONDAY_TASKS[2]] }]
+  return [0, 1].map((i) => assignment(lista[(semana + i) % lista.length], i + 1, MONDAY_TASKS))
+}
+
+/** quienes(fecha) devuelve los identificadores de quienes trabajan ese día, en el orden de sus fases. */
+export function getCleaningRotationWeeks(referenceDate, count = 3, quienes = () => THURSDAY_ROTATION) {
   if (!Number.isInteger(count) || count < 1 || count > 12) {
     throw new Error('La cantidad de semanas debe estar entre 1 y 12.')
   }
@@ -62,15 +71,21 @@ export function getCleaningRotationWeeks(referenceDate, count = 3) {
   return Array.from({ length: count }, (_, offset) => {
     const weekIndex = firstWeekIndex + offset
     const monday = referenceMonday + offset * WEEK_MS
-    const mondayAssignments = MONDAY_ROTATION[weekIndex % MONDAY_ROTATION.length]
-      .map((barber) => assignment(barber, mondayLotFor(barber, weekIndex), MONDAY_TASKS))
-    const thursdayBarber = THURSDAY_ROTATION[weekIndex % THURSDAY_ROTATION.length]
-    const thursdayLot = (weekIndex % 2) + 1
+    const thursday = monday + 3 * DAY_MS
+    const delLunes = quienes(dateKey(monday))
+    const delJueves = quienes(dateKey(thursday))
+    const mondayAssignments = deSiempre(delLunes)
+      ? MONDAY_ROTATION[weekIndex % MONDAY_ROTATION.length].map((barber) => assignment(barber, mondayLotFor(barber, weekIndex), MONDAY_TASKS))
+      : lunesDeOtroEquipo(delLunes, weekIndex)
+    const n = Math.max(1, delJueves.length)
+    const [thursdayBarber, thursdayLot] = deSiempre(delJueves)
+      ? [THURSDAY_ROTATION[weekIndex % THURSDAY_ROTATION.length], (weekIndex % 2) + 1]
+      : [delJueves[(weekIndex + 2) % n] || '', (Math.floor(weekIndex / n) % 2) + 1]
 
     return {
       weekNumber: weekIndex + 1,
       mondayDate: dateKey(monday),
-      thursdayDate: dateKey(monday + 3 * DAY_MS),
+      thursdayDate: dateKey(thursday),
       monday: mondayAssignments,
       thursday: assignment(thursdayBarber, thursdayLot, THURSDAY_TASKS),
     }

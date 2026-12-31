@@ -6,6 +6,7 @@ import type {
   CitaAdmin,
   ListaResponse,
   RetardoBarbero,
+  Barbero,
   BarberId,
   Ticket,
   ChatView,
@@ -14,11 +15,6 @@ import type {
   ChatAttentionSummary,
   ChatAppointmentAttention,
   ChatMessage,
-  BotFalloDetalle,
-  BotFalloItem,
-  BotFallosResumen,
-  FalloEstado,
-  FalloGravedad,
 } from '../types'
 import type { FinancialSummary } from './calculations'
 
@@ -516,22 +512,10 @@ export const enviarMensajeChat = (telefono: string, content: string) => {
   )
 }
 
-// ---- Fallos del bot (solo administrador) ----
-export const getBotFallosResumen = () => request<BotFallosResumen>('/bot-fallos/resumen')
-
-export const getBotFallos = (filtros: { estado?: FalloEstado | ''; gravedad?: FalloGravedad | ''; offset?: number } = {}) =>
-  request<{ items: BotFalloItem[]; hasMore: boolean; offset: number }>(
-    `/bot-fallos${qs({ estado: filtros.estado, gravedad: filtros.gravedad, offset: filtros.offset || undefined })}`,
-  )
-
-export const getBotFallo = (id: string) =>
-  request<{ caso: BotFalloDetalle }>(`/bot-fallos/${encodeURIComponent(id)}`)
-
-export const descartarBotFallo = (id: string, nota?: string) =>
-  request<{ caso: BotFalloDetalle }>(`/bot-fallos/${encodeURIComponent(id)}/descartar`, 'POST', { nota })
-
-export const resolverBotFalloAMano = (id: string, nota?: string) =>
-  request<{ caso: BotFalloDetalle }>(`/bot-fallos/${encodeURIComponent(id)}/resuelto-a-mano`, 'POST', { nota })
-
-export const corregirBotFallo = (id: string) =>
-  request<{ caso: BotFalloDetalle }>(`/bot-fallos/${encodeURIComponent(id)}/corregir`, 'POST', { confirmar: true })
+// ---- Barberos (solo administrador) ----
+export interface DatosBarbero { nombre?: string; telefono?: string; gerente?: boolean; conserva?: number; fase?: number }
+const deBarbero = (id: BarberId) => `/barberos/${encodeURIComponent(id)}`
+export const agregarBarbero = (datos: DatosBarbero) => request<{ barbero: Barbero }>('/barberos', 'POST', datos)
+export const editarBarbero = (id: BarberId, datos: DatosBarbero) => request<{ barbero: Barbero }>(deBarbero(id), 'PUT', datos)
+export const darDeBajaBarbero = (id: BarberId, ultimoDia: string) => request<{ barbero: Barbero }>(`${deBarbero(id)}/baja`, 'POST', { ultimoDia })
+export const darDeAltaBarbero = (id: BarberId) => request<{ barbero: Barbero }>(`${deBarbero(id)}/alta`, 'POST', {})

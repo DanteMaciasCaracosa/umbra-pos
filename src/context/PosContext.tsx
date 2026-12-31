@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { DailyRecord, Ticket, Expense, RetardoBarbero } from '../types'
+import { Barbero, DailyRecord, Ticket, Expense, RetardoBarbero } from '../types'
 import { getMexicoDateKey } from '../utils/formatting'
 import { clearAdminPin, getAdminPin, getRol } from '../utils/adminAuth'
 import { corregirAsistencia as corregirAsistenciaApi, corregirVisita, deshacerVisita } from '../utils/adminApi'
@@ -19,6 +19,8 @@ interface PosContextType {
   records: Record<string, DailyRecord>
   /** null mientras no se han podido leer. */
   retardos: RetardoBarbero[] | null
+  /** Los barberos guardados en el servidor, con los que ya no trabajan. */
+  equipo: Barbero[] | null
   /** Cambia cuando cambia cualquier número de la caja, aquí o en otro dispositivo. */
   versionCaja: string
   syncError: string | null
@@ -207,6 +209,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentDate,
         records,
         retardos: estado?.retardos ?? null,
+        equipo: estado?.equipo ?? null,
         versionCaja: estado?.version || '',
         syncError: estado?.error ?? null,
         retrySync: () => { void refrescarCaja().catch(() => undefined) },
