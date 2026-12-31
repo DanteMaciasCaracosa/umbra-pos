@@ -7,23 +7,27 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Segunda vuelta del diseño nuevo (30-dic-2026, noche): lista, falta publicar
+## Publicado ahora: segunda vuelta del diseño nuevo (30-dic-2026, 22:06)
+- **Pantalla:** `index-Bad2-ohO.js`, `index-CFXDQFyK.css`, `AppNueva-Bse4gzgT.js`, `AppNueva--PJcz4ES.css` (commit `6c6a8d3`). Para volver a la de las 20:35:
+  `sh /home/admin/pos-backups/nuevo_20261231_040600/regresar.sh`.
+- **Servidor (22:03):** `equipo.js` nuevo, más `payroll.js`, `caja.js`, `auth.js` e `index.js`, con la corrección de «No asistió» (`a343d70`). Para volver al de antes:
+  `sh /home/admin/pos-backups/equipo_20261231_040319/regresar.sh` (reinicia `pos-api`; `datos.json` guarda la caja de ese momento). Si se regresan los dos, primero la pantalla.
+- Revisado después de publicar: 31 de 31 archivos idénticos en el sitio, 178 días de caja y el mismo resumen financiero antes y después, y las rutas responden bien para administrador y gerente.
 - Pantalla: Caja al centro de la barra (reparto por barbero de cualquier día), Registros solo por día, citas por hora, ficha de cita y de cliente nuevas, Lista de espera por grupos, Limpieza aparte,
-  silla ocupada, versión de computadora y sin el asistente de fallas (tampoco en el diseño anterior; las rutas `/bot-fallos` del servidor y el monitor de n8n siguen ahí).
+  silla ocupada, versión de computadora y sin el asistente de fallas (tampoco en el diseño anterior), gerente en verde y sin marca de agua. Las rutas `/bot-fallos` del servidor y el monitor de n8n siguen ahí.
 - Servidor: `server/equipo.js` (nuevo) guarda a los barberos en `pos_barberos` y sus cambios en `pos_barberos_cambios` (se crean y se llenan solas al arrancar). `payroll.js`, `caja.js`, `auth.js` e
   `index.js` solo se enganchan a él. Los días pasados no cambian: con la caja real, 526 comparaciones contra el cálculo publicado y 0 distintas. Va junto con `a343d70`.
 - La pantalla nueva funciona también con el servidor de antes (Barberos queda solo de lectura), así que el orden es servidor y luego pantalla; para regresar, al revés.
 - Si se regresa el servidor después de dar de alta o de baja a alguien, vuelve el equipo fijo en el código (Sebastián, David y Ángel); las tablas se quedan sin usarse.
 
 ## Diseño nuevo del administrador (30-dic-2026, 20:06; corregido a las 20:35)
-- **Publicado ahora:** `index-C-TVgL4Y.js`, `index-DrazSGdf.css`, `AppNueva-BXX61cg8.js` y sus imágenes (commit `aed5bc8`). No se tocó `pos-api`, la base ni n8n. El gerente sigue con sus
+- **Publicado a las 20:35:** `index-C-TVgL4Y.js`, `index-DrazSGdf.css`, `AppNueva-BXX61cg8.js` y sus imágenes (commit `aed5bc8`). No se tocó `pos-api`, la base ni n8n. El gerente sigue con sus
   pantallas de siempre y no descarga `AppNueva`; la entrada con PIN (`src/nuevo/Acceso.tsx`) sí es la nueva para todos, porque antes del PIN no se sabe quién entra.
 - La versión de las 20:06 (`00b140a`, `index-DnxmY8K6.js`) no respetaba la franja inferior del iPhone. Para regresar a ella: `sh /home/admin/pos-backups/nuevo_20261231_023456/regresar.sh`.
 - **Regresar en un aparato:** Menú → «Volver al diseño anterior», o abrir `https://admin.umbrabarbershop.com/?diseno=anterior`. Para volver al nuevo: «Usar el diseño nuevo», arriba.
 - **Regresar en todos al diseño anterior:** en el VPS, `sh /home/admin/pos-backups/nuevo_20261231_020541/regresar.sh` (repone el `index.html` anterior; `html/` guarda la pantalla completa). No toca datos.
 - El diseño nuevo no tiene «Agendar» ni «Cambiar horario»: el servidor del POS no puede crear ni mover citas (las hace el bot). Tampoco tiene «Resetear datos»; sigue en el diseño anterior.
-- **Servidor, falta publicar** (`a343d70`): marcar «No asistió» en una visita ya registrada da error 500 en producción. La pantalla nueva lo evita anulando antes el ticket; con el diseño
-  anterior y para el gerente el error sigue hasta publicar esa corrección (4 líneas en `corregir-asistencia`).
+- Marcar «No asistió» en una visita ya registrada daba error 500; quedó corregido con la publicación de las 22:03 (`a343d70`).
 - Pruebas: `pruebas/diseno-nuevo/LEEME.md`.
 
 ## Qué está publicado (28-dic-2026)
