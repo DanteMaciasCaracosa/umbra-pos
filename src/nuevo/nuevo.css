@@ -165,8 +165,8 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 /* inicio */
 .nv-logo { display: block; width: 124px; height: auto; } .nv-titulo .nv-logo { flex: none; width: 88px; margin-right: 4px; }
 /* La silla es lo principal: se queda con todo el alto que sobra, y con aire abajo. */
-.nv-inicio > main { display: flex; flex-direction: column; padding: 16px 20px calc(var(--barra) - 12px); }
-.nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 8px 4px 18px; }
+.nv-inicio > main { display: flex; flex-direction: column; padding: 16px 20px calc(var(--barra) - 16px); }
+.nv-inicio section { flex: 1 0 auto; display: flex; flex-direction: column; padding: 8px 4px 14px; }
 /* Las citas del día, una por pantalla y de orilla a orilla. */
 .nv-carrusel { --o: 20px; flex: 1 0 auto; position: relative; display: flex; margin: 0 calc(var(--o) * -1); }
 .nv-carrusel > div { flex: 1; min-width: 0; position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .nv-carrusel > div::-webkit-scrollbar { display: none; }
@@ -176,10 +176,14 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-ini-c > :first-child { flex: 1; min-width: 0; text-align: left; }
 .nv-ini-c h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 32px; line-height: 38px; letter-spacing: -.025em; overflow-wrap: anywhere; } @media (max-height: 700px) { .nv-ini-c h1 { font-size: 27px; line-height: 32px; } .nv-inicio .nv-silla { min-height: 110px; } }
 .nv-ini-c span { display: block; margin-top: 2px; color: var(--gri); }
-.nv-silla { flex: 1; position: relative; min-height: 150px; margin: 4px 0 18px; }
-.nv-silla img { position: absolute; inset: 0; margin: auto; width: 100% !important; height: 100% !important; max-height: 400px; animation: nv-llega .7s var(--cur); }
+.nv-silla { flex: 1; position: relative; min-height: 150px; margin: 4px 0 16px; }
+/* El dibujo trae aire a los lados: sale de las orillas para que la silla crezca lo que da el alto. */
+.nv-silla img { position: absolute; top: 0; bottom: 0; left: -24px; margin: auto 0; width: calc(100% + 48px) !important; max-width: none; height: 100% !important; object-fit: contain; object-position: center; animation: nv-llega .7s var(--cur); }
 .nv-dos, .nv-fichas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.nv-dos { flex: none; } .nv-dos .nv-ficha { gap: 5px; padding: 12px 16px 14px; }
+.nv-dos { flex: none; }
+/* En el celular los dos accesos van en un renglón: el alto es para la silla. */
+.nv-uno .nv-dos { gap: 10px; } .nv-uno .nv-dos .nv-ficha { flex-direction: row; align-items: center; justify-content: center; gap: 8px; height: 58px; padding: 0 10px; border-radius: 20px; } .nv-uno .nv-dos img { width: 32px !important; height: 32px !important; margin: 0; } .nv-uno .nv-dos .nv-texto { flex: none; } .nv-uno .nv-dos b { font-size: 15px; } .nv-uno .nv-dos small { display: none; }
+@media (max-width: 350px) { .nv-uno .nv-dos .nv-ficha { gap: 6px; padding: 0 6px; } .nv-uno .nv-dos img { width: 26px !important; height: 26px !important; } .nv-uno .nv-dos b { font-size: 14px; } }
 .nv-ficha { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px 16px; border-radius: 22px; background: #fff; box-shadow: var(--som); text-align: left; }
 .nv-ficha img { margin-left: -4px; }
 .nv-fichas { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .nv-ficha-g { align-items: center; justify-content: center; gap: 8px; min-height: 134px; padding: 14px 6px; text-align: center; } .nv-ficha-g img { margin: 0; } .nv-ficha-g b { font-size: 15px; line-height: 19px; } .nv-ficha-g small { margin-top: -6px; font-size: 13px; line-height: 16px; color: var(--gri); }
