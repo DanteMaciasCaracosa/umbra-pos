@@ -243,6 +243,14 @@ test('la bandeja administrativa incluye avisos operativos solo si hay cita activ
   assert.equal(result.items.length, 0)
 })
 
+test('el chat abierto por administración muestra el mismo aviso de la cita de hoy que la lista, y se puede atender', async () => {
+  const { chat } = service(fakeChatwoot({ messages: [customer(1, 'No podré ir a mi cita', 0), bot(2, 'Gracias por avisar.', 1)] }))
+  assert.equal((await chat.inbox({ role: 'admin', filter: 'por-atender' })).items.length, 1)
+  assert.equal((await chat.getChat(TEST_PHONE, { role: 'admin' })).attention.reason, 'aviso')
+  await chat.markConversationAttended('500', { role: 'admin' })
+  assert.equal((await chat.getChat(TEST_PHONE, { role: 'admin' })).attention.needsAttention, false)
+})
+
 test('la búsqueda telefónica del gerente termina sin consultar bases ni Chatwoot', async () => {
   const chatwoot = fakeChatwoot()
   const { chat, clientesPool } = service(chatwoot)
@@ -834,6 +842,17 @@ test('quien pidió un asesor y después vino ya no cuenta; quien vino antes de p
   assert.deepEqual((await w.chat.attentionSummary()).items.map((item) => item.conversationId).sort(), [5, 6])
   assert.equal((await w.chat.getChat(w.phone(4), { role: 'admin' })).attention.needsAttention, false)
   assert.equal((await w.chat.getChat(w.phone(6), { role: 'admin' })).attention.needsAttention, true)
+})
+
+test('el chat abierto respeta «Atendido», también en un aviso viejo, y vuelve a avisar si el cliente pide otra vez', async () => {
+  const w = busyChatwoot(150)
+  w.say(140, 'cliente', 'quiero hablar con un asesor', T0 - 6 * 24 * 60 * 60 * 1000)
+  const chat = async () => (await w.chat.getChat(w.phone(140), { role: 'admin' })).attention.needsAttention
+  assert.equal(await chat(), true)
+  await w.chat.markConversationAttended(140, { role: 'admin' })
+  assert.equal(await chat(), false, 'el aviso no regresa al volver a abrir el chat')
+  w.wait(60 * 1000); w.say(140, 'equipo', 'Listo, quedamos atentos'); w.say(140, 'cliente', 'quiero hablar con un asesor')
+  assert.equal(await chat(), true)
 })
 
 test('leer un chat y marcarlo como atendido se refleja en la siguiente consulta, sin esperar a Chatwoot', async () => {

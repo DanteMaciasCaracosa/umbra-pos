@@ -34,7 +34,7 @@ const EnSilla: React.FC<{ cita: CitaAdmin; ahora: number }> = ({ cita, ahora }) 
           <Redondo i="chat" t={26} e={`Abrir chat con ${nombreDe(cita)}`} className="nv-r52" onClick={() => ir({ s: 'chat', telefono: cita.cliente_telefono!, nombre: nombreDe(cita) })} />
         )}
       </div>
-      <Silla n={sillaDe(e, cita.confirmacion)} />
+      <Silla n={sillaDe(e, cita.confirmacion, min)} />
       <Barras minutos={e === 'servicio' ? min : e === 'proxima' || e === 'falta' ? 0 : 60} />
       <div className="nv-fase">
         <p>

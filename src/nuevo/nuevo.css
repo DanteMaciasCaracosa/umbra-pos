@@ -283,7 +283,9 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-cab-chat button:nth-child(2) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; } .nv-cab-chat .nv-texto b { font-size: 17px; white-space: nowrap; }
 .nv-conv { padding: 10px 14px 16px; background: #f3f3f3; }
 .nv-conv section { display: flex; flex-direction: column; }
-.nv-fecha { align-self: center; padding: 10px 0 4px; } .nv-fecha span { display: block; padding: 4px 12px; border-radius: 99px; background: #fff; font-size: 13px; line-height: 18px; color: var(--gri); }
+.nv-fecha { align-self: center; }
+/* El día se queda arriba mientras se desplazan sus mensajes. */
+.nv-fechita { position: sticky; top: 0; z-index: 2; align-self: center; margin: 0; padding: 10px 0 4px; pointer-events: none; } .nv-fechita span { display: block; padding: 4px 12px; border-radius: 99px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .12); font-size: 13px; line-height: 18px; color: var(--gri); }
 .nv-sistema { align-self: center; max-width: 85%; margin: 12px auto 4px; text-align: center; font-size: 13px; line-height: 18px; color: var(--gri); }
 .nv-antes { display: block; height: 40px; margin: 0 auto 6px; padding: 0 16px; border-radius: 99px; background: #fff; font-size: 14px; font-weight: 600; }
 .nv-globo { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; max-width: min(84%, 460px); margin-top: 4px; }

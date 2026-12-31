@@ -9,6 +9,7 @@ def ok(x, que):
     else: mal += 1; print('MAL', que)
 q = lambda sql, b='cli': pide(f'__sql?b={b}&q=' + urllib.parse.quote(sql))
 estado = lambda h, e: q(f"UPDATE citas SET estado_recordatorio='{e}' WHERE inicio='2026-12-30T{h}:00-06:00'")
+DUDA = 'Más de 70 minutos sin registrar, quizá no asistió'
 LIBRE, SIN, OCHO, DOS, FALTA = 'Silla libre', 'Cliente sentado, sin confirmar', 'Cliente sentado, confirmó el aviso de las 8 p.m.', 'Cliente sentado, confirmó dos horas antes', 'No asistió'
 with sync_playwright() as p:
     for pc in (True, False):
@@ -49,4 +50,20 @@ with sync_playwright() as p:
         # el gerente también encuentra el corte ya elegido
         g.get_by_role('button', name='+ Ticket').click(); g.wait_for_timeout(300); ok('$180' in g.locator('body').inner_text() and g.get_by_role('button', name='GUARDAR').last.is_enabled(), f'{n}gerente con corte')
         ok(not g.errores, str(g.errores)); b.close()
+    # pasados 70 minutos sin registrar: capa negra y signo de interrogación, también cuando ya es «Sin registrar»
+    estado('16:00', 'confirmada_1hr_antes'); pide('__hora?h=17:10')
+    b, g = abre(p, hora='2026-12-30T17:10:45-06:00'); g.get_by_text('Marco Díaz').first.wait_for(); g.wait_for_timeout(600)
+    vivo = g.locator('.nv-carrusel section:not([inert])')
+    for _ in range(14):
+        if 'Luis Ramos' in vivo.inner_text(): break
+        g.get_by_role('button', name='Cita anterior' if g.get_by_role('button', name='Cita anterior').count() else 'Cita siguiente').click(); g.wait_for_timeout(450)
+    ok(vivo.locator('.nv-silla').get_attribute('aria-label') == DOS and '70 min' in vivo.inner_text(), 'a los 70 sigue sentado'); foto(g, 'm_37_setenta')
+    g.locator(f'.nv-carrusel section:not([inert]) .nv-silla[aria-label="{DUDA}"]').wait_for(timeout=40_000); g.wait_for_timeout(900); ok('71 min' in vivo.inner_text(), 'a los 71 cambia solo'); foto(g, 'm_38_duda')
+    ok(vivo.locator('.nv-silla img').evaluate('i=>i.complete&&i.naturalWidth>300'), 'la imagen carga'); b.close()
+    b, g = abre(p, hora='2026-12-30T17:35:00-06:00'); g.get_by_text('Marco Díaz').first.wait_for(); g.wait_for_timeout(600)
+    vivo = g.locator('.nv-carrusel section:not([inert])')
+    for _ in range(14):
+        if 'Luis Ramos' in vivo.inner_text(): break
+        g.get_by_role('button', name='Cita anterior' if g.get_by_role('button', name='Cita anterior').count() else 'Cita siguiente').click(); g.wait_for_timeout(450)
+    ok(vivo.locator('.nv-silla').get_attribute('aria-label') == DUDA and 'Sin registrar' in vivo.inner_text() and vivo.get_by_role('button', name='Registrar visita').count() == 1, 'después de 90 sigue la duda y se puede registrar'); foto(g, 'm_39_sin_registrar'); ok(not g.errores, str(g.errores)); b.close()
 print(f'{bien} bien, {mal} mal')

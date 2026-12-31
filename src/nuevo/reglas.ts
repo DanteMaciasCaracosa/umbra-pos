@@ -135,11 +135,15 @@ export const tonoMinutos = (minutos: number): 'bien' | 'aviso' | 'mal' => (minut
 export const SILLAS = {
   silla: 'Silla libre', silla_ocupada: 'Cliente sentado, sin confirmar', silla_amarilla: 'Cliente sentado, confirmó el aviso de las 8 p.m.',
   silla_verde: 'Cliente sentado, confirmó dos horas antes', silla_roja: 'No asistió',
+  silla_duda: 'Más de 70 minutos sin registrar, quizá no asistió',
 } as const
 export type SillaDe = keyof typeof SILLAS
+/** Pasados estos minutos sin registrar la visita, es posible que no haya asistido. */
+export const DUDA_MIN = 70
 /** Amarillo si confirmó el aviso de las 8 p.m., verde si confirmó el de dos horas antes; si faltó, la silla sola y en rojo. */
-export const sillaDe = (estado: EstadoCita, confirmacion?: CitaAdmin['confirmacion']): SillaDe => (
-  estado === 'falta' ? 'silla_roja' : estado !== 'servicio' ? 'silla' : confirmacion === 'dos-horas' ? 'silla_verde' : confirmacion === 'ocho-pm' ? 'silla_amarilla' : 'silla_ocupada'
+export const sillaDe = (estado: EstadoCita, confirmacion?: CitaAdmin['confirmacion'], minutos = 0): SillaDe => (
+  estado === 'falta' ? 'silla_roja' : estado === 'sin-registrar' || (estado === 'servicio' && minutos > DUDA_MIN) ? 'silla_duda'
+    : estado !== 'servicio' ? 'silla' : confirmacion === 'dos-horas' ? 'silla_verde' : confirmacion === 'ocho-pm' ? 'silla_amarilla' : 'silla_ocupada'
 )
 /** Las del día, en orden y sin las canceladas. */
 export const enFila = (citas: CitaAdmin[]): CitaAdmin[] => (

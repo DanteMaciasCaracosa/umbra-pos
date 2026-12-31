@@ -120,9 +120,11 @@ export const Chats: React.FC = () => {
   }, [activa, pide, refresh, refreshAppointments])
 
   const visible = busca ? hallados : bandeja
-  const todos = visible?.items || []
   // Quien pide atención va siempre arriba, aunque su último mensaje sea de hace días.
   const piden = useContext(Piden)
+  // Lo que quedó cargado más abajo puede ser viejo: si ya no está entre quienes piden atención, no se marca.
+  const todos = (visible?.items || []).map((x) => (x.attention.needsAttention && !piden.some((y) => y.conversationId === x.conversationId)
+    ? { ...x, attention: { needsAttention: false, reason: null, label: null, since: null } } : x))
   const arriba = busca || filtro === 'sin-leer' ? [] : piden
   const items = filtro === 'por-atender' && !busca ? [] : todos.filter((x) => coincideConFiltro(x, filtro) && !arriba.some((y) => y.conversationId === x.conversationId))
   const cuenta = { todas: 0, 'sin-leer': todos.filter((x) => x.unread).length, 'por-atender': busca ? todos.filter((x) => x.attention.needsAttention).length : piden.length }
@@ -184,6 +186,13 @@ export const Chats: React.FC = () => {
   )
 }
 
+/** «Hoy», «Ayer» o el día completo; el año solo cuando no es el actual. */
+const rotuloDia = (at: string, ahora: number): string => {
+  const corto = chatDayLabel(at, ahora)
+  if (corto === 'Hoy' || corto === 'Ayer') return corto
+  const k = getMexicoDateKey(at)
+  return `${larga(k)}${k.slice(0, 4) === getMexicoDateKey(new Date(ahora)).slice(0, 4) ? '' : ` de ${k.slice(0, 4)}`}`
+}
 const Formato: React.FC<{ t: string }> = ({ t }) => <>{parseWhatsappFormatting(t).map((x, i) => (x.bold ? <b key={i}>{x.text}</b> : x.italic ? <em key={i}>{x.text}</em> : x.strike ? <s key={i}>{x.text}</s> : <React.Fragment key={i}>{x.text}</React.Fragment>))}</>
 const PALOMAS = { sent: ['listo', 'Enviado'], delivered: ['leido', 'Entregado'], read: ['leido', 'Leído'] } as const
 // Sin texto propio, el servidor manda «📷 Imagen»: el archivo ya se ve en la burbuja.
@@ -382,7 +391,7 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
         {hayMas && <button type="button" className="nv-antes" disabled={viejos.ocupado} onClick={() => { void verAntes() }}>{viejos.ocupado ? 'Cargando' : 'Ver mensajes anteriores'}</button>}
         {groupChatByDay(mensajes).map((g) => (
           <section key={g.key}>
-            <p className="nv-fecha"><span>{chatDayLabel(g.messages[0]?.at ?? null, ahora)}</span></p>
+            {g.key !== 'sin-fecha' && <p className="nv-fechita"><span>{rotuloDia(g.messages[0].at!, ahora)}</span></p>}
             {g.messages.map((m, i) => {
               const junto = (o?: ChatMessage) => Boolean(o) && o!.author === m.author && o!.private === m.private && o!.posRole === m.posRole && Math.abs(Date.parse(o!.at || '0') - Date.parse(m.at || '0')) < 300_000
               return <Globo key={m.id} m={m} referencia={referencia} primero={!junto(g.messages[i - 1])} ultimo={!junto(g.messages[i + 1])} />

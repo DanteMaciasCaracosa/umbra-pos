@@ -847,10 +847,17 @@ export function createChatService({
     const messages = messagesWithAttachments(raw, await posRepliesFor(raw))
     let attention = NO_ATTENTION
     try {
-      attention = await attentionFor(conversation, { appointmentToday: role === 'gerente', latest })
-      if (role !== 'gerente' && attention.needsAttention) {
-        const key = phoneKey(conversationPhone(conversation) || cliente?.telefono)
-        attention = afterVisit(attention, (await recentVisits([key])).get(key))
+      // El chat abierto decide igual que la lista: cita de hoy, visita reciente y la marca «Atendido».
+      const key = phoneKey(cliente?.telefono || conversationPhone(conversation))
+      const appointmentToday = role === 'gerente' || (await activeAppointmentKeysToday([{ conversation, cliente }]).catch((error) => {
+        logger.error('No se pudo revisar si hay cita activa hoy:', error?.code || 'error')
+        return new Set()
+      })).has(key)
+      attention = await attentionFor(conversation, { appointmentToday, latest })
+      if (role !== 'gerente' && attention.needsAttention) attention = afterVisit(attention, (await recentVisits([key])).get(key))
+      if (attention.needsAttention) {
+        const marked = (await attendedStatesFor([Number(conversationId)])).get(Number(conversationId))
+        if (marked && !marked.deshecha_en && Date.parse(marked.atendida_en || '') >= Date.parse(attention.since || '')) attention = NO_ATTENTION
       }
     } catch (error) {
       logger.error('No se pudo calcular la atención del chat:', error?.code || 'error')
