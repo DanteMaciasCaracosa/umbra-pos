@@ -18,7 +18,7 @@ export type Ruta =
   | { s: 'espera' }
   | { s: 'registros'; fecha?: string } | { s: 'dashboard' }
   | { s: 'clientes' } | { s: 'cliente'; telefono: string; nombre: string }
-  | { s: 'barberos' } | { s: 'barbero'; id?: string } | { s: 'limpieza' }
+  | { s: 'barberos' } | { s: 'barbero'; id?: string } | { s: 'retardos' } | { s: 'limpieza' }
   | { s: 'gasto'; fecha: string; gasto?: Expense }
 export interface Listo { titulo: string; detalle: string; monto: string }
 export interface Navegacion {
@@ -138,8 +138,11 @@ export const Img: React.FC<{ n: string; l: number; clase?: string }> = ({ n, l, 
   <img src={imagen(n)} alt="" width={l} height={l} draggable={false} className={`nv-img ${clase}`} style={{ width: l, height: l }} />
 )
 
+/** El nombre de la barbería, centrado y a su tamaño. */
+export const Logo: React.FC = () => <img src={imagen('logo')} alt="UMBRA Barbería" width={400} height={110} draggable={false} className="nv-logo" />
+
 // ---------- piezas ----------
-type BotonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { tipo?: 'negro' | 'gris' | 'rojo' | 'texto' | 'texto-rojo'; ocupado?: boolean }
+type BotonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { tipo?: 'negro' | 'gris' | 'rojo' | 'rojo-c' | 'texto' | 'texto-rojo'; ocupado?: boolean }
 export const Boton: React.FC<BotonProps> = ({ tipo = 'negro', ocupado = false, disabled, children, className = '', ...resto }) => (
   <button type="button" {...resto} disabled={disabled || ocupado} aria-busy={ocupado || undefined} className={`nv-boton nv-${tipo} ${className}`}>
     {ocupado ? <span className="nv-giro" role="status" aria-label="Guardando" /> : children}
@@ -227,6 +230,19 @@ export const Atajos: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 export const Atajo: React.FC<{ i: NombreIcono; t: string; tel?: string; onClick?: () => void }> = ({ i, t, tel, onClick }) => {
   const dentro = <><Icono n={i} t={22} />{t}</>
   return tel ? <a href={enlaceTel(tel)}>{dentro}</a> : <button type="button" onClick={onClick}>{dentro}</button>
+}
+/** Sección contraída que se abre al tocarla; cerrada ya dice lo principal. */
+export const Pliegue: React.FC<{ n: string; titulo: string; valor: string; mal?: boolean; children: React.ReactNode }> = ({ n, titulo, valor, mal, children }) => {
+  const [abierto, setAbierto] = useState(false)
+  const id = useId()
+  return (
+    <section className={`nv-pliegue ${abierto ? 'nv-abierto' : ''}`}>
+      <button type="button" aria-expanded={abierto} aria-controls={id} onClick={() => setAbierto(!abierto)}>
+        <Img n={n} l={44} /><span>{titulo}</span><b className={mal ? 'nv-m-mal' : ''}>{valor}</b><Icono n="sigue" t={18} color="#8a8a8a" />
+      </button>
+      {abierto && <div id={id}>{children}</div>}
+    </section>
+  )
 }
 /** Total en grande con su dibujo. El tamaño baja con el largo de la cantidad para que siempre quepa. */
 export const Cifra: React.FC<{ rotulo: string; monto: string; n: string; l?: number; children?: React.ReactNode }> = ({ rotulo, monto, n, l = 84, children }) => (

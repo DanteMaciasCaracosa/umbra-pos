@@ -7,6 +7,12 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
+## Listo, falta publicar: catorce correcciones (31-dic-2026)
+- **Servidor primero:** `equipo.js`, `payroll.js` y `ticket-participants.js`. `equipo.js` agrega sola la columna `pos_barberos.pais`; el servidor anterior la ignora, así que se puede regresar.
+  Una baja «hoy» guarda `periodos[].ya = true`: ese día se le paga lo que hizo, pero no entra en tickets nuevos, fases ni limpieza. Una baja programada solo pone la fecha en `hasta`.
+- **Después la pantalla.** El administrador ya no tiene el diseño anterior (se quitó `src/nuevo/diseno.ts`); el gerente sigue con el suyo.
+- «Cerrar Día» solo existe en las pantallas del gerente.
+
 ## Publicado ahora: Caja y Gastos (30-dic-2026, 22:37), solo pantalla
 - `index-HPinFz_S.js`, `index-CFXDQFyK.css`, `AppNueva-EbvVadsE.js`, `AppNueva-CXPSuu0p.css` (commit `ce29c94`). No se tocó `pos-api` ni la base. Para volver a la de las 22:06:
   `sh /home/admin/pos-backups/nuevo_20261231_043717/regresar.sh`.

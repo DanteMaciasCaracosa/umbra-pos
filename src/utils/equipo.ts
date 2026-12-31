@@ -13,8 +13,11 @@ let equipo = EQUIPO_BASE
 export const ponerEquipo = (lista?: Barbero[] | null) => { equipo = lista?.length ? lista : EQUIPO_BASE }
 
 export const trabaja = (barbero: Barbero, fecha: string): boolean => barbero.periodos.some((x) => x.desde <= fecha && (!x.hasta || fecha <= x.hasta))
-/** En el orden de alta, que es el que decide a quién le toca el centavo que sobra. */
+/** Sigue atendiendo ese día: quien se fue a media jornada ya no entra en tickets nuevos, fases ni limpieza. */
+export const atiende = (barbero: Barbero, fecha: string): boolean => barbero.periodos.some((x) => x.desde <= fecha && (!x.hasta || fecha < x.hasta || (fecha === x.hasta && !x.ya)))
+/** A quiénes se les paga ese día, en el orden de alta, que es el que decide a quién le toca el centavo que sobra. */
 export const idsDelDia = (fecha?: string): BarberId[] => equipo.filter((x) => (fecha ? trabaja(x, fecha) : x.periodos.some((y) => !y.hasta))).map((x) => x.id)
+export const quienesAtienden = (fecha: string): BarberId[] => equipo.filter((x) => atiende(x, fecha)).map((x) => x.id)
 export const conservaDe = (id: BarberId, fecha?: string): number => {
   const lista = equipo.find((x) => x.id === id)?.porcentajes || []
   return (fecha ? lista.filter((x) => x.desde <= fecha).pop() : lista[lista.length - 1])?.conserva ?? 0
@@ -22,4 +25,4 @@ export const conservaDe = (id: BarberId, fecha?: string): number => {
 export const barbero = (id: BarberId): Barbero | undefined => equipo.find((x) => x.id === id)
 export const nombreBarbero = (id: BarberId): string => barbero(id)?.nombre || id
 /** Los que atienden ese día, en el orden de sus fases. */
-export const fasesDelDia = (fecha: string): Barbero[] => equipo.filter((x) => trabaja(x, fecha)).sort((a, b) => a.fase - b.fase)
+export const fasesDelDia = (fecha: string): Barbero[] => equipo.filter((x) => atiende(x, fecha)).sort((a, b) => a.fase - b.fase)

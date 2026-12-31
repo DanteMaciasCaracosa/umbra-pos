@@ -4,6 +4,7 @@ import type { WaitlistCliente } from '../utils/adminApi'
 import { calculateFinancialSummary, getServicePrice, type FinancialSummary } from '../utils/calculations'
 import { barbero, fasesDelDia } from '../utils/equipo'
 import { getExpenseDisplayName } from '../utils/expenseDisplay'
+import { horaDoce } from '../utils/fechas'
 import { getMexicoDateKey } from '../utils/formatting'
 import { getProductQuantity } from '../utils/productCatalog'
 
@@ -50,12 +51,13 @@ export const periodo = (a: string, b: string, hoy: string): string => {
   return `${a.slice(0, 4) === b.slice(0, 4) ? textoRango(a, b) : `${corta(a)} de ${a.slice(0, 4)} al ${corta(b)}`} de ${b.slice(0, 4)}`
 }
 const FORMATO_HORA = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', minute: '2-digit', hour12: true })
-/** 3:40. Sin a.m. ni p.m.: dentro del horario de la barbería no se repite ninguna hora. */
+/** 3:40 p.m., sin que el «p.m.» pueda quedar en otro renglón. */
 export const hora = (valor: string | number | null | undefined): string => {
   const d = new Date(valor ?? '')
-  return Number.isNaN(d.getTime()) ? '' : FORMATO_HORA.format(d).replace(/\s?[AP]M/i, '')
+  return Number.isNaN(d.getTime()) ? '' : FORMATO_HORA.format(d).replace(/\s?AM$/, '\u00a0a.m.').replace(/\s?PM$/, '\u00a0p.m.')
 }
-export const horaTexto = (hhmm: string): string => { const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}` }
+/** 15:40 → 3:40 p.m. */
+export const horaTexto = horaDoce
 
 export const digitos = (texto: string) => texto.replace(/\D/g, '')
 /** +52 1 443 123 4567 → 443 123 4567 */
@@ -95,19 +97,6 @@ export const renglonesDe = (ticket: Pick<Ticket, 'items' | 'products' | 'tip'>, 
   ...(ticket.products || []).map((x): [string, number] => [`${x.id === 'polvo' ? 'Polvo' : x.name}${getProductQuantity(x) > 1 ? ` × ${getProductQuantity(x)}` : ''}`, Number(x.amount || 0)]),
   ...(ticket.tip > 0 ? [['Propina', ticket.tip] as [string, number]] : []),
 ]
-
-/** Junta lo que pasó en la misma hora, en el orden en que viene; dentro de cada hora va del minuto 0 al 59. */
-export interface Hora<T> { h: string; lista: Array<{ x: T; min: string }> }
-export const porHora = <T,>(lista: T[], cuando: (x: T) => string): Hora<T>[] => {
-  const horas: Hora<T>[] = []
-  for (const x of lista) {
-    const [h = '', min = ''] = hora(cuando(x)).split(':')
-    const ultima = horas[horas.length - 1]
-    if (ultima?.h === h) ultima.lista.push({ x, min }); else horas.push({ h, lista: [{ x, min }] })
-  }
-  for (const x of horas) x.lista.sort((a, b) => a.min.localeCompare(b.min))
-  return horas
-}
 
 export type EstadoCita = 'proxima' | 'servicio' | 'sin-registrar' | 'asistio' | 'falta' | 'cancelada'
 /** Una visita dura una hora; pasados 90 minutos sin registro ya no se considera en la silla. */
@@ -166,17 +155,35 @@ export const agruparCitas = (citas: CitaAdmin[], fecha: string, hoy: string, aho
   ]
 }
 
-// ---------- lista de espera: grupos de cinco, por orden de llegada, cada 10 minutos ----------
+// ---------- lista de espera: el bot avisa de cinco en cinco, por orden de llegada, cada 10 minutos ----------
 export const POR_GRUPO = 5
 export const CADA_GRUPO_MS = 10 * MINUTO
 export const esperando = (x: WaitlistCliente) => x.status === 'waiting' || x.status === 'notified'
+/** «2026-12-31T17:00» → la hora de esa cita. */
+export const horaDeLugar = (llave: string): string => hora(`${llave.slice(0, 10)}T${llave.slice(11, 16)}:00-06:00`)
+export interface EnCola { x: WaitlistCliente; turno: number | null; estado: 'espera' | 'agendo' | 'fuera'; texto: string }
+/** Una sola fila, por orden de llegada: quienes esperan y quienes ya agendaron. Los que se salieron van al final. */
+export const colaDe = (clientes: WaitlistCliente[]): EnCola[] => {
+  let turno = 0
+  const lista = clientes.map((x): EnCola => {
+    const tomada = x.offered_times.find((o) => o.customerResponse === 'booked' || o.bookedAt)
+    if (esperando(x)) {
+      const o = x.offered_times[x.offered_times.length - 1]
+      const aviso = hora(o?.notifiedAt)
+      return { x, turno: ++turno, estado: 'espera', texto: o?.customerResponse === 'wait_other' ? `Dejó pasar la hora de las ${horaDeLugar(o.slotKey)}` : aviso ? `Avisado a las ${aviso}` : '' }
+    }
+    if (x.agendo || x.status === 'booked_other') return { x, turno: null, estado: 'agendo', texto: tomada && horaDeLugar(tomada.slotKey) ? `Tomó la cita de las ${horaDeLugar(tomada.slotKey)}` : 'Ya agendó' }
+    return { x, turno: null, estado: 'fuera', texto: x.status === 'cancelled' ? 'Salió de la lista' : 'Venció' }
+  })
+  return [...lista.filter((x) => x.estado !== 'fuera'), ...lista.filter((x) => x.estado === 'fuera')]
+}
 export interface HoraLibre { hora: string; llave: string; desde: number; ultimo: number; grupos: Array<number | null> }
 /** La hora que se está ofreciendo en este momento, si hay una: la última avisada, futura y sin tomar. */
 export const horaLibre = (clientes: WaitlistCliente[], ahora: number): HoraLibre | null => {
   const avisos = clientes.flatMap((x) => x.offered_times.map((o) => ({ ...o, en: Date.parse(o.notifiedAt || '') }))).filter((o) => Number.isFinite(o.en))
   if (!avisos.length) return null
   const ultimo = avisos.reduce((a, b) => (b.en > a.en ? b : a))
-  const inicio = Date.parse(`${ultimo.slotKey.slice(0, 16)}:00-06:00`)
+  const inicio = Date.parse(`${ultimo.slotKey.slice(0, 10)}T${ultimo.slotKey.slice(11, 16)}:00-06:00`)
   const misma = avisos.filter((o) => o.slotKey === ultimo.slotKey)
   const tomada = misma.some((o) => o.customerResponse === 'booked' || o.customerResponse === 'slot_taken' || o.bookedAt)
   if (tomada || !(inicio > ahora) || ahora - ultimo.en > CADA_GRUPO_MS + 2 * MINUTO) return null
@@ -190,7 +197,7 @@ export const horaLibre = (clientes: WaitlistCliente[], ahora: number): HoraLibre
 }
 
 // ---------- registros ----------
-export interface DiaRegistro { fecha: string; ventas: number; umbra: number; tickets: number }
+export interface DiaRegistro { fecha: string; ventas: number; umbra: number; gastos: number; tickets: number }
 export interface Registros {
   resumen: FinancialSummary
   cuenta: Record<string, number>
@@ -220,7 +227,7 @@ export const registrosDe = (records: Record<string, DailyRecord>, retardos: Reta
     cuenta, gastos, tickets,
     dias: fechas.map((k) => {
       const r = resumenDe(k, records[k], retardos)
-      return { fecha: k, ventas: r.totalIncome, umbra: r.managerGrossUtility, tickets: r.ticketCount }
+      return { fecha: k, ventas: r.totalIncome, umbra: r.managerGrossUtility, gastos: r.expenses, tickets: r.ticketCount }
     }),
   }
 }
@@ -290,3 +297,25 @@ export const frecuentes = (records: Record<string, DailyRecord>, hoy: string, gu
 }
 
 export const fechaDeCita = (cita: Pick<CitaAdmin, 'inicio'>) => getMexicoDateKey(cita.inicio)
+
+// ---------- limpieza ----------
+export interface TurnoLimpieza { barber: string; tasks: string[]; por?: string }
+/** Si alguien falta ese día, sus tareas pasan a quien no tenía; si todos tienen, a quien tiene menos. */
+export const cubrirLimpieza = (turno: TurnoLimpieza[], equipo: string[], presentes: string[]): TurnoLimpieza[] => {
+  const estan = turno.filter((x) => presentes.includes(x.barber)).map((x) => ({ ...x, tasks: [...x.tasks] }))
+  for (const x of turno.filter((y) => !presentes.includes(y.barber))) {
+    const libre = equipo.find((id) => presentes.includes(id) && !estan.some((y) => y.barber === id))
+    if (libre) { estan.push({ ...x, tasks: [...x.tasks], barber: libre, por: x.barber }); continue }
+    const menos = [...estan].sort((a, b) => a.tasks.length - b.tasks.length)[0]
+    if (!menos) return turno
+    menos.tasks.push(...x.tasks.filter((t) => !menos.tasks.includes(t)))
+    menos.por = x.barber
+  }
+  return estan
+}
+/** Cómo queda la limpieza con quienes siguen. */
+export const repartoLimpieza = (nombres: string[]): string => (
+  nombres.length === 1 ? `Limpieza: ${nombres[0]} la hará completa.`
+    : nombres.length === 2 ? `Limpieza: ${enLista(nombres)}, los dos cada lunes y uno cada jueves.`
+      : `Limpieza: se turnan ${enLista(nombres)}.`
+)

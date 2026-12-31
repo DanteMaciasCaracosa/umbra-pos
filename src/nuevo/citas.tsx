@@ -7,11 +7,11 @@ import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
 import { nombreBarbero } from '../utils/equipo'
 import { isNoShowDueForVisit } from '../utils/visitDeletion'
 import {
-  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
+  Atajo, Atajos, Barras, Boton, Cabeza, Cargando, EstadoDe, Falla, Hoja, Img, Logo, Lugar, Par, Pregunta, Redondo, Telefono, Texto, Vacio, conFolio, refresca, useAccion, useAhora, useCitas, useDatos, useNav,
 } from './base'
 import { Mes } from './calendario'
 import { Icono } from './iconos'
-import { Dias, Horas, Reloj } from './tiempo'
+import { Dias } from './tiempo'
 import {
   DOS_HORAS, agruparCitas, dicho, enLista, enOrden, enSilla, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, siguienteCita, telefonoCorto, textoFase, tonoMinutos,
 } from './reglas'
@@ -30,6 +30,7 @@ export const Inicio: React.FC = () => {
   return (
     <div className="nv-pan nv-inicio">
       <main>
+        <Logo />
         <section>
           {!datos && !error ? <Cargando filas={2} /> : actual ? (
             <>
@@ -69,7 +70,7 @@ export const Inicio: React.FC = () => {
     </div>
   )
 }
-/** Con un cliente en servicio, hay una persona sentada. */
+/** Con un cliente en servicio, hay una persona sentada. El nombre de la barbería va en la cabecera de la silla y en la capa. */
 const Silla: React.FC<{ ocupada?: boolean }> = ({ ocupada }) => (
   <div className="nv-silla"><Img n={ocupada ? 'silla_ocupada' : 'silla'} l={300} /></div>
 )
@@ -81,23 +82,25 @@ const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: n
       {agruparCitas(citas, fecha, hoy, ahora).map((g) => (
         <section key={g.titulo || 'todas'}>
           {g.titulo && <h2 className="nv-h3">{g.titulo}</h2>}
-          <Horas lista={g.citas} cuando={(x) => x.inicio} ahora={g.titulo === 'En servicio'} fila={(x, minuto) => {
-            const e = estadoCita(x, ahora)
-            const min = minutosDe(x, ahora)
-            return (
-              <button key={x.id} type="button" className="nv-renglon nv-cita" onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
-                {minuto}
-                <span className="nv-texto">
-                  <b>{nombreDe(x)}</b>
-                  {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min) : queSeHizo(x.visit_ticket!)}</small>}
-                  {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
-                  {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
-                </span>
-                <EstadoDe cita={x} ahora={ahora} />
-                {e === 'servicio' && <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b>}
-              </button>
-            )
-          }} />
+          <div className={`nv-tarjeta nv-citas-l ${g.titulo === 'En servicio' ? 'nv-activa' : ''}`}>
+            {g.citas.map((x) => {
+              const e = estadoCita(x, ahora)
+              const min = minutosDe(x, ahora)
+              return (
+                <button key={x.id} type="button" className="nv-renglon nv-cita" onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
+                  <time>{hora(x.inicio)}</time>
+                  <span className="nv-texto">
+                    <b>{nombreDe(x)}</b>
+                    {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min) : queSeHizo(x.visit_ticket!)}</small>}
+                    {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
+                    {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
+                  </span>
+                  <EstadoDe cita={x} ahora={ahora} />
+                  {e === 'servicio' && <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b>}
+                </button>
+              )
+            })}
+          </div>
         </section>
       ))}
     </>
@@ -189,20 +192,17 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
     <div className="nv-pan">
       <Cabeza titulo="Cita" />
       <main className="nv-aire">
-        <section className={`nv-pase ${e === 'servicio' ? 'nv-pase-on' : ''}`}>
-          <div className="nv-pase-h">
-            <Reloj v={cita.inicio} l={76} />
-            <span className="nv-texto"><b>{dicho(fecha, currentDate)}</b><small>{e === 'proxima' && fecha === currentDate ? faltaPara(cita.inicio, ahora) : e === 'servicio' ? 'En servicio' : ''}</small></span>
-            <EstadoDe cita={cita} ahora={ahora} />
-            {e === 'servicio' && <b className={`nv-pase-m nv-m-${tonoMinutos(min)}`}>{min} min</b>}
-          </div>
-          {e === 'servicio' && <div className="nv-pase-f"><Barras minutos={min} /><p>{textoFase(min)}</p></div>}
-          <div className="nv-pase-c">
-            <h2>{nombre}</h2>
-            <p>{visitas}</p>
-            <Telefono t={tel} />
-            {e === 'proxima' && cita.sin_respuesta_llamadas && <span className="nv-rotulo nv-r-ambar">No contestó la llamada</span>}
-          </div>
+        <section className="nv-una">
+          <header><h2>{nombre}</h2><EstadoDe cita={cita} ahora={ahora} /></header>
+          <p>{visitas}</p>
+          <Telefono t={tel} />
+          {e === 'proxima' && cita.sin_respuesta_llamadas && <span className="nv-rotulo nv-r-ambar">No contestó la llamada</span>}
+          <dl className="nv-cuando">
+            <div><dt>{fecha === currentDate ? 'Hoy' : 'Día'}</dt><dd>{larga(fecha)}</dd></div>
+            <div><dt>Hora</dt><dd>{hora(cita.inicio)}</dd></div>
+          </dl>
+          {e === 'proxima' && fecha === currentDate && <p className="nv-una-f">{faltaPara(cita.inicio, ahora)}</p>}
+          {e === 'servicio' && <div className="nv-una-s"><Barras minutos={min} /><p><span>{textoFase(min)}</span><b className={`nv-m-${tonoMinutos(min)}`}>{min} min</b></p></div>}
         </section>
         {tel && (
           <Atajos>
@@ -219,7 +219,8 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
           </div>
         )}
         {ticket && (
-          <section className="nv-recibo">
+          <section className="nv-tarjeta nv-visita">
+            <h2>Visita</h2>
             {renglonesDe(ticket, fecha).map(([t, monto]) => <Par key={t} a={t} b={pesos(monto)} />)}
             <Par fuerte a="Total" b={pesos(total)} />
             {ticket.items.length > 0 && <p>{atendieron.length > 1 ? 'Atendieron' : 'Atendió'} {enLista(atendieron)}</p>}

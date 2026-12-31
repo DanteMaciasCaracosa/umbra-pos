@@ -1,9 +1,9 @@
-import { getBarbersForDate } from './payroll.js'
+import { getBarbersForDate, getDefaultBarbersForDate } from './payroll.js'
 
 export function normalizeTicketParticipants(value, date, hasServices, fallback) {
   if (!hasServices) return { barbers: [], error: '' }
   const roster = getBarbersForDate(date)
-  const selection = value === undefined ? (fallback ?? roster) : value
+  const selection = value === undefined ? (fallback ?? getDefaultBarbersForDate(date)) : value
   if (!Array.isArray(selection) || selection.length === 0) {
     return { barbers: [], error: 'Selecciona al menos un barbero para los servicios.' }
   }

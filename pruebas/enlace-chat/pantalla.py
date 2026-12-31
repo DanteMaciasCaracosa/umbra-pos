@@ -1,5 +1,5 @@
 """El botón del correo «pide un asesor» abre el POS en la conversación del cliente (?chat=<número>).
-Simula el servidor: no toca producción ni Chatwoot. Antes: npm run build. Uso: python3 pruebas/enlace-chat/pantalla.py [carpeta para las fotos]"""
+Aquí se prueba con el gerente; el del administrador está en pruebas/diseno-nuevo/toques2.py. Simula el servidor: no toca producción ni Chatwoot. Antes: npm run build. Uso: python3 pruebas/enlace-chat/pantalla.py [carpeta para las fotos]"""
 import json, os, re, subprocess, sys, time
 from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
@@ -18,7 +18,7 @@ def chat(i, nombre, admin=True):
 
 
 class Servidor:
-    def __init__(self, rol='admin', permisos=('chat:leer', 'chat:responder'), paginas=1, donde=1, falla=False, espera=False):
+    def __init__(self, rol='gerente', permisos=('chat:leer', 'chat:responder'), paginas=1, donde=1, falla=False, espera=False):
         self.rol, self.permisos, self.paginas, self.donde, self.falla, self.espera = rol, list(permisos), paginas, donde, falla, espera
         self.pedidas, self.abiertos, self.retenidas = [], [], []
 
@@ -63,7 +63,7 @@ def main():
 
             def abre(ruta, srv):
                 ctx = navegador.new_context(viewport={'width': 390, 'height': 780}, is_mobile=True, has_touch=True, timezone_id='America/Mexico_City', locale='es-MX', device_scale_factor=2)
-                ctx.add_init_script("localStorage.setItem('umbra-diseno-admin','anterior')"); pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)[:200])); pg.route('**/api/**', srv); pg.goto(BASE + ruta); pg.get_by_role('button', name='1', exact=True).wait_for(); return pg
+                pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)[:200])); pg.route('**/api/**', srv); pg.goto(BASE + ruta); pg.get_by_role('button', name='1', exact=True).wait_for(); return pg
 
             def pin(pg, digitos='123456'):
                 for d in digitos: pg.get_by_role('button', name=d, exact=True).click()
@@ -78,11 +78,11 @@ def main():
             s = Servidor(espera=True); pg = abre('?chat=3081', s); foto(pg, '1-pin'); pg.reload(); pg.get_by_role('button', name='1', exact=True).wait_for()
             pin(pg, '999999'); pg.get_by_text('PIN incorrecto').wait_for(); assert pg.url.endswith('?chat=3081'); pin(pg)
             pg.get_by_text('Abriendo el chat…').wait_for(); foto(pg, '2-abriendo'); s.suelta(); en_chat(pg); pg.wait_for_timeout(300); foto(pg, '3-chat')
-            assert pg.url == BASE, pg.url; assert s.abiertos and all('0003081' in a.replace('%2B', '+') for a in s.abiertos), s.abiertos
+            assert pg.url == BASE, pg.url; assert s.abiertos and all(a.startswith('cita/') for a in s.abiertos), s.abiertos
             # Al regresar se ve la lista y no se vuelve a abrir solo; otra pestaña y de vuelta: la agenda de siempre.
             n = len(s.abiertos); pg.get_by_role('button', name=re.compile('Conversaciones')).click(); pg.get_by_role('heading', name='Chats').wait_for(); pg.wait_for_timeout(1200)
             assert not pg.get_by_text('Abriendo el chat…').count(); assert pg.get_by_role('heading', name='Chats').is_visible(); foto(pg, '4-lista')
-            nav(pg, 'Caja'); nav(pg, 'Clientes'); pg.wait_for_timeout(500); assert pg.get_by_role('button', name='Agenda', exact=True).get_attribute('aria-pressed') == 'true'
+            nav(pg, 'Caja'); nav(pg, 'Agenda'); pg.wait_for_timeout(500); assert pg.locator('main').get_by_role('button', name='Agenda', exact=True).get_attribute('aria-pressed') == 'true'
             pg.reload(); pg.get_by_role('button', name='1', exact=True).wait_for(); pin(pg); pg.locator('nav[aria-label="Navegación principal"]').wait_for(); pg.wait_for_timeout(600)
             assert not pg.get_by_text('para saber el domicilio').count(), 'al recargar volvió a abrir el chat'; hechas += 6
             # 2. El correo se abre después: el chat ya está más abajo en la lista.

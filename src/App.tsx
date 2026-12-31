@@ -13,7 +13,7 @@ import { clearAdminPin, getHorarioGerente, getRol, esAdmin } from './utils/admin
 import { tiempoRestanteGerente } from './utils/gerente'
 import { leerEnlaceChat } from './utils/enlaceChat'
 import type { EstadoFueraDeHorario } from './utils/gerente'
-import { guardarDiseno, leerDiseno, type Diseno } from './nuevo/diseno'
+import { horaDoce } from './utils/fechas'
 import { LimiteNuevo } from './nuevo/LimiteNuevo'
 import { Preparando } from './nuevo/Acceso'
 
@@ -95,13 +95,13 @@ const AppContent: React.FC = () => {
   }
 
   if (!isStateReady) {
-    return esAdmin() && leerDiseno() === 'nuevo' ? <Preparando /> : <LoadingScreen />
+    return esAdmin() ? <Preparando /> : <LoadingScreen />
   }
 
   // El punto rojo del chat se consulta solo con sesión iniciada.
   return (
     <ChatAttentionProvider>
-      <ConDiseno
+      <Pantallas
         navHidden={navHidden}
         syncError={syncError}
         retrySync={retrySync}
@@ -116,42 +116,21 @@ interface LayoutProps {
   syncError: string | null
   retrySync: () => void
   avisoCierre: boolean
-  /** Solo el administrador puede pasar al diseño nuevo. */
-  alNuevo?: () => void
 }
 
-const ConDiseno: React.FC<LayoutProps> = (props) => {
-  const admin = esAdmin()
-  const [diseno, setDiseno] = useState<Diseno>(() => (admin ? leerDiseno() : 'anterior'))
-  const cambia = (nuevo: Diseno) => {
-    guardarDiseno(nuevo)
-    setDiseno(nuevo)
-  }
-  useEffect(() => {
-    // Ya se leyó ?diseno=…: se quita para que al recargar mande lo que se elija después.
-    const busqueda = new URLSearchParams(window.location.search)
-    if (!busqueda.has('diseno')) return
-    busqueda.delete('diseno')
-    window.history.replaceState(null, '', `${window.location.pathname}${busqueda.toString() ? `?${busqueda}` : ''}`)
-  }, [])
-  if (admin && diseno === 'nuevo') {
-    return (
-      <LimiteNuevo alAnterior={() => cambia('anterior')}>
-        <Suspense fallback={<Preparando />}>
-          <AppNueva alAnterior={() => cambia('anterior')} />
-        </Suspense>
-      </LimiteNuevo>
-    )
-  }
-  return <AuthenticatedLayout {...props} alNuevo={admin ? () => cambia('nuevo') : undefined} />
-}
+const Pantallas: React.FC<LayoutProps> = (props) => (esAdmin() ? (
+  <LimiteNuevo>
+    <Suspense fallback={<Preparando />}>
+      <AppNueva />
+    </Suspense>
+  </LimiteNuevo>
+) : <AuthenticatedLayout {...props} />)
 
 const AuthenticatedLayout: React.FC<LayoutProps> = ({
   navHidden,
   syncError,
   retrySync,
   avisoCierre,
-  alNuevo,
 }) => {
   const horarioGerente = getHorarioGerente()
   const { enabled: chatEnabled, count: chatAttentionCount } = useChatAttention()
@@ -176,13 +155,7 @@ const AuthenticatedLayout: React.FC<LayoutProps> = ({
           alt="UMBRA Barbería"
           className="h-5 w-auto max-w-28 object-contain"
         />
-        {alNuevo ? (
-          <button type="button" onClick={alNuevo} className="flex h-full items-center px-1 text-xs font-bold text-white underline underline-offset-4">
-            Usar el diseño nuevo
-          </button>
-        ) : (
-          <span className="text-[9px] font-bold uppercase tracking-[0.24em] text-zinc-400">Punto de venta</span>
-        )}
+        <span className="text-[9px] font-bold uppercase tracking-[0.24em] text-zinc-400">Punto de venta</span>
       </header>
       {/* Main Content */}
       <main className="min-h-0 flex-1 overflow-y-auto bg-white">
@@ -196,7 +169,7 @@ const AuthenticatedLayout: React.FC<LayoutProps> = ({
         )}
         {avisoCierre && !syncError && !esAdmin() && (
           <p role="status" className="sticky top-0 z-30 border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">
-            Tu sesión se cerrará a las {horarioGerente?.cierra || '19:00'}. Guarda los cambios pendientes.
+            Tu sesión se cerrará a las {horaDoce(horarioGerente?.cierra || '19:00')} Guarda los cambios pendientes.
           </p>
         )}
         {activeTab === 'caja' && <CajaHoy />}

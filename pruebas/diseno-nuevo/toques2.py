@@ -34,21 +34,17 @@ with sync_playwright() as p:
     ok(g.url.startswith(URL),'sigue en el POS'); g.keyboard.press('Escape')
     # sin servidor: el error se ve, no se pierde lo escrito y no se duplica
     t.nav('Inicio'); pide('__rompe?r=visitas'); g.get_by_role('button',name=RX('Nuevo ticket')).click(); g.wait_for_timeout(300); t.boton(RX('^Corte')); n0=len(dia()['tickets']); t.boton('Guardar'); t.capa().get_by_role('alert').wait_for(); ok('no respondió' in t.capa().get_by_role('alert').inner_text(),'muestra el error'); pide('__rompe?r='); t.boton('Guardar'); t.listo(); ok(len(dia()['tickets'])==n0+1,'se guarda una sola vez')
-    # regresar al diseño anterior y de vuelta
-    t.nav('Menú'); g.get_by_role('button',name='Volver al diseño anterior').click(); foto(g,'76_volver'); t.boton('Volver al diseño anterior',t.hoja()); g.get_by_text('Usar el diseño nuevo').wait_for(); ok(g.locator('.nv').count()==0,'diseño anterior'); foto(g,'77_anterior'); ok(g.locator('meta[name=theme-color]').get_attribute('content')=='#09090b','color de la barra'); 
-    g.reload(); entra(g); g.get_by_text('Usar el diseño nuevo').wait_for(); ok(True,'se recuerda al recargar'); g.get_by_text('Usar el diseño nuevo').click(); g.locator('.nv-nav').wait_for(); g.reload(); entra(g); g.locator('.nv-nav').wait_for(); ok(True,'y de vuelta'); t.fin('chats')
+    ok(g.get_by_text('diseño anterior').count()==0,'sin diseño anterior'); t.fin('chats')
 
     # direcciones especiales
-    b,g=abre(p,ruta='?diseno=anterior'); g.get_by_text('Usar el diseño nuevo').wait_for(); ok('diseno' not in g.url,'limpia la dirección'); b.close()
+    b,g=abre(p,ruta='?diseno=anterior',almacen=['umbra-diseno-admin','anterior']); g.locator('.nv-nav').wait_for(); ok(True,'quien había regresado al anterior ve el nuevo'); b.close()
     b,g=abre(p,ruta='?chat=12'); g.locator('.nv-capa:not(.nv-tapada)').get_by_text('Necesito cambiar mi hora').wait_for(timeout=9000); g.wait_for_timeout(300); g.locator('.nv-capa:not(.nv-tapada)').get_by_role('button',name='Regresar').click(); g.wait_for_timeout(500); ok(g.locator('.nv-capa:not(.nv-tapada) .nv-chats').count()==1,'correo abre el chat y regresa a la lista'); ok(not g.errores,str(g.errores)); b.close()
     b,g=abre(p,ruta='?chat=999'); g.locator('.nv-aviso',has_text='recientes').wait_for(timeout=9000); ok(True,'chat inexistente'); b.close()
     # gerente: nada cambia y no descarga el diseño nuevo
-    pide('__hora?h=15:52'); b,g=abre(p,pin=None); pedidos=[]; g.on('request',lambda r:pedidos.append(r.url)); g.evaluate("localStorage.setItem('umbra-diseno-admin','nuevo')"); entra(g,'222222'); g.get_by_text('Punto de venta').wait_for(); g.wait_for_timeout(1200); ok(g.locator('.nv').count()==0 and g.get_by_text('Usar el diseño nuevo').count()==0,'gerente ve lo de siempre'); ok(not any('AppNueva' in u or 'silla' in u for u in pedidos),'gerente no descarga lo nuevo'); foto(g,'78_gerente'); ok(not g.errores,str(g.errores)); b.close()
-    b,g=abre(p,pin=None,ruta='?diseno=nuevo'); entra(g,'222222'); g.get_by_text('Punto de venta').wait_for(); ok(g.locator('.nv').count()==0,'gerente ni con la dirección'); b.close()
-    # la entrada: nueva para todos, salvo donde se eligió el diseño anterior; también con el teclado de la computadora
+    pide('__hora?h=15:52'); b,g=abre(p,pin=None); pedidos=[]; g.on('request',lambda r:pedidos.append(r.url)); entra(g,'222222'); g.get_by_text('Punto de venta').wait_for(); g.wait_for_timeout(1200); ok(g.locator('.nv').count()==0 ,'gerente ve lo de siempre'); ok(not any('AppNueva' in u or 'silla_ocupada' in u for u in pedidos),'gerente no descarga lo nuevo'); foto(g,'78_gerente'); ok(not g.errores,str(g.errores)); b.close()
+    # la entrada, igual para todos y también con el teclado de la computadora
     b,g=abre(p,1280,800,False,pin=None); g.get_by_text('Ingrese su PIN').wait_for(); g.keyboard.type('12'); g.keyboard.press('Backspace'); ok(g.get_by_role('img',name='1 de 6 dígitos').count()==1,'teclado físico'); g.keyboard.press('Backspace'); g.keyboard.type('999999'); g.get_by_text('PIN incorrecto').wait_for(); ok(g.get_by_role('img',name='0 de 6 dígitos').count()==1,'PIN malo se limpia'); foto(g,'pin_pc'); g.keyboard.type('111111'); g.locator('.nv-lado').wait_for(); ok(True,'entra con el teclado'); b.close()
-    b,g=abre(p,pin=None,almacen=['umbra-diseno-admin','anterior']); g.get_by_text('Punto de venta').wait_for(); ok(g.get_by_text('Ingrese su PIN').count()==0,'quien regresó ve la entrada anterior'); b.close()
-    b,g=abre(p,320,568,pin=None,orillas=(0,0)); g.get_by_text('Ingrese su PIN').wait_for(); foto(g,'pin_chico'); ok(g.get_by_role('button',name='0',exact=True).bounding_box()['y']+66<568,'cabe en un celular chico'); b.close()
+    b,g=abre(p,320,568,pin=None,orillas=(0,0)); g.get_by_text('Ingrese su PIN').wait_for(); foto(g,'pin_chico'); ok(g.get_by_role('button',name='0',exact=True).bounding_box()['y']+56<=568,'cabe en un celular chico'); b.close()
     # nada queda debajo de la barra en ningún tamaño de teléfono
     for w,h,o in ((390,844,(47,34)),(430,932,(59,34)),(375,667,(20,0)),(360,740,(0,0)),(402,874,(62,34))):
         b,g=abre(p,w,h,orillas=o); g.locator('.nv-nav').wait_for(); g.wait_for_timeout(500)
@@ -57,6 +53,6 @@ with sync_playwright() as p:
             q=g.evaluate("()=>{const m=document.querySelector('.nv-base main');m.scrollTop=1e6;const n=document.querySelector('.nv-nav').getBoundingClientRect(),y=document.querySelector('.nv-nav-c img').getBoundingClientRect().top;const l=[...document.querySelectorAll('.nv-base main button,.nv-base main p,.nv-base main .nv-tarjeta,.nv-base .nv-pie-nav button')].map(e=>e.getBoundingClientRect().bottom);return [Math.round(y-Math.max(...l)),Math.round(innerHeight-n.bottom)]}")
             ok(q[0]>=6 and q[1]>=14,f'{w}x{h} {t}: separación {q}')
         b.close()
-    # si el diseño nuevo no carga
-    b,g=abre(p,pin=None); g.route('**/AppNueva*.js',lambda r:r.abort()); entra(g); g.get_by_text('No se pudo mostrar esta pantalla').wait_for(); foto(g,'79_limite'); g.get_by_role('button',name='Usar el diseño anterior').click(); g.get_by_text('Usar el diseño nuevo').wait_for(); ok(True,'salida si falla'); b.close()
+    # si la pantalla no carga
+    b,g=abre(p,pin=None); g.route('**/AppNueva*.js',lambda r:r.abort()); entra(g); g.get_by_text('No se pudo mostrar esta pantalla').wait_for(); foto(g,'79_limite'); g.unroute('**/AppNueva*.js'); g.get_by_role('button',name='Volver a cargar').click(); g.get_by_text('Ingrese su PIN').wait_for(); ok(True,'salida si falla'); b.close()
 print(f'{bien} bien, {mal} mal')

@@ -19,6 +19,7 @@ export const EQUIPO_SCHEMA_SQL = `
     despues JSONB,
     creado_at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
+  ALTER TABLE pos_barberos ADD COLUMN IF NOT EXISTS pais TEXT;
 `
 
 const hoyMexico = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date())
@@ -40,7 +41,12 @@ export const equipoActual = () => equipo
 export const ponerEquipo = (lista) => { equipo = lista?.length ? lista : EQUIPO_BASE }
 
 const activo = (barbero, fecha) => barbero.periodos.some((x) => x.desde <= fecha && (!x.hasta || fecha <= x.hasta))
+// `ya`: se fue a media jornada. Ese día se le paga lo que hizo, pero ya no entra en nada nuevo.
+const atiende = (barbero, fecha) => barbero.periodos.some((x) => x.desde <= fecha && (!x.hasta || fecha < x.hasta || (fecha === x.hasta && !x.ya)))
+/** A quiénes se les paga ese día. */
 export const idsDelDia = (fecha) => equipo.filter((x) => activo(x, fecha)).map((x) => x.id)
+/** Quiénes entran en un ticket nuevo de ese día. */
+export const quienesAtienden = (fecha) => equipo.filter((x) => atiende(x, fecha)).map((x) => x.id)
 export const conservaDe = (id, fecha) => {
   const lista = equipo.find((x) => x.id === id)?.porcentajes || []
   return (fecha ? lista.filter((x) => x.desde <= fecha).pop() : lista[lista.length - 1])?.conserva ?? 0
@@ -48,7 +54,9 @@ export const conservaDe = (id, fecha) => {
 export const nombreBarbero = (id) => equipo.find((x) => x.id === id)?.nombre || id
 
 const llano = (texto) => texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-const ayerDe = (fecha) => new Date(Date.parse(`${fecha}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+const masDias = (fecha, n) => new Date(Date.parse(`${fecha}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const ayerDe = (fecha) => masDias(fecha, -1)
+const esFecha = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x) && !Number.isNaN(Date.parse(`${x}T12:00:00Z`)) && masDias(x, 0) === x
 const falla = (status, error) => Object.assign(new Error(error), { status })
 
 export function revisarDatos(datos, lista, propio = null) {
@@ -60,8 +68,17 @@ export function revisarDatos(datos, lista, propio = null) {
     if (lista.some((x) => x !== propio && activo(x, hoy) && llano(x.nombre) === llano(limpio.nombre))) throw falla(409, `Ya hay un barbero que se llama ${limpio.nombre}.`)
   }
   if (datos.telefono !== undefined) {
-    limpio.telefono = String(datos.telefono || '').replace(/\D/g, '').slice(-10)
-    if (limpio.telefono && limpio.telefono.length !== 10) throw falla(400, 'El teléfono debe tener 10 números.')
+    const numero = String(datos.telefono || '').replace(/\D/g, '')
+    if (datos.pais) {
+      // Con país, el número llega completo, con su lada.
+      if (!/^[A-Z]{2}$/.test(datos.pais)) throw falla(400, 'Elija el país del teléfono.')
+      if (numero && (numero.length < 7 || numero.length > 15)) throw falla(400, 'Revise el teléfono: le faltan o le sobran números.')
+      if (numero && datos.pais === 'MX' && !/^52\d{10}$/.test(numero)) throw falla(400, 'El teléfono debe tener 10 números.')
+      Object.assign(limpio, { telefono: numero, pais: numero ? datos.pais : '' })
+    } else {
+      Object.assign(limpio, { telefono: numero.slice(-10), pais: '' })
+      if (limpio.telefono && limpio.telefono.length !== 10) throw falla(400, 'El teléfono debe tener 10 números.')
+    }
   }
   if (datos.gerente !== undefined) limpio.gerente = datos.gerente === true
   if (datos.conserva !== undefined) {
@@ -81,8 +98,8 @@ export const conPorcentaje = (porcentajes, conserva, hoy) => {
   return previos[previos.length - 1]?.conserva === conserva ? previos : [...previos, { desde: hoy, conserva }]
 }
 
-const COLUMNAS = 'id, nombre, telefono, gerente, fase, periodos, porcentajes'
-const ver = (x) => ({ id: x.id, nombre: x.nombre, telefono: x.telefono || '', gerente: x.gerente, fase: Number(x.fase), periodos: x.periodos, porcentajes: x.porcentajes })
+const COLUMNAS = 'id, nombre, telefono, pais, gerente, fase, periodos, porcentajes'
+const ver = (x) => ({ id: x.id, nombre: x.nombre, telefono: x.telefono || '', pais: x.pais || '', gerente: x.gerente, fase: Number(x.fase), periodos: x.periodos, porcentajes: x.porcentajes })
 
 export function createEquipoService({ pool }) {
   const leer = async (client = pool) => {
@@ -91,9 +108,9 @@ export function createEquipoService({ pool }) {
     return lista
   }
   const guardar = (client, x) => client.query(
-    `INSERT INTO pos_barberos (id, nombre, telefono, gerente, fase, periodos, porcentajes) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)
-     ON CONFLICT (id) DO UPDATE SET nombre=$2, telefono=$3, gerente=$4, fase=$5, periodos=$6::jsonb, porcentajes=$7::jsonb`,
-    [x.id, x.nombre, x.telefono || null, x.gerente, x.fase, JSON.stringify(x.periodos), JSON.stringify(x.porcentajes)],
+    `INSERT INTO pos_barberos (id, nombre, telefono, gerente, fase, periodos, porcentajes, pais) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8)
+     ON CONFLICT (id) DO UPDATE SET nombre=$2, telefono=$3, gerente=$4, fase=$5, periodos=$6::jsonb, porcentajes=$7::jsonb, pais=$8`,
+    [x.id, x.nombre, x.telefono || null, x.gerente, x.fase, JSON.stringify(x.periodos), JSON.stringify(x.porcentajes), x.pais || null],
   )
   // La caja se bloquea primero, igual que al guardar un ticket: nadie registra una visita a la mitad de una baja.
   const cambiar = async (accion, tarea) => {
@@ -135,11 +152,11 @@ export function createEquipoService({ pool }) {
       }
     },
     agregar: (datos) => cambiar('alta', (lista, hoy) => {
-      const { nombre, telefono = '', gerente = false, conserva = CONSERVA } = revisarDatos(datos || {}, lista)
+      const { nombre, telefono = '', pais = '', gerente = false, conserva = CONSERVA } = revisarDatos(datos || {}, lista)
       const usados = new Set([...lista.map((x) => x.id), ...RESERVADOS].map(llano))
       let id = nombre
       for (let n = 2; usados.has(llano(id)); n += 1) id = `${nombre} ${n}`
-      return { despues: { id, nombre, telefono, gerente, fase: alFinal(lista), periodos: [{ desde: hoy, hasta: null }], porcentajes: [{ desde: hoy, conserva }] } }
+      return { despues: { id, nombre, telefono, pais, gerente, fase: alFinal(lista), periodos: [{ desde: hoy, hasta: null }], porcentajes: [{ desde: hoy, conserva }] } }
     }),
     editar: (id, datos) => cambiar('cambio', (lista, hoy) => {
       const antes = busca(lista, id)
@@ -147,40 +164,63 @@ export function createEquipoService({ pool }) {
       const despues = { ...antes, ...directo }
       if (conserva !== undefined && conserva !== antes.porcentajes[antes.porcentajes.length - 1]?.conserva) despues.porcentajes = conPorcentaje(antes.porcentajes, conserva, hoy)
       if (fase === undefined) return { antes, despues }
-      const fila = lista.filter((x) => x !== antes && activo(x, hoy)).sort((a, b) => a.fase - b.fase)
+      const fila = lista.filter((x) => x !== antes && atiende(x, hoy)).sort((a, b) => a.fase - b.fase)
       fila.splice(fase - 1, 0, despues)
       const enOrden = fila.map((x, i) => ({ ...x, fase: i + 1 }))
       return { antes, despues: enOrden.find((x) => x.id === id), otros: enOrden.filter((x) => x.id !== id) }
     }),
-    baja: (id, ultimoDia) => cambiar('baja', async (lista, hoy, caja, client) => {
+    /** Se va en este momento (`ya`) o al terminar el día que se elija, que puede ser más adelante. */
+    baja: (id, { ultimoDia = '', ya = false } = {}) => cambiar('baja', async (lista, hoy, caja, client) => {
       const antes = busca(lista, id)
-      if (![hoy, ayerDe(hoy)].includes(ultimoDia)) throw falla(400, 'El último día debe ser hoy o ayer.')
-      const abierto = antes.periodos.findIndex((x) => !x.hasta)
-      if (abierto < 0) throw falla(409, `${antes.nombre} ya está dado de baja.`)
-      if (!lista.some((x) => x !== antes && activo(x, hoy) && x.periodos.some((y) => !y.hasta))) throw falla(409, 'Debe quedar al menos un barbero trabajando.')
-      const conVisitas = Object.keys(caja).filter((k) => k > ultimoDia && (caja[k]?.tickets || []).some((t) => t.items?.length && (t.participatingBarbers || []).includes(id)))
-      const conRetardo = (await client.query('SELECT 1 FROM retardos_barberos WHERE barber_id=$1 AND attendance_date>$2::date AND voided_at IS NULL LIMIT 1', [id, ultimoDia])).rows.length
-      if (conVisitas.length || conRetardo) throw falla(409, `${antes.nombre} ya tiene registros de hoy. Su último día debe ser hoy.`)
-      // Si ese día se había fijado quién atiende, se quita de ahí para que los tickets nuevos no lo incluyan.
-      for (const k of Object.keys(caja)) {
-        const fijos = caja[k]?.barberSelectionDefault
-        if (k <= ultimoDia || !Array.isArray(fijos) || !fijos.includes(id)) continue
-        const { barberSelectionDefault: _fijos, ...dia } = caja[k]
-        const quedan = fijos.filter((x) => x !== id)
-        await client.query(`UPDATE pos_state SET data=jsonb_set(data, ARRAY[$1::text], $2::jsonb, true), updated_at=now() WHERE id=1`,
-          [k, JSON.stringify(quedan.length ? { ...dia, barberSelectionDefault: quedan } : dia)])
+      const ultimo = antes.periodos.length - 1
+      const periodo = antes.periodos[ultimo]
+      // Una baja ya programada se puede adelantar o mover; una que ya pasó, no.
+      if (!periodo || !atiende(antes, hoy)) throw falla(409, `${antes.nombre} ya está dado de baja.`)
+      if (!ya && (!esFecha(ultimoDia) || ultimoDia < ayerDe(hoy) || ultimoDia > masDias(hoy, 366))) throw falla(400, 'Elija el último día de trabajo, de hoy en adelante.')
+      const desde = ya ? hoy : masDias(ultimoDia, 1)
+      if (!lista.some((x) => x !== antes && atiende(x, desde))) throw falla(409, 'Debe quedar al menos un barbero trabajando.')
+      const conVisitas = (dia) => (caja[dia]?.tickets || []).some((t) => t.items?.length && (!Array.isArray(t.participatingBarbers) || t.participatingBarbers.includes(id)))
+      const conRetardo = async (condicion, dia) => (await client.query(`SELECT 1 FROM retardos_barberos WHERE barber_id=$1 AND attendance_date${condicion}$2::date AND voided_at IS NULL LIMIT 1`, [id, dia])).rows.length > 0
+      let cierre
+      if (ya) {
+        // Lo que ya hizo hoy se le paga: el día cuenta para su pago, pero no entra en nada nuevo.
+        cierre = conVisitas(hoy) || await conRetardo('=', hoy) ? { hasta: hoy, ya: true } : { hasta: ayerDe(hoy) }
+      } else {
+        if (Object.keys(caja).some((k) => k > ultimoDia && conVisitas(k)) || await conRetardo('>', ultimoDia)) throw falla(409, `${antes.nombre} ya tiene registros de hoy. Su último día debe ser hoy.`)
+        cierre = { hasta: ultimoDia }
       }
-      // Quien se agregó por error y nunca trabajó no deja un periodo al revés.
-      const periodos = antes.periodos.map((x, i) => (i === abierto ? { ...x, hasta: ultimoDia } : x)).filter((x) => !x.hasta || x.desde <= x.hasta)
-      return { antes, despues: { ...antes, periodos } }
+      const { ya: _previo, ...abierto } = periodo
+      const despues = { ...antes, periodos: antes.periodos.map((x, i) => (i === ultimo ? { ...abierto, ...cierre } : x)).filter((x) => !x.hasta || x.desde <= x.hasta) }
+      // Si ese día se había fijado quién atiende, se quita de ahí para que los tickets nuevos no lo incluyan.
+      // Los tickets de hoy sin selección eran de todos los que estaban: se deja escrito para que nadie cambie de pago.
+      for (const k of Object.keys(caja)) {
+        const dia = { ...caja[k] }
+        if (k < desde) continue
+        let cambio = false
+        if (Array.isArray(dia.barberSelectionDefault) && dia.barberSelectionDefault.includes(id)) {
+          const quedan = dia.barberSelectionDefault.filter((x) => x !== id)
+          if (quedan.length) dia.barberSelectionDefault = quedan
+          else delete dia.barberSelectionDefault
+          cambio = true
+        }
+        if ((dia.tickets || []).some((t) => t.items?.length && !Array.isArray(t.participatingBarbers))) {
+          const estaban = lista.filter((x) => atiende(x, k)).map((x) => x.id)
+          dia.tickets = dia.tickets.map((t) => (t.items?.length && !Array.isArray(t.participatingBarbers) ? { ...t, participatingBarbers: estaban } : t))
+          cambio = true
+        }
+        if (cambio) await client.query(`UPDATE pos_state SET data=jsonb_set(data, ARRAY[$1::text], $2::jsonb, true), updated_at=now() WHERE id=1`, [k, JSON.stringify(dia)])
+      }
+      return { antes, despues }
     }),
     alta: (id) => cambiar('regreso', (lista, hoy) => {
       const antes = busca(lista, id)
       if (antes.periodos.some((x) => !x.hasta)) throw falla(409, `${antes.nombre} ya está trabajando.`)
       revisarDatos({ nombre: antes.nombre }, lista, antes)
-      const ultimo = antes.periodos[antes.periodos.length - 1]
+      const { ya: _ya, ...ultimo } = antes.periodos[antes.periodos.length - 1] || {}
+      // Quien tenía la baja programada sigue como estaba, con su misma fase.
+      if (atiende(antes, hoy)) return { antes, despues: { ...antes, periodos: [...antes.periodos.slice(0, -1), { ...ultimo, hasta: null }] } }
       // Si se dio de baja hoy mismo, sigue el mismo periodo; si no, empieza otro.
-      const periodos = ultimo && ultimo.hasta >= ayerDe(hoy)
+      const periodos = ultimo.hasta >= ayerDe(hoy)
         ? [...antes.periodos.slice(0, -1), { ...ultimo, hasta: null }] : [...antes.periodos, { desde: hoy, hasta: null }]
       return { antes, despues: { ...antes, fase: alFinal(lista.filter((x) => x !== antes)), periodos } }
     }),
@@ -200,6 +240,6 @@ export function registerEquipoRoutes(router, servicio) {
   }
   router.post('/barberos', responder('POST /api/admin/barberos', (req) => servicio.agregar(req.body)))
   router.put('/barberos/:barberoId', responder('PUT /api/admin/barberos', (req) => servicio.editar(req.params.barberoId, req.body)))
-  router.post('/barberos/:barberoId/baja', responder('POST /api/admin/barberos/baja', (req) => servicio.baja(req.params.barberoId, String(req.body?.ultimoDia || ''))))
+  router.post('/barberos/:barberoId/baja', responder('POST /api/admin/barberos/baja', (req) => servicio.baja(req.params.barberoId, { ultimoDia: String(req.body?.ultimoDia || ''), ya: req.body?.ya === true })))
   router.post('/barberos/:barberoId/alta', responder('POST /api/admin/barberos/alta', (req) => servicio.alta(req.params.barberoId)))
 }

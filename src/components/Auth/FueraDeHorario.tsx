@@ -1,6 +1,7 @@
 import React from 'react'
 import { Clock3 } from 'lucide-react'
 import type { EstadoFueraDeHorario } from '../../utils/gerente'
+import { horaDoce } from '../../utils/fechas'
 import { formatoHoraMexico } from '../../utils/gerente'
 
 interface FueraDeHorarioProps {
@@ -24,13 +25,13 @@ export const FueraDeHorario: React.FC<FueraDeHorarioProps> = ({ horario, onReint
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Acceso del gerente</p>
         <h1 className="mt-2 text-2xl font-black tracking-tight text-zinc-950">Fuera de horario</h1>
         <p className="mt-3 text-sm leading-6 text-zinc-700">
-          El acceso está disponible todos los días de {horario.abre} a {horario.cierra},
+          El acceso está disponible todos los días de {horaDoce(horario.abre)} a {horaDoce(horario.cierra)},
           hora de Morelia.
         </p>
         <div className="rounded-xl mt-5 border-l-4 border-amber-500 bg-amber-50 px-4 py-3">
           <p className="text-xs font-bold uppercase tracking-wide text-amber-950">Vuelve a abrir</p>
           <p className="mt-1 text-base font-bold text-zinc-950">
-            {reapertura || `A las ${horario.abre}, hora de Morelia`}
+            {reapertura || `A las ${horaDoce(horario.abre)}, hora de Morelia`}
           </p>
         </div>
         <button

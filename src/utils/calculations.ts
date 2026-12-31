@@ -1,5 +1,5 @@
 import type { Ticket, Expense, Service, DailyRecord, RetardoBarbero, BarberId } from '../types'
-import { conservaDe, idsDelDia, nombreBarbero } from './equipo'
+import { conservaDe, idsDelDia, nombreBarbero, quienesAtienden } from './equipo'
 
 const SERVICES: Record<string, Service> = {
   corte: { id: 'corte', name: 'Corte', price: 180 },
@@ -84,14 +84,19 @@ export const getBarbersForDate = (date?: string): BarberId[] => (
   date && date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : idsDelDia(date)
 )
 
+/** Los que entran en un ticket nuevo cuando no se elige a nadie. */
+const getDefaultBarbersForDate = (date?: string): BarberId[] => (
+  date && date >= ROSTER_CHANGE_DATE ? quienesAtienden(date) : getBarbersForDate(date)
+)
+
 export const normalizeBarberSelection = (selection: unknown, date?: string): BarberId[] => {
   const roster = getBarbersForDate(date)
-  if (!Array.isArray(selection)) return [...roster]
+  if (!Array.isArray(selection)) return getDefaultBarbersForDate(date)
   const selected = new Set(selection.filter((value): value is BarberId => (
     typeof value === 'string' && roster.includes(value as BarberId)
   )))
   const normalized = roster.filter((barber) => selected.has(barber))
-  return normalized.length ? normalized : [...roster]
+  return normalized.length ? normalized : getDefaultBarbersForDate(date)
 }
 
 export const getTicketBarbers = (ticket: Ticket, date?: string): BarberId[] => (

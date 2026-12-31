@@ -1,4 +1,4 @@
-import { conservaDe, idsDelDia, nombreBarbero } from './equipo.js'
+import { conservaDe, idsDelDia, nombreBarbero, quienesAtienden } from './equipo.js'
 
 export const ROSTER_CHANGE_DATE = '2026-10-05'
 export const COMMISSION_CHANGE_START_DATE = '2026-12-01'
@@ -39,12 +39,17 @@ export function getBarbersForDate(date) {
   return date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : idsDelDia(date)
 }
 
+/** Los que entran en un ticket nuevo cuando no se elige a nadie. */
+export function getDefaultBarbersForDate(date) {
+  return date < ROSTER_CHANGE_DATE ? [...OLD_BARBER_IDS] : quienesAtienden(date)
+}
+
 export function normalizeTicketBarbers(ticket, date) {
   const roster = getBarbersForDate(date)
-  if (!Array.isArray(ticket?.participatingBarbers)) return [...roster]
+  if (!Array.isArray(ticket?.participatingBarbers)) return getDefaultBarbersForDate(date)
   const selected = new Set(ticket.participatingBarbers.filter((barber) => roster.includes(barber)))
   const normalized = roster.filter((barber) => selected.has(barber))
-  return normalized.length ? normalized : [...roster]
+  return normalized.length ? normalized : getDefaultBarbersForDate(date)
 }
 
 function getTicketCalculationParticipants(ticket, date) {

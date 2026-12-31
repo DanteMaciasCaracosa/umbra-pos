@@ -4,7 +4,7 @@ import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
   agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enOrden, enSilla, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  periodo, pesos, porHora, queSeHizo, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
+  colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
 } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
@@ -33,7 +33,13 @@ test('fechas y horas de México', () => {
   assert.equal(dicho('2025-12-31', HOY), 'Miércoles 31 de diciembre de 2025')
   assert.equal(textoRango('2026-12-14', '2026-12-19'), '14 al 19 de diciembre')
   assert.equal(textoRango('2026-11-30', '2026-12-02'), '30 de noviembre al 2 de diciembre')
-  assert.equal(hora('2026-12-30T21:40:00.000Z'), '3:40')
+  assert.equal(hora('2026-12-30T21:40:00.000Z'), '3:40\u00a0p.m.')
+  assert.equal(hora(mx('00:05')), '12:05\u00a0a.m.')
+  assert.equal(hora(mx('12:00')), '12:00\u00a0p.m.')
+  assert.deepEqual(['00:00', '09:05', '12:30', '19:00', ''].map(horaTexto), ['12:00\u00a0a.m.', '9:05\u00a0a.m.', '12:30\u00a0p.m.', '7:00\u00a0p.m.', ''])
+  assert.equal(horaDeLugar('2026-12-31T17:20'), '5:20\u00a0p.m.')
+  assert.equal(horaDeLugar('2026-12-31 17:20:00'), '5:20\u00a0p.m.')
+  assert.equal(horaDeLugar('2026-12-31'), '')
   assert.equal(hora('no es fecha'), '')
 })
 
@@ -79,7 +85,7 @@ test('lista de espera: la hora que se está ofreciendo y a qué grupos', () => {
   const persona = (i: number, ofertas: WaitlistCliente['offered_times'] = []): WaitlistCliente => ({ id: String(i), nombre: `P${i}`, status: 'waiting', offered_time: null, offered_times: ofertas })
   const lista = Array.from({ length: 12 }, (_, i) => persona(i, i < 5 ? [o('15:46')] : []))
   const libre = horaLibre(lista, AHORA)
-  assert.equal(libre?.hora, '4:40')
+  assert.equal(libre?.hora, '4:40\u00a0p.m.')
   assert.deepEqual(libre?.grupos.map(Boolean), [true, false, false])
   assert.equal(horaLibre(lista, AHORA + 20 * 60_000), null, 'pasado el tiempo ya no se está ofreciendo')
   assert.equal(horaLibre([persona(1, [o('15:46', { customerResponse: 'booked' })])], AHORA), null)
@@ -109,7 +115,7 @@ test('registros: cuentas por servicio y dinero del rango', () => {
 })
 
 test('barras del dashboard: día, semana o mes, sin perder ventas', () => {
-  const dias = Array.from({ length: 30 }, (_, i) => ({ fecha: `2026-12-${String(i + 1).padStart(2, '0')}`, ventas: 10, umbra: 0, tickets: 1 }))
+  const dias = Array.from({ length: 30 }, (_, i) => ({ fecha: `2026-12-${String(i + 1).padStart(2, '0')}`, ventas: 10, umbra: 0, gastos: 0, tickets: 1 }))
   assert.equal(barrasDe(dias, '2026-12-28', HOY).titulo, 'Ventas por día')
   const semanas = barrasDe(dias, '2026-12-01', HOY)
   assert.deepEqual(semanas.barras.map((x) => x.etiqueta), ['1-6', '7-13', '14-20', '21-27', '28-30'])
@@ -124,9 +130,27 @@ test('gastos frecuentes: los guardados y los que más se repiten, sin acentos ni
   assert.deepEqual(frecuentes(records, HOY, [], ['AGUA']), ['Insúmos'])
 })
 
-test('las citas se juntan por hora y dentro de cada hora van por minuto', () => {
-  const g = porHora(['2026-12-30T15:40:00-06:00', '2026-12-30T15:20:00-06:00', '2026-12-30T14:00:00-06:00', '2026-12-30T12:05:00-06:00'], (x) => x)
-  assert.deepEqual(g.map((x) => [x.h, x.lista.map((y) => y.min)]), [['3', ['20', '40']], ['2', ['00']], ['12', ['05']]])
+test('lista de espera: una sola fila por llegada, los que agendaron en su lugar y los que salieron al final', () => {
+  const p = (id: string, status: string, x: Partial<WaitlistCliente> = {}): WaitlistCliente => ({ id, nombre: id, status, offered_time: null, offered_times: [], ...x })
+  const o = { time: '5:00', slotKey: '2026-12-31T17:00', notifiedAt: mx('15:46') }
+  const cola = colaDe([
+    p('a', 'cancelled'), p('b', 'notified', { offered_times: [{ ...o, customerResponse: 'booked' }], agendo: true, status: 'booked' }), p('c', 'notified', { offered_times: [o] }),
+    p('d', 'waiting', { offered_times: [{ ...o, customerResponse: 'wait_other' }] }), p('e', 'booked_other'), p('f', 'waiting'), p('g', 'expired'),
+  ])
+  assert.deepEqual(cola.map((x) => [x.x.id, x.turno, x.estado, x.texto]), [
+    ['b', null, 'agendo', 'Tomó la cita de las 5:00\u00a0p.m.'], ['c', 1, 'espera', 'Avisado a las 3:46\u00a0p.m.'], ['d', 2, 'espera', 'Dejó pasar la hora de las 5:00\u00a0p.m.'],
+    ['e', null, 'agendo', 'Ya agendó'], ['f', 3, 'espera', ''], ['a', null, 'fuera', 'Salió de la lista'], ['g', null, 'fuera', 'Venció'],
+  ])
+})
+
+test('si alguien falta, su limpieza pasa a quien no tenía o a quien tiene menos', () => {
+  const equipo = ['Ana', 'Beto', 'Caro']
+  const lunes = [{ barber: 'Ana', tasks: ['barrer'] }, { barber: 'Beto', tasks: ['baño', 'trapear'] }]
+  assert.deepEqual(cubrirLimpieza(lunes, equipo, equipo), lunes)
+  assert.deepEqual(cubrirLimpieza(lunes, equipo, ['Beto', 'Caro']), [lunes[1], { barber: 'Caro', tasks: ['barrer'], por: 'Ana' }])
+  assert.deepEqual(cubrirLimpieza(lunes, ['Ana', 'Beto'], ['Ana']), [{ barber: 'Ana', tasks: ['barrer', 'baño', 'trapear'], por: 'Beto' }])
+  assert.deepEqual(lunes[0].tasks, ['barrer'])
+  assert.deepEqual([['Ana'], ['Ana', 'Beto'], equipo].map(repartoLimpieza), ['Limpieza: Ana la hará completa.', 'Limpieza: Ana y Beto, los dos cada lunes y uno cada jueves.', 'Limpieza: se turnan Ana, Beto y Caro.'])
 })
 
 test('el recibo lista cada servicio con el precio de ese día', () => {
@@ -173,7 +197,7 @@ test('gastos: por mes, del más nuevo al más viejo, y con la fecha completa', (
   }
   const meses = gastosDe(r, '2026-11-01', HOY)
   assert.deepEqual(meses.map((m) => [m.mes, m.total, m.lista.map((x) => x.id)]), [['2026-12', 150.5, ['renta', 'luz']], ['2026-11', 90, ['agua']]])
-  assert.equal(cuandoFue(meses[1].lista[0]), 'Lunes 30 de noviembre de 2026, 1:20')
+  assert.equal(cuandoFue(meses[1].lista[0]), 'Lunes 30 de noviembre de 2026, 1:20\u00a0p.m.')
   assert.equal(cuandoFue({ date: '2026-12-02', timestamp: mx('11:00') }), 'Miércoles 2 de diciembre de 2026')
   assert.equal(cuandoFue({ date: '2026-12-02', timestamp: '' }), 'Miércoles 2 de diciembre de 2026')
   assert.equal(completa('2026-11-13'), 'Viernes 13 de noviembre de 2026')

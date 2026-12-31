@@ -22,7 +22,6 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
 }) => {
   const admin = esAdmin()
   const calculationDate = editingTicket?.date || defaultDate || getLocalDateKey()
-  const roster = calculationDate < ROSTER_CHANGE_DATE ? getBarbersForDate(calculationDate) : fasesDelDia(calculationDate).map((x) => x.id)
   const isEditingTicket = Boolean(editingTicket)
   const ticketBarbersKey = editingTicket?.participatingBarbers?.join('|') || ''
   const defaultBarbersKey = defaultBarbers?.join('|') || ''
@@ -37,6 +36,9 @@ export const CrearTicketModal: React.FC<CrearTicketModalProps> = ({
       : (selectionDefaultKey ? selectionDefaultKey.split('|') : undefined),
     calculationDate
   ), [isEditingTicket, ticketBarbersKey, selectionDefaultKey, calculationDate])
+  // Quien ya se fue solo aparece en los tickets donde ya estaba.
+  const atienden = calculationDate < ROSTER_CHANGE_DATE ? getBarbersForDate(calculationDate) : fasesDelDia(calculationDate).map((x) => x.id)
+  const roster = [...atienden, ...(isEditingTicket ? initialBarbers.filter((x) => !atienden.includes(x)) : [])]
   const [selectedServices, setSelectedServices] = useState<Record<string, number>>({})
   const [selectedBarbers, setSelectedBarbers] = useState<BarberId[]>(initialBarbers)
   const [showBarbers, setShowBarbers] = useState(false)

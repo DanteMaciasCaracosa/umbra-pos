@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import type { CitaAdmin } from '../types'
 import { usePos } from '../context/PosContext'
-import { ajustarInasistencias, banearCliente, desbanearCliente, getCitasCliente, getCliente, getClientes, getWaitlist, type WaitlistCliente } from '../utils/adminApi'
+import { ajustarInasistencias, banearCliente, desbanearCliente, getCitasCliente, getCliente, getClientes, getWaitlist } from '../utils/adminApi'
 import { calculateTicketTotal } from '../utils/calculations'
 import { getMexicoDateKey } from '../utils/formatting'
 import {
-  Atajo, Atajos, Avatar, Boton, Buscador, Cabeza, Cargando, Chip, EstadoDe, Falla, Fila, Hoja, Img, Pregunta, Rotulo, Telefono, Texto, Vacio, refresca, useAccion, useAhora, useDatos, useNav,
+  Atajo, Atajos, Avatar, Boton, Buscador, Cabeza, Cargando, Chip, EstadoDe, Falla, Fila, Hoja, Pregunta, Rotulo, Telefono, Texto, Vacio, refresca, useAccion, useAhora, useDatos, useNav,
 } from './base'
 import { Icono } from './iconos'
-import { Dia, Reloj } from './tiempo'
+import { Dia } from './tiempo'
 import {
-  CADA_GRUPO_MS, MESES, POR_GRUPO, abreviado, dicho, esperando, fechaDeCita, hora, horaLibre, larga, mayuscula, mesLargo, pesos, queSeHizo, telefonoCorto,
+  CADA_GRUPO_MS, MESES, POR_GRUPO, abreviado, colaDe, dicho, esperando, fechaDeCita, hora, horaLibre, larga, mayuscula, mesLargo, pesos, queSeHizo, telefonoCorto, type EnCola,
 } from './reglas'
 
 const visitas = (n: number) => `${n} ${n === 1 ? 'visita' : 'visitas'}`
@@ -99,7 +99,7 @@ export const Cliente: React.FC<{ telefono: string; nombre: string }> = ({ telefo
             </div>
             {p.proxima_cita && (
               <button type="button" className="nv-prox" onClick={() => ir({ s: 'cita', id: Number(p.proxima_cita!.id) })}>
-                <Reloj v={p.proxima_cita.inicio} l={52} /><span className="nv-texto"><small>Próxima cita</small><b>{dicho(fechaDeCita(p.proxima_cita), currentDate)}</b></span><Icono n="sigue" t={16} />
+                <span className="nv-texto"><small>Próxima cita</small><b>{dicho(fechaDeCita(p.proxima_cita), currentDate)}, {hora(p.proxima_cita.inicio)}</b></span><Icono n="sigue" t={16} />
               </button>
             )}
             {(p.apelaciones_inasistencia || []).length > 0 && (
@@ -154,24 +154,22 @@ export const Cliente: React.FC<{ telefono: string; nombre: string }> = ({ telefo
   )
 }
 
-const RESPUESTA: Record<string, string> = { wait_other: 'La dejó pasar', slot_taken: 'Ya estaba ocupada', left_waitlist: 'Salió de la lista' }
+const PRIMEROS = 5
+/** Una sola fila por día: los primeros cinco a la vista y los demás con un toque. */
 export const Espera: React.FC = () => {
   const { ir } = useNav()
   const ahora = useAhora()
   const { datos, error } = useDatos('espera', async () => (await getWaitlist()).days)
   const [elegido, setElegido] = useState('')
-  const [persona, setPersona] = useState<{ x: WaitlistCliente; turno: number } | null>(null)
+  const [todos, setTodos] = useState(false)
+  const [persona, setPersona] = useState<EnCola | null>(null)
   const dias = (datos || []).filter((d) => d.clients.length)
   const dia = dias.find((d) => d.date === elegido) || dias.find((d) => d.clients.some(esperando)) || dias[0]
-  const fila = dia?.clients.filter(esperando) || []
-  const agendaron = dia?.clients.filter((x) => !esperando(x) && (x.agendo || x.status === 'booked_other')) || []
-  const fuera = dia?.clients.filter((x) => !esperando(x) && !agendaron.includes(x)) || []
+  const cola = dia ? colaDe(dia.clients) : []
+  const esperan = cola.filter((x) => x.estado === 'espera').length
   const libre = dia ? horaLibre(dia.clients, ahora) : null
-  const avisados = libre ? libre.grupos.filter((x) => x !== null).length : 0
-  const falta = libre ? Math.max(0, Math.ceil((libre.ultimo + CADA_GRUPO_MS - ahora) / 60_000)) : 0
-  const grupos: WaitlistCliente[][] = []
-  for (let i = 0; i < fila.length; i += POR_GRUPO) grupos.push(fila.slice(i, i + POR_GRUPO))
-  const ultimaRespuesta = (x: WaitlistCliente) => { const o = x.offered_times[x.offered_times.length - 1]; return o?.customerResponse ? RESPUESTA[o.customerResponse] || '' : '' }
+  const avisados = libre ? Math.min(esperan, libre.grupos.filter((x) => x !== null).length * POR_GRUPO) : 0
+  const falta = libre ? Math.max(1, Math.ceil((libre.ultimo + CADA_GRUPO_MS - ahora) / 60_000)) : 0
   return (
     <div className="nv-pan">
       <Cabeza titulo="Lista de espera" />
@@ -179,60 +177,26 @@ export const Espera: React.FC = () => {
         <Falla>{error}</Falla>
         {!datos ? !error && <Cargando /> : !dia ? <Vacio titulo="Nadie espera un lugar">Quienes se anoten por WhatsApp aparecerán aquí.</Vacio> : (
           <>
-            <div className="nv-cola">
-              {dias.length > 1 && (
-                <div className="nv-dias nv-dias-e"><div>
-                  {dias.map((d) => <button key={d.date} type="button" aria-pressed={d === dia} aria-label={`${larga(d.date)}, ${d.clients.filter(esperando).length} en espera`} onClick={() => setElegido(d.date)}><small>{abreviado(d.date)}</small><b>{Number(d.date.slice(8))}</b><i>{d.clients.filter(esperando).length}</i></button>)}
-                </div></div>
-              )}
-              <section className={`nv-turno ${libre ? 'nv-turno-on' : ''}`}>
-                {libre ? <><p>Se liberó una hora</p><Reloj v={libre.llave.length > 15 ? `${libre.llave.slice(0, 16)}:00-06:00` : ''} l={84} /></> : <><p>{fila.length === 1 ? 'Persona en espera' : 'Personas en espera'}</p><b>{fila.length}</b></>}
-                <p>{larga(dia.date)}</p>
-                {libre ? (
-                  <footer>
-                    {libre.grupos.length > 0 && <div className="nv-fases">{libre.grupos.map((x, i) => <span key={i}><i style={{ width: x === null ? '0%' : '100%' }} /></span>)}</div>}
-                    <b>{avisados >= libre.grupos.length ? 'Ya se avisó a todos' : falta ? `Siguiente grupo en ${falta} min` : 'Avisando al siguiente grupo'}</b>
-                  </footer>
-                ) : <Img n="espera" l={104} />}
-              </section>
-              {!libre && fila.length > 0 && <p className="nv-esp-n">Al liberarse una hora se avisa a 5 personas cada 10 minutos, por orden de llegada.</p>}
-            </div>
-            <div className="nv-grupos">
-            {grupos.map((g, i) => {
-              const aviso = libre?.grupos[i]
-              return (
-                <section key={i} className={`nv-grupo ${aviso ? 'nv-avisado' : ''}`}>
-                  <h2><span>Grupo {i + 1}</span>{libre && <small>{aviso ? `Avisado a las ${hora(aviso)}` : 'En espera'}</small>}</h2>
-                  <div>
-                    {g.map((x, j) => (
-                      <button key={x.id} type="button" aria-label={`Lugar ${i * POR_GRUPO + j + 1}, ${x.nombre || 'Sin nombre'}`} onClick={() => setPersona({ x, turno: i * POR_GRUPO + j + 1 })}>
-                        <span><Avatar nombre={x.nombre || ''} l={54} /><i>{i * POR_GRUPO + j + 1}</i></span><small>{(x.nombre || 'Sin nombre').split(' ')[0]}</small>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              )
-            })}
-            {agendaron.length > 0 && (
-              <>
-                <h2 className="nv-h3">Ya agendaron</h2>
-                <div className="nv-tarjeta">{agendaron.map((x) => <Fila key={x.id} onClick={x.telefono ? () => ir({ s: 'cliente', telefono: x.telefono!, nombre: x.nombre || '' }) : undefined}><Icono n="listo" color="#15803d" /><Texto a={x.nombre || 'Sin nombre'} b={x.status === 'booked_other' ? 'Agendó por su cuenta' : 'Tomó un lugar de la lista'} /></Fila>)}</div>
-              </>
+            {dias.length > 1 && (
+              <div className="nv-chips-v nv-espera-d">
+                {dias.map((d) => <Chip key={d.date} on={d === dia} aria-label={`${larga(d.date)}, ${d.clients.filter(esperando).length} en espera`} onClick={() => { setElegido(d.date); setTodos(false) }}>{abreviado(d.date)} {Number(d.date.slice(8))}<span className="nv-num">{d.clients.filter(esperando).length}</span></Chip>)}
+              </div>
             )}
-            {fuera.length > 0 && (
-              <>
-                <h2 className="nv-h3">Ya no esperan</h2>
-                <div className="nv-tarjeta">{fuera.map((x) => <Fila key={x.id}><Texto a={x.nombre || 'Sin nombre'} b={x.status === 'cancelled' ? 'Salió de la lista' : 'Venció'} /></Fila>)}</div>
-              </>
-            )}
+            <div className="nv-dia"><h2>{larga(dia.date)}</h2><p>{esperan === 1 ? '1 en espera' : `${esperan} en espera`}</p></div>
+            {libre && <p className="nv-libre">Se liberó la hora de las <b>{libre.hora}</b> {avisados >= esperan ? 'Ya se avisó a todos.' : `Avisados: ${avisados} de ${esperan}. El siguiente aviso sale en ${falta} min.`}</p>}
+            <div className="nv-tarjeta nv-cola">
+              {cola.slice(0, todos ? undefined : PRIMEROS).map((q) => (
+                <button key={q.x.id} type="button" onClick={() => setPersona(q)} className={`nv-cola-${q.estado}`}>
+                  <i>{q.estado === 'agendo' ? <Icono n="listo" t={18} /> : q.turno}</i><Texto a={q.x.nombre || 'Sin nombre'} b={q.texto || telefonoCorto(q.x.telefono)} /><Icono n="sigue" t={16} color="#b5b5b5" />
+                </button>
+              ))}
             </div>
+            {cola.length > PRIMEROS && <Boton tipo="gris" className="nv-sep" onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver más (${cola.length - PRIMEROS})`}</Boton>}
           </>
         )}
       </main>
       {persona && (
-        <Hoja titulo={persona.x.nombre || 'Sin nombre'} cierra={() => setPersona(null)}
-          sub={<>{`Lugar ${persona.turno} de la lista`}{persona.x.offered_times.length ? `. Se le ha avisado de ${persona.x.offered_times.length} ${persona.x.offered_times.length === 1 ? 'hora' : 'horas'}: ${persona.x.offered_times.map((o) => o.time).join(', ')}.` : '.'}</>}>
-          {ultimaRespuesta(persona.x) && <p className="nv-hoja-s">{ultimaRespuesta(persona.x)}</p>}
+        <Hoja titulo={persona.x.nombre || 'Sin nombre'} sub={[persona.turno ? `Lugar ${persona.turno} de la lista` : '', persona.texto].filter(Boolean).join('. ')} cierra={() => setPersona(null)}>
           <Telefono t={persona.x.telefono} />
           {persona.x.telefono && (
             <div className="nv-pila nv-sep">

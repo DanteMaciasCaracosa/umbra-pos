@@ -74,10 +74,13 @@ export interface Barbero {
   nombre: string
   /** Solo lo recibe el administrador. */
   telefono?: string
+  /** País del teléfono (ISO de dos letras). Con país, el teléfono está completo, con su lada; sin él son los 10 números de México. */
+  pais?: string
   gerente: boolean
   /** Orden en que atiende dentro de la visita. */
   fase: number
-  periodos: Array<{ desde: string; hasta: string | null }>
+  /** `ya`: se fue a media jornada; ese día se le paga, pero no entra en nada nuevo. */
+  periodos: Array<{ desde: string; hasta: string | null; ya?: boolean }>
   porcentajes: Array<{ desde: string; conserva: number }>
 }
 

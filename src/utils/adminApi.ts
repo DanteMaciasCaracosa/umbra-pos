@@ -513,9 +513,10 @@ export const enviarMensajeChat = (telefono: string, content: string) => {
 }
 
 // ---- Barberos (solo administrador) ----
-export interface DatosBarbero { nombre?: string; telefono?: string; gerente?: boolean; conserva?: number; fase?: number }
+export interface DatosBarbero { nombre?: string; telefono?: string; pais?: string; gerente?: boolean; conserva?: number; fase?: number }
 const deBarbero = (id: BarberId) => `/barberos/${encodeURIComponent(id)}`
 export const agregarBarbero = (datos: DatosBarbero) => request<{ barbero: Barbero }>('/barberos', 'POST', datos)
 export const editarBarbero = (id: BarberId, datos: DatosBarbero) => request<{ barbero: Barbero }>(deBarbero(id), 'PUT', datos)
-export const darDeBajaBarbero = (id: BarberId, ultimoDia: string) => request<{ barbero: Barbero }>(`${deBarbero(id)}/baja`, 'POST', { ultimoDia })
+/** Se va en este momento (`ya`) o al terminar el día elegido, que puede ser más adelante. */
+export const darDeBajaBarbero = (id: BarberId, cuando: { ya: true } | { ultimoDia: string }) => request<{ barbero: Barbero }>(`${deBarbero(id)}/baja`, 'POST', cuando)
 export const darDeAltaBarbero = (id: BarberId) => request<{ barbero: Barbero }>(`${deBarbero(id)}/alta`, 'POST', {})

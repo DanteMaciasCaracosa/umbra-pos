@@ -1,6 +1,6 @@
 import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { EQUIPO_BASE, conPorcentaje, conservaDe, idsDelDia, nombreBarbero, ponerEquipo, revisarDatos } from './equipo.js'
+import { EQUIPO_BASE, conPorcentaje, conservaDe, idsDelDia, nombreBarbero, ponerEquipo, quienesAtienden, revisarDatos } from './equipo.js'
 import { calculateFinancialSummary, calculateRetardoForDate, getBarberKeepPercent, getBarbersForDate } from './payroll.js'
 import { normalizeTicketParticipants } from './ticket-participants.js'
 
@@ -27,6 +27,22 @@ test('una baja quita al barbero al día siguiente y no toca lo que ya ganó', ()
   assert.equal(normalizeTicketParticipants(undefined, '2026-12-30', true).barbers.length, 2)
   assert.match(normalizeTicketParticipants(['Ángel'], '2026-12-30', true).error, /no es válida/)
   assert.equal(calculateRetardoForDate('Ángel', '09:20', '2026-12-30', new Date('2026-12-30T18:00:00Z')).ok, false)
+})
+
+test('quien se va a media jornada cobra lo que hizo, pero no entra en nada nuevo', () => {
+  ponerEquipo(EQUIPO_BASE.map((x) => (x.id === 'Ángel' ? { ...x, periodos: [{ desde: '2026-10-05', hasta: '2026-12-30', ya: true }] } : x)))
+  assert.deepEqual(idsDelDia('2026-12-30'), ['Sebastián', 'David', 'Ángel'])
+  assert.deepEqual(quienesAtienden('2026-12-30'), ['Sebastián', 'David'])
+  assert.deepEqual(quienesAtienden('2026-12-29'), ['Sebastián', 'David', 'Ángel'])
+  assert.deepEqual(quienesAtienden('2026-12-31'), ['Sebastián', 'David'])
+  assert.equal(pago('2026-12-30', ['Ángel']).Ángel.netEarnings, 108)
+  assert.deepEqual(normalizeTicketParticipants(undefined, '2026-12-30', true).barbers, ['Sebastián', 'David'])
+  assert.deepEqual(normalizeTicketParticipants(['Ángel', 'David'], '2026-12-30', true), { barbers: ['David', 'Ángel'], error: '' })
+})
+
+test('una baja programada no cambia nada hasta ese día', () => {
+  ponerEquipo(conBaja('2027-01-15'))
+  assert.deepEqual(['2026-12-30', '2027-01-15', '2027-01-16'].map((x) => quienesAtienden(x).length), [3, 3, 2])
 })
 
 test('un barbero nuevo cuenta desde su primer día, con su porcentaje', () => {
@@ -57,5 +73,10 @@ test('los datos se revisan antes de guardar', () => {
   assert.throws(() => revisarDatos({ nombre: 'angel' }, EQUIPO_BASE), /Ya hay un barbero/)
   assert.throws(() => revisarDatos({ telefono: '443' }, EQUIPO_BASE, EQUIPO_BASE[0]), /10 números/)
   assert.throws(() => revisarDatos({ conserva: 130 }, EQUIPO_BASE, EQUIPO_BASE[0]), /0 a 100/)
-  assert.deepEqual(revisarDatos({ nombre: '  José   Luis ', telefono: '+52 1 443 000 1111', gerente: true }, EQUIPO_BASE), { nombre: 'José Luis', telefono: '4430001111', gerente: true })
+  assert.deepEqual(revisarDatos({ nombre: '  José   Luis ', telefono: '+52 1 443 000 1111', gerente: true }, EQUIPO_BASE), { nombre: 'José Luis', telefono: '4430001111', pais: '', gerente: true })
+  assert.deepEqual(revisarDatos({ telefono: '+52 443 000 1111', pais: 'MX' }, EQUIPO_BASE, EQUIPO_BASE[0]), { telefono: '524430001111', pais: 'MX' })
+  assert.deepEqual(revisarDatos({ telefono: '34600000200', pais: 'ES' }, EQUIPO_BASE, EQUIPO_BASE[0]), { telefono: '34600000200', pais: 'ES' })
+  assert.deepEqual(revisarDatos({ telefono: '', pais: 'US' }, EQUIPO_BASE, EQUIPO_BASE[0]), { telefono: '', pais: '' })
+  assert.throws(() => revisarDatos({ telefono: '52443', pais: 'MX' }, EQUIPO_BASE, EQUIPO_BASE[0]), /teléfono/)
+  assert.throws(() => revisarDatos({ telefono: '524430001111', pais: 'mx' }, EQUIPO_BASE, EQUIPO_BASE[0]), /país/)
 })

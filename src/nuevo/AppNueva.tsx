@@ -6,11 +6,11 @@ import { buscarConversacion, leerEnlaceChat } from '../utils/enlaceChat'
 import { leerBandeja, precargarBandeja } from '../utils/chatInbox'
 import { useBarraBlanca } from './Acceso'
 import { usePendientes } from './atencion'
-import { Activa, Boton, Img, Lugar, NavContexto, Pregunta, type Listo, type Navegacion, type Pestana, type Ruta, useNav } from './base'
+import { Activa, Boton, Img, Logo, Lugar, NavContexto, type Listo, type Navegacion, type Pestana, type Ruta, useNav } from './base'
 import { Cita, Citas, CitasDeHoy, Inicio } from './citas'
 import { Chat, Chats } from './chats'
 import { Caja, Dashboard, Registros } from './dinero'
-import { Barbero, Barberos, Limpieza } from './equipo'
+import { Barbero, Barberos, Limpieza, Retardos } from './equipo'
 import { Icono } from './iconos'
 import { Cliente, Clientes, Espera } from './personas'
 import { Gasto, Gastos, Productos, Ticket } from './venta'
@@ -18,14 +18,14 @@ import './nuevo.css'
 import './pantallas.css'
 
 const PESTANAS: Array<[Pestana, string, string]> = [['inicio', 'Inicio', 'inicio'], ['productos', 'Productos', 'productos'], ['caja', 'Caja', 'caja'], ['gastos', 'Gastos', 'gastos'], ['menu', 'Menú', 'menu']]
-type Seccion = 'chats' | 'clientes' | 'citas' | 'espera' | 'registros' | 'dashboard' | 'barberos' | 'limpieza'
+type Seccion = 'chats' | 'clientes' | 'citas' | 'espera' | 'registros' | 'dashboard' | 'barberos' | 'retardos' | 'limpieza'
 const SECCIONES: Record<Seccion, [string, string]> = {
   chats: ['Chats', 'chats'], clientes: ['Clientes', 'clientes'], citas: ['Citas', 'agenda'], espera: ['Lista de espera', 'espera'],
-  registros: ['Registros', 'registros'], dashboard: ['Dashboard', 'dashboard'], barberos: ['Barberos', 'barberos'], limpieza: ['Limpieza', 'limpieza'],
+  registros: ['Registros', 'registros'], dashboard: ['Dashboard', 'dashboard'], barberos: ['Barberos', 'barberos'], retardos: ['Retardos', 'retardos'], limpieza: ['Limpieza', 'limpieza'],
 }
 const esSeccion = (r: Ruta): r is Extract<Ruta, { s: Seccion }> => r.s in SECCIONES
 // En computadora todo queda a la vista en la columna de la izquierda.
-const LADO: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'productos', 'gastos'], ['chats', 'clientes', 'espera'], ['barberos', 'limpieza', 'dashboard']]
+const LADO: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'productos', 'gastos'], ['chats', 'clientes', 'espera'], ['barberos', 'retardos', 'limpieza', 'dashboard']]
 
 const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
   switch (r.s) {
@@ -41,6 +41,7 @@ const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
     case 'cliente': return <Cliente telefono={r.telefono} nombre={r.nombre} />
     case 'barberos': return <Barberos />
     case 'barbero': return <Barbero id={r.id} />
+    case 'retardos': return <Retardos />
     case 'limpieza': return <Limpieza />
     case 'gasto': return <Gasto fecha={r.fecha} gasto={r.gasto} />
   }
@@ -51,24 +52,14 @@ const useAvisoChats = () => {
   const sinLeer = leerBandeja()?.items.filter((x) => x.unread).length || 0
   return { count, texto: count ? `${count} ${count === 1 ? 'pide atención' : 'piden atención'}` : sinLeer ? `${sinLeer} sin leer` : '' }
 }
-const Volver: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) => {
-  const [pregunta, setPregunta] = useState(false)
-  return (
-    <>
-      <Boton tipo="texto" className="nv-volver" onClick={() => setPregunta(true)}><Icono n="regresar" t={18} />Volver al diseño anterior</Boton>
-      {pregunta && <Pregunta titulo="¿Volver al diseño anterior?" sub="Sus datos no cambian. Podrá regresar al diseño nuevo desde el botón de arriba." si="Volver al diseño anterior" cierra={() => setPregunta(false)} hacer={async () => { window.setTimeout(alAnterior, 0) }} />}
-    </>
-  )
-}
-const Menu: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) => {
+const Menu: React.FC = () => {
   const { ir } = useNav()
   const { texto } = useAvisoChats()
   return (
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Menú</h1></header>
       <main className="nv-con-nav">
-        <div className="nv-fichas">{(Object.keys(SECCIONES) as Seccion[]).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}><Img n={SECCIONES[x][1]} l={50} /><span className="nv-texto"><b>{SECCIONES[x][0]}</b>{x === 'chats' && texto && <small>{texto}</small>}</span></button>)}</div>
-        <Volver alAnterior={alAnterior} />
+        <div className="nv-fichas">{(Object.keys(SECCIONES) as Seccion[]).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}><Img n={SECCIONES[x][1]} l={54} /><b>{SECCIONES[x][0]}</b>{x === 'chats' && texto && <small>{texto}</small>}</button>)}</div>
       </main>
     </div>
   )
@@ -80,10 +71,11 @@ const usePC = () => {
   return pc
 }
 
-const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void; aSeccion: (x: Seccion) => void; alAnterior: () => void }> = ({ actual, aPestana, aSeccion, alAnterior }) => {
+const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void; aSeccion: (x: Seccion) => void }> = ({ actual, aPestana, aSeccion }) => {
   const { count } = useAvisoChats()
   return (
     <aside className="nv-lado">
+      <Logo />
       <nav aria-label="Principal">
         {LADO.map((grupo) => (
           <div key={grupo[0]}>
@@ -95,13 +87,12 @@ const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void
           </div>
         ))}
       </nav>
-      <Volver alAnterior={alAnterior} />
     </aside>
   )
 }
 
 interface Aviso { texto: string; mal?: boolean; accion?: string; hacer?: () => void; id: number }
-export const AppNueva: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) => {
+export const AppNueva: React.FC = () => {
   const { syncError, retrySync } = usePos()
   const { enabled: hayChat } = useChatAttention()
   const count = usePendientes()
@@ -132,7 +123,7 @@ export const AppNueva: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) =
   }, [])
   useEffect(() => {
     const limpia = new URLSearchParams(window.location.search)
-    if (limpia.has('chat') || limpia.has('diseno')) window.history.replaceState(null, '', window.location.pathname)
+    if (limpia.has('chat')) window.history.replaceState(null, '', window.location.pathname)
     ajusta(largo.current)
     const alVolver = (e: PopStateEvent) => {
       const n = Number((e.state as { umbra?: number } | null)?.umbra || 0)
@@ -215,7 +206,7 @@ export const AppNueva: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) =
       {vista === 'productos' && <Productos cantidad={venta} pon={setVenta} />}
       {vista === 'caja' && <Caja />}
       {vista === 'gastos' && <Gastos />}
-      {vista === 'menu' && <Menu alAnterior={alAnterior} />}
+      {vista === 'menu' && <Menu />}
     </>
   )
   const Pila = pila.map(({ r, k }, i) => {
@@ -229,7 +220,7 @@ export const AppNueva: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) =
         {syncError && <div role="alert" className="nv-sinred"><span>{syncError}</span><button type="button" onClick={retrySync}>Reintentar</button></div>}
         {pc ? (
           <div className={`nv-pc-c ${tapa ? 'nv-con-panel' : ''} ${seccion?.r.s === 'chats' ? 'nv-pc-chats' : ''}`}>
-            <Lado actual={seccion ? (seccion.r.s as Seccion) : vista} aPestana={aPestana} aSeccion={(x) => abreSeccion({ s: x })} alAnterior={alAnterior} />
+            <Lado actual={seccion ? (seccion.r.s as Seccion) : vista} aPestana={aPestana} aSeccion={(x) => abreSeccion({ s: x })} />
             <NavContexto.Provider value={navCentro}><div className="nv-medio">
               {seccion ? <Lugar.Provider key={seccion.k} value="seccion"><Pantalla ruta={seccion.r} /></Lugar.Provider>
                 : vista === 'inicio' ? <div className="nv-doble"><div className="nv-caja"><Inicio /></div><div className="nv-caja"><CitasDeHoy /></div></div> : Principal}

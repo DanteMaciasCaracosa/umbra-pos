@@ -1,28 +1,8 @@
-// Las horas y los días son la forma de leer este diseño: la hora en grande con sus minutos arriba, y los días en una tira.
+// Los días se eligen en una tira; el calendario queda a un toque.
 import React, { useEffect, useRef, useState } from 'react'
 import { Hoja, Redondo } from './base'
 import { Mes } from './calendario'
-import { MESES, abreviado, hora, larga, masDias, porHora } from './reglas'
-
-/** 5:20 con la hora en grande y los minutos arriba. */
-export const Reloj: React.FC<{ v: string; l?: number }> = ({ v, l = 56 }) => {
-  const [h, m] = hora(v).split(':')
-  return <span className="nv-reloj" role="img" aria-label={`${h}:${m}`} style={{ fontSize: l }}><b>{h}</b><i>{m}</i></span>
-}
-
-/** Tarjetas por hora: a la izquierda la hora, a la derecha un renglón por cada minuto. `ahora` pinta de negro las que están pasando. */
-export function Horas<T>({ lista, cuando, ahora, fila }: { lista: T[]; cuando: (x: T) => string; ahora?: boolean; fila: (x: T, minuto: React.ReactNode) => React.ReactNode }) {
-  return (
-    <div className="nv-horas">
-      {porHora(lista, cuando).map((g) => (
-        <section key={g.h + g.lista[0].min} className={`nv-hora ${ahora ? 'nv-ahora' : ''}`}>
-          <b aria-hidden="true">{g.h}</b>
-          <div>{g.lista.map(({ x, min }) => fila(x, <span className="nv-minuto"><i>{g.h}</i>:{min}</span>))}</div>
-        </section>
-      ))}
-    </div>
-  )
-}
+import { MESES, abreviado, larga, masDias } from './reglas'
 
 /** Un día en cuadro: «Mié 30». */
 export const Dia: React.FC<{ k: string; l?: number; negro?: boolean }> = ({ k, l = 58, negro }) => (

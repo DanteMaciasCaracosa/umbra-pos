@@ -16,3 +16,9 @@ export const formatTimeMexico = (valor: unknown): string => instante(valor)?.toL
 export const formatDateMexico = (valor: unknown): string => instante(valor)?.toLocaleDateString('es-MX', {
   timeZone: ZONA, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
 }) ?? 'Fecha no disponible'
+
+/** 14:05 → 2:05 p.m. */
+export const horaDoce = (hhmm: string): string => {
+  const [h, m] = String(hhmm || '').split(':').map(Number)
+  return Number.isFinite(h) && Number.isFinite(m) ? `${h % 12 || 12}:${String(m).padStart(2, '0')}\u00a0${h % 24 < 12 ? 'a.m.' : 'p.m.'}` : ''
+}
