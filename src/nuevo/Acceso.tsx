@@ -16,7 +16,7 @@ export const useBarra = (color: string) => {
 }
 
 export const TecladoPin: React.FC<{ puestos: number; revisando: boolean; error: string; pon: (digito: string) => void; borra: () => void }> = ({ puestos, revisando, error, pon, borra }) => {
-  useBarra('#000000')
+  useBarra('#ffffff')
   const teclas = useRef({ pon, borra })
   useEffect(() => { teclas.current = { pon, borra } })
   useEffect(() => {
@@ -46,6 +46,6 @@ export const TecladoPin: React.FC<{ puestos: number; revisando: boolean; error: 
 }
 
 export const Preparando: React.FC = () => {
-  useBarra('#000000')
+  useBarra('#ffffff')
   return <div role="status" aria-label="Cargando el POS" className="na na-carga"><img src={LOGO} alt="UMBRA Barbería" width={400} height={110} className="na-logo" /><span><i /></span></div>
 }

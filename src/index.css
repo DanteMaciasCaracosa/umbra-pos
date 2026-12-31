@@ -31,21 +31,7 @@ body {
   flex-direction: column;
 }
 
-@keyframes umbra-loading-sweep {
-  0% { transform: translateX(-110%); }
-  55% { transform: translateX(100%); }
-  100% { transform: translateX(210%); }
-}
-
-.umbra-loading-sweep {
-  animation: umbra-loading-sweep 1.65s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .umbra-loading-sweep {
-    animation: none;
-  }
-
   *,
   *::before,
   *::after {

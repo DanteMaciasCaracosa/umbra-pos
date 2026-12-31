@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { PosProvider, usePos } from './context/PosContext'
 import { PinAuth } from './components/Auth/PinAuth'
-import { LoadingScreen } from './components/LoadingScreen'
 import { BottomTabs, Tab } from './components/Navigation/BottomTabs'
 import { CajaHoy } from './components/views/CajaHoy'
 import { Dashboard } from './components/views/Dashboard'
@@ -95,7 +94,7 @@ const AppContent: React.FC = () => {
   }
 
   if (!isStateReady) {
-    return esAdmin() ? <Preparando /> : <LoadingScreen />
+    return <Preparando />
   }
 
   // El punto rojo del chat se consulta solo con sesión iniciada.
