@@ -9,7 +9,7 @@ def ver(n,cond,det=''):
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
     def cel(pin):
-        c=b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,locale='es-MX',timezone_id='America/Mexico_City'); g=c.new_page(); g.errores=[]
+        c=b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,locale='es-MX',timezone_id='America/Mexico_City'); c.add_init_script("localStorage.setItem('umbra-diseno-admin','anterior')"); g=c.new_page(); g.errores=[]
         g.on('pageerror',lambda e:g.errores.append(str(e))); g.on('dialog',lambda d:d.accept()); g.route('**/fonts.g*',lambda r:r.abort())
         g.clock.install(time=datetime.datetime.fromtimestamp(C()['hora']/1000,datetime.timezone.utc)); g.goto(U)
         for d in pin: g.get_by_role('button',name=d,exact=True).first.click()

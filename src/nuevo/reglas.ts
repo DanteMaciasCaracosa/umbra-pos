@@ -1,0 +1,239 @@
+// Reglas del diseño nuevo, sin React ni red, para poder probarlas.
+import type { CitaAdmin, DailyRecord, Expense, RetardoBarbero, Ticket } from '../types'
+import type { WaitlistCliente } from '../utils/adminApi'
+import { calculateFinancialSummary, getServicePrice, type FinancialSummary } from '../utils/calculations'
+import { getExpenseDisplayName } from '../utils/expenseDisplay'
+import { getMexicoDateKey } from '../utils/formatting'
+import { getProductQuantity } from '../utils/productCatalog'
+
+const MINUTO = 60_000
+export const DOS_HORAS = 120 * MINUTO
+const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
+
+// ---------- dinero ----------
+/** $1,234 o $1,234.50: los centavos solo se escriben cuando existen. */
+export const pesos = (monto: number): string => {
+  const centavos = Math.round((Math.abs(monto) + Number.EPSILON) * 100)
+  const texto = (centavos / 100).toLocaleString('en-US', centavos % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})
+  return `${monto < 0 && centavos ? '−' : ''}$${texto}`
+}
+
+// ---------- fechas (las llaves son AAAA-MM-DD) ----------
+const partes = (k: string) => k.split('-').map(Number)
+const fecha = (k: string) => { const [y, m, d] = partes(k); return new Date(Date.UTC(y, m - 1, d, 12)) }
+export const masDias = (k: string, n: number): string => new Date(fecha(k).getTime() + n * 86_400_000).toISOString().slice(0, 10)
+export const diaSemana = (k: string): number => fecha(k).getUTCDay()
+export const lunesDe = (k: string): string => masDias(k, -((diaSemana(k) + 6) % 7))
+export const finDeMes = (mes: string): string => { const [y, m] = partes(mes); return new Date(Date.UTC(y, m, 0, 12)).toISOString().slice(0, 10) }
+export const masMeses = (mes: string, n: number): string => { const [y, m] = partes(mes); return new Date(Date.UTC(y, m - 1 + n, 1, 12)).toISOString().slice(0, 7) }
+export const mesLargo = (mes: string): string => { const [y, m] = partes(mes); return `${mayuscula(MESES[m - 1])} ${y}` }
+export const corta = (k: string): string => `${partes(k)[2]} de ${MESES[partes(k)[1] - 1]}`
+export const larga = (k: string): string => `${DIAS[diaSemana(k)]} ${corta(k)}`
+export const abreviado = (k: string): string => DIAS[diaSemana(k)].slice(0, 3)
+export const dicho = (k: string, hoy: string): string => (
+  k === hoy ? 'Hoy' : k === masDias(hoy, -1) ? 'Ayer' : k === masDias(hoy, 1) ? 'Mañana'
+    : k > hoy && k <= masDias(hoy, 6) ? `${DIAS[diaSemana(k)]} ${partes(k)[2]}` : `${larga(k)}${k.slice(0, 4) === hoy.slice(0, 4) ? '' : ` de ${k.slice(0, 4)}`}`
+)
+export const textoRango = (a: string, b: string): string => (
+  a === b ? larga(a) : a.slice(0, 7) === b.slice(0, 7) ? `${partes(a)[2]} al ${corta(b)}` : `${corta(a)} al ${corta(b)}`
+)
+const FORMATO_HORA = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', minute: '2-digit', hour12: true })
+/** 3:40. Sin a.m. ni p.m.: dentro del horario de la barbería no se repite ninguna hora. */
+export const hora = (valor: string | number | null | undefined): string => {
+  const d = new Date(valor ?? '')
+  return Number.isNaN(d.getTime()) ? '' : FORMATO_HORA.format(d).replace(/\s?[AP]M/i, '')
+}
+export const horaTexto = (hhmm: string): string => { const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}` }
+
+export const digitos = (texto: string) => texto.replace(/\D/g, '')
+/** +52 1 443 123 4567 → 443 123 4567 */
+export const telefonoCorto = (telefono?: string | null): string => {
+  const d = digitos(telefono || '').slice(-10)
+  return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : telefono || ''
+}
+/** Para marcar: sin el 1 que WhatsApp agrega a los celulares de México. */
+export const enlaceTel = (telefono: string): string => {
+  const d = digitos(telefono)
+  return `tel:+${d.length === 10 ? `52${d}` : d.length === 13 && d.startsWith('521') ? `52${d.slice(3)}` : d}`
+}
+export const iniciales = (nombre: string): string => nombre.trim().split(/\s+/).filter((x) => /^[\p{L}\d]/u.test(x)).slice(0, 2).map((x) => [...x][0].toUpperCase()).join('')
+
+// ---------- citas ----------
+export const ROTULO_SERVICIO: Record<string, string> = { corte: 'corte', barba: 'barba', ceja: 'ceja', bigote: 'bigote', rasurado: 'rasurado' }
+export const SERVICIOS = ['corte', 'barba', 'ceja', 'bigote', 'rasurado']
+export const PLURAL: Record<string, [string, string]> = { corte: ['Corte', 'Cortes'], barba: ['Barba', 'Barbas'], ceja: ['Ceja', 'Cejas'], bigote: ['Bigote', 'Bigotes'], rasurado: ['Rasurado', 'Rasurados'], polvo: ['Polvo', 'Polvos'] }
+export const enLista = (lista: string[]): string => (lista.length > 1 ? `${lista.slice(0, -1).join(', ')} y ${lista[lista.length - 1]}` : lista[0] || '')
+export const polvosDe = (ticket: Pick<Ticket, 'products'>): number => (
+  (ticket.products || []).filter((x) => x.id === 'polvo').reduce((n, x) => n + getProductQuantity(x), 0)
+)
+/** «Corte, barba y polvo × 2» */
+export const queSeHizo = (ticket: Pick<Ticket, 'items' | 'products' | 'tip'>): string => {
+  const lista = [...(ticket.items || [])].sort((a, b) => SERVICIOS.indexOf(a.serviceId) - SERVICIOS.indexOf(b.serviceId))
+    .map((x) => `${ROTULO_SERVICIO[x.serviceId] || x.serviceId}${x.quantity > 1 ? ` × ${x.quantity}` : ''}`)
+  const polvo = polvosDe(ticket)
+  if (polvo) lista.push(polvo > 1 ? `polvo × ${polvo}` : 'polvo')
+  for (const x of ticket.products || []) if (x.id !== 'polvo') lista.push(x.name.toLowerCase())
+  return mayuscula(enLista(lista) || (ticket.tip > 0 ? 'propina' : ''))
+}
+
+export type EstadoCita = 'proxima' | 'servicio' | 'sin-registrar' | 'asistio' | 'falta' | 'cancelada'
+/** Una visita dura una hora (tres fases de 20 minutos); pasados 90 minutos sin registro ya no se considera en la silla. */
+export const EN_SILLA_MS = 90 * MINUTO
+export const estadoCita = (cita: CitaAdmin, ahora: number): EstadoCita => {
+  if (cita.status_cita.startsWith('cancelada')) return 'cancelada'
+  if (cita.status_cita === 'inasistencia') return 'falta'
+  if (cita.visit_registered || cita.status_cita === 'finalizada') return 'asistio'
+  const lleva = ahora - Date.parse(cita.inicio)
+  return lleva < 0 ? 'proxima' : lleva <= EN_SILLA_MS ? 'servicio' : 'sin-registrar'
+}
+export const minutosDe = (cita: CitaAdmin, ahora: number): number => Math.max(0, Math.floor((ahora - Date.parse(cita.inicio)) / MINUTO))
+const FASES = ['Ángel', 'David', 'Sebastián']
+/** Los barberos siempre en el orden de sus fases. */
+export const enOrden = <T,>(lista: T[], nombre: (x: T) => string): T[] => (
+  [...lista].sort((a, b) => (FASES.indexOf(nombre(a)) + 4) % 4 - (FASES.indexOf(nombre(b)) + 4) % 4)
+)
+/** «Llega en 8 min», «Llega en 2 h 10 min». */
+export const faltaPara = (inicio: string, ahora: number): string => {
+  const min = Math.max(1, Math.ceil((Date.parse(inicio) - ahora) / MINUTO))
+  const h = Math.floor(min / 60)
+  return `Llega en ${h ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${min} min`}`
+}
+export const faseDe = (minutos: number): number => Math.min(2, Math.floor(minutos / 20))
+export const textoFase = (minutos: number): string => `Fase ${faseDe(minutos) + 1}, con ${FASES[faseDe(minutos)]}`
+export const avanceFases = (minutos: number): number[] => [0, 1, 2].map((i) => Math.max(0, Math.min(100, (minutos - i * 20) * 5)))
+export const tonoMinutos = (minutos: number): 'bien' | 'aviso' | 'mal' => (minutos > 70 ? 'mal' : minutos > 60 ? 'aviso' : 'bien')
+
+/** Quien está por terminar va primero: es la cita en servicio que empezó antes. */
+export const enSilla = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => (
+  citas.filter((x) => estadoCita(x, ahora) === 'servicio').sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))[0] || null
+)
+export const siguienteCita = (citas: CitaAdmin[], ahora: number): CitaAdmin | null => (
+  citas.filter((x) => estadoCita(x, ahora) === 'proxima').sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))[0] || null
+)
+
+export interface GrupoCitas { titulo: string; citas: CitaAdmin[] }
+/** Hoy: en servicio, las que ya pasaron (de la más cercana a la más lejana) y al final las que vienen. */
+export const agruparCitas = (citas: CitaAdmin[], fecha: string, hoy: string, ahora: number): GrupoCitas[] => {
+  const orden = [...citas].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))
+  const grupo = (titulo: string, lista: CitaAdmin[]) => (lista.length ? [{ titulo, citas: lista }] : [])
+  if (fecha !== hoy) return grupo('', fecha < hoy ? orden.reverse() : orden)
+  const enServicio = (x: CitaAdmin) => estadoCita(x, ahora) === 'servicio'
+  const luego = (x: CitaAdmin) => Date.parse(x.inicio) > ahora
+  const atras = [...orden].reverse()
+  return [
+    ...grupo('En servicio', atras.filter(enServicio)),
+    ...grupo('Ya pasaron', atras.filter((x) => !enServicio(x) && !luego(x))),
+    ...grupo('Más tarde', orden.filter(luego)),
+  ]
+}
+
+// ---------- lista de espera: grupos de cinco, por orden de llegada, cada 10 minutos ----------
+export const POR_GRUPO = 5
+export const CADA_GRUPO_MS = 10 * MINUTO
+export const ORDINALES = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo']
+export const esperando = (x: WaitlistCliente) => x.status === 'waiting' || x.status === 'notified'
+export interface HoraLibre { hora: string; llave: string; desde: number; ultimo: number; grupos: Array<number | null> }
+/** La hora que se está ofreciendo en este momento, si hay una: la última avisada, futura y sin tomar. */
+export const horaLibre = (clientes: WaitlistCliente[], ahora: number): HoraLibre | null => {
+  const avisos = clientes.flatMap((x) => x.offered_times.map((o) => ({ ...o, en: Date.parse(o.notifiedAt || '') }))).filter((o) => Number.isFinite(o.en))
+  if (!avisos.length) return null
+  const ultimo = avisos.reduce((a, b) => (b.en > a.en ? b : a))
+  const inicio = Date.parse(`${ultimo.slotKey.slice(0, 16)}:00-06:00`)
+  const misma = avisos.filter((o) => o.slotKey === ultimo.slotKey)
+  const tomada = misma.some((o) => o.customerResponse === 'booked' || o.customerResponse === 'slot_taken' || o.bookedAt)
+  if (tomada || !(inicio > ahora) || ahora - ultimo.en > CADA_GRUPO_MS + 2 * MINUTO) return null
+  const enEspera = clientes.filter(esperando)
+  const grupos: Array<number | null> = []
+  for (let i = 0; i < enEspera.length; i += POR_GRUPO) {
+    const veces = enEspera.slice(i, i + POR_GRUPO).flatMap((x) => x.offered_times.filter((o) => o.slotKey === ultimo.slotKey).map((o) => Date.parse(o.notifiedAt || ''))).filter(Number.isFinite)
+    grupos.push(veces.length ? Math.min(...veces) : null)
+  }
+  return { hora: hora(inicio), llave: ultimo.slotKey, desde: Math.min(...misma.map((o) => o.en)), ultimo: ultimo.en, grupos }
+}
+
+// ---------- registros ----------
+export interface DiaRegistro { fecha: string; ventas: number; umbra: number; tickets: number }
+export interface Registros {
+  resumen: FinancialSummary
+  cuenta: Record<string, number>
+  gastos: Array<Expense & { nombre: string }>
+  tickets: Ticket[]
+  dias: DiaRegistro[]
+}
+const resumenDe = (fecha: string, record: DailyRecord | undefined, retardos: RetardoBarbero[]) => (
+  calculateFinancialSummary(record ? [{ date: fecha, record }] : [], retardos.filter((x) => x.attendanceDate === fecha))
+)
+export const registrosDe = (records: Record<string, DailyRecord>, retardos: RetardoBarbero[], a: string, b: string): Registros => {
+  const fechas = Object.keys(records).filter((k) => k >= a && k <= b).sort()
+  const cuenta: Record<string, number> = Object.fromEntries([...SERVICIOS, 'polvo'].map((x) => [x, 0]))
+  const tickets: Ticket[] = []
+  const gastos: Registros['gastos'] = []
+  for (const k of fechas) {
+    for (const t of records[k].tickets || []) {
+      tickets.push({ ...t, date: k })
+      for (const x of t.items || []) cuenta[x.serviceId] = (cuenta[x.serviceId] || 0) + Number(x.quantity || 0)
+      cuenta.polvo += polvosDe(t)
+    }
+    for (const x of records[k].expenses || []) gastos.push({ ...x, date: k, nombre: getExpenseDisplayName(x) })
+  }
+  const enRango = retardos.filter((x) => x.attendanceDate >= a && x.attendanceDate <= b)
+  return {
+    resumen: calculateFinancialSummary(fechas.map((k) => ({ date: k, record: records[k] })), enRango),
+    cuenta, gastos, tickets,
+    dias: fechas.map((k) => {
+      const r = resumenDe(k, records[k], retardos)
+      return { fecha: k, ventas: r.totalIncome, umbra: r.managerGrossUtility, tickets: r.ticketCount }
+    }),
+  }
+}
+
+export interface Barra { etiqueta: string; valor: number; a: string; b: string }
+/** Por día hasta 10 días, por semana hasta diez semanas y por mes de ahí en adelante. */
+export const barrasDe = (dias: DiaRegistro[], a: string, b: string): { titulo: string; barras: Barra[] } => {
+  const total = Math.round((fecha(b).getTime() - fecha(a).getTime()) / 86_400_000) + 1
+  const barras = new Map<string, Barra>()
+  const modo = total <= 10 ? 'día' : total <= 70 ? 'semana' : 'mes'
+  const tramo = (k: string): [string, string, string] => {
+    if (modo === 'día') return [k, k, abreviado(k)]
+    if (modo === 'mes') return [`${k.slice(0, 7)}-01`, finDeMes(k.slice(0, 7)), MESES[partes(k)[1] - 1].slice(0, 3)]
+    const l = lunesDe(k)
+    const ini = l < a ? a : l
+    const fin = masDias(l, 6) > b ? b : masDias(l, 6)
+    return [ini, fin, `${partes(ini)[2]}-${partes(fin)[2]}`]
+  }
+  for (let k = a; k <= b; k = masDias(k, 1)) {
+    const [ini, fin, etiqueta] = tramo(k)
+    if (!barras.has(ini)) barras.set(ini, { etiqueta, valor: 0, a: ini, b: fin })
+  }
+  for (const d of dias) { const x = barras.get(tramo(d.fecha)[0]); if (x) x.valor += d.ventas }
+  return { titulo: `Ventas por ${modo}`, barras: [...barras.values()] }
+}
+
+export const precioServicio = (id: string, k: string) => getServicePrice(id, k)
+
+// ---------- gastos frecuentes ----------
+const llano = (texto: string) => texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+export const mismoConcepto = (a: string, b: string) => llano(a) === llano(b)
+export const coincide = (texto: string, busqueda: string) => llano(texto).includes(llano(busqueda))
+/** Los guardados a mano y, después, los que más se repiten en los últimos cuatro meses. */
+export const frecuentes = (records: Record<string, DailyRecord>, hoy: string, guardados: string[], quitados: string[]): string[] => {
+  const desde = masDias(hoy, -120)
+  const veces = new Map<string, { nombre: string; n: number }>()
+  for (const [k, r] of Object.entries(records)) {
+    if (k < desde) continue
+    for (const x of r.expenses || []) {
+      const nombre = getExpenseDisplayName(x).trim()
+      if (!nombre || nombre.length > 24 || nombre === 'Compra de inventario') continue
+      const previo = veces.get(llano(nombre))
+      veces.set(llano(nombre), { nombre: mayuscula(nombre), n: (previo?.n || 0) + 1 })
+    }
+  }
+  const repetidos = [...veces.values()].filter((x) => x.n > 1).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre)).map((x) => x.nombre)
+  const lista: string[] = []
+  for (const x of [...guardados, ...repetidos]) if (!lista.some((y) => mismoConcepto(x, y)) && !quitados.some((y) => mismoConcepto(x, y))) lista.push(x)
+  return lista.slice(0, 10)
+}
+
+export const fechaDeCita = (cita: Pick<CitaAdmin, 'inicio'>) => getMexicoDateKey(cita.inicio)

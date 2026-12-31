@@ -1,0 +1,11 @@
+# Pruebas del diseño nuevo del administrador
+
+Recorren la pantalla real en un navegador contra el servidor real del POS, con una base local y un Chatwoot inventado (nada sale a internet).
+
+    npm run build
+    node pruebas/diseno-nuevo/banco.mjs dist 23880 <carpeta_servidor> <carpeta_esquemas> &   # PostgreSQL en 127.0.0.1:5544, usuario postgres
+    python3 pruebas/diseno-nuevo/toques.py    # citas, tickets, gastos, registros contra el servidor, barberos, clientes, espera, asistente
+    # volver a levantar el banco (los toques cambian datos)
+    python3 pruebas/diseno-nuevo/toques2.py   # chats, botón de regresar, error de red, volver al diseño anterior, gerente sin cambios
+
+Los esquemas (`clientes.sql`, `pos_umbra.sql`) son la estructura sin datos de las dos bases, igual que en `pruebas/dinero`.

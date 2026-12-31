@@ -63,7 +63,7 @@ def main():
 
             def abre(ruta, srv):
                 ctx = navegador.new_context(viewport={'width': 390, 'height': 780}, is_mobile=True, has_touch=True, timezone_id='America/Mexico_City', locale='es-MX', device_scale_factor=2)
-                pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)[:200])); pg.route('**/api/**', srv); pg.goto(BASE + ruta); pg.get_by_role('button', name='1', exact=True).wait_for(); return pg
+                ctx.add_init_script("localStorage.setItem('umbra-diseno-admin','anterior')"); pg = ctx.new_page(); pg.on('pageerror', lambda e: errores.append(str(e)[:200])); pg.route('**/api/**', srv); pg.goto(BASE + ruta); pg.get_by_role('button', name='1', exact=True).wait_for(); return pg
 
             def pin(pg, digitos='123456'):
                 for d in digitos: pg.get_by_role('button', name=d, exact=True).click()

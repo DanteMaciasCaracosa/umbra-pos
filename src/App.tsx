@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { PosProvider, usePos } from './context/PosContext'
 import { PinAuth } from './components/Auth/PinAuth'
 import { LoadingScreen } from './components/LoadingScreen'
@@ -15,6 +15,11 @@ import { clearAdminPin, getHorarioGerente, getRol, esAdmin } from './utils/admin
 import { tiempoRestanteGerente } from './utils/gerente'
 import { leerEnlaceChat } from './utils/enlaceChat'
 import type { EstadoFueraDeHorario } from './utils/gerente'
+import { guardarDiseno, leerDiseno, type Diseno } from './nuevo/diseno'
+import { LimiteNuevo } from './nuevo/LimiteNuevo'
+
+// Solo lo descarga el administrador: el gerente sigue con las pantallas de siempre.
+const AppNueva = lazy(() => import('./nuevo/AppNueva'))
 
 const AppContent: React.FC = () => {
   const { isAuthenticated, isStateReady, setIsAuthenticated, navHidden, syncError, retrySync } = usePos()
@@ -98,7 +103,7 @@ const AppContent: React.FC = () => {
   return (
     <ChatAttentionProvider>
       <BotFallosProvider>
-        <AuthenticatedLayout
+        <ConDiseno
           navHidden={navHidden}
           syncError={syncError}
           retrySync={retrySync}
@@ -109,16 +114,47 @@ const AppContent: React.FC = () => {
   )
 }
 
-const AuthenticatedLayout: React.FC<{
+interface LayoutProps {
   navHidden: boolean
   syncError: string | null
   retrySync: () => void
   avisoCierre: boolean
-}> = ({
+  /** Solo el administrador puede pasar al diseño nuevo. */
+  alNuevo?: () => void
+}
+
+const ConDiseno: React.FC<LayoutProps> = (props) => {
+  const admin = esAdmin()
+  const [diseno, setDiseno] = useState<Diseno>(() => (admin ? leerDiseno() : 'anterior'))
+  const cambia = (nuevo: Diseno) => {
+    guardarDiseno(nuevo)
+    setDiseno(nuevo)
+  }
+  useEffect(() => {
+    // Ya se leyó ?diseno=…: se quita para que al recargar mande lo que se elija después.
+    const busqueda = new URLSearchParams(window.location.search)
+    if (!busqueda.has('diseno')) return
+    busqueda.delete('diseno')
+    window.history.replaceState(null, '', `${window.location.pathname}${busqueda.toString() ? `?${busqueda}` : ''}`)
+  }, [])
+  if (admin && diseno === 'nuevo') {
+    return (
+      <LimiteNuevo alAnterior={() => cambia('anterior')}>
+        <Suspense fallback={<LoadingScreen />}>
+          <AppNueva alAnterior={() => cambia('anterior')} />
+        </Suspense>
+      </LimiteNuevo>
+    )
+  }
+  return <AuthenticatedLayout {...props} alNuevo={admin ? () => cambia('nuevo') : undefined} />
+}
+
+const AuthenticatedLayout: React.FC<LayoutProps> = ({
   navHidden,
   syncError,
   retrySync,
   avisoCierre,
+  alNuevo,
 }) => {
   const horarioGerente = getHorarioGerente()
   const { enabled: chatEnabled, count: chatAttentionCount } = useChatAttention()
@@ -144,7 +180,13 @@ const AuthenticatedLayout: React.FC<{
           alt="UMBRA Barbería"
           className="h-5 w-auto max-w-28 object-contain"
         />
-        <span className="text-[9px] font-bold uppercase tracking-[0.24em] text-zinc-400">Punto de venta</span>
+        {alNuevo ? (
+          <button type="button" onClick={alNuevo} className="flex h-full items-center px-1 text-xs font-bold text-white underline underline-offset-4">
+            Usar el diseño nuevo
+          </button>
+        ) : (
+          <span className="text-[9px] font-bold uppercase tracking-[0.24em] text-zinc-400">Punto de venta</span>
+        )}
       </header>
       {/* Main Content */}
       <main className="min-h-0 flex-1 overflow-y-auto bg-white">
