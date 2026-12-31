@@ -228,6 +228,10 @@ export const Atajo: React.FC<{ i: NombreIcono; t: string; tel?: string; onClick?
   const dentro = <><Icono n={i} t={22} />{t}</>
   return tel ? <a href={enlaceTel(tel)}>{dentro}</a> : <button type="button" onClick={onClick}>{dentro}</button>
 }
+/** Total en grande con su dibujo. El tamaño baja con el largo de la cantidad para que siempre quepa. */
+export const Cifra: React.FC<{ rotulo: string; monto: string; n: string; l?: number; children?: React.ReactNode }> = ({ rotulo, monto, n, l = 84, children }) => (
+  <section className="nv-cifra"><div><p>{rotulo}</p><b style={{ '--n': monto.length } as React.CSSProperties}>{monto}</b>{children && <small>{children}</small>}</div><Img n={n} l={l} /></section>
+)
 export const Fila: React.FC<{ onClick?: () => void; children: React.ReactNode; clase?: string; e?: string }> = ({ onClick, children, clase = '', e }) => (onClick
   ? <button type="button" onClick={onClick} aria-label={e} className={`nv-fila ${clase}`}>{children}<Icono n="sigue" t={16} color="#b5b5b5" /></button>
   : <div className={`nv-fila ${clase}`}>{children}</div>)

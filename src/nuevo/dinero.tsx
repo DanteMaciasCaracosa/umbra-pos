@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react'
 import { usePos } from '../context/PosContext'
 import { calculateTicketTotal } from '../utils/calculations'
 import { barbero, nombreBarbero } from '../utils/equipo'
-import { Busto, Cabeza, Cargando, Chip, Falla, Fila, Img, Par, Redondo, Texto, Vacio, useNav } from './base'
-import { HojaFechas } from './calendario'
+import { Busto, Cabeza, Cargando, Chip, Cifra, Falla, Fila, Img, Par, Redondo, Texto, Vacio, useNav } from './base'
+import { HojaFechas, type Opcion } from './calendario'
 import { Dias, Horas } from './tiempo'
 import {
   PLURAL, SERVICIOS, barrasDe, enOrden, finDeMes, larga, lunesDe, masDias, masMeses, pesos, queSeHizo, registrosDe, textoRango,
@@ -21,29 +21,33 @@ export const Caja: React.FC = () => {
       <header className="nv-titulo"><h1>Caja</h1></header>
       <Dias dia={dia} hoy={hoy} elige={setElegido} />
       <main className="nv-con-nav nv-reparto">
-        <section className="nv-entrega">
-          <p>{dia === hoy ? 'Por repartir hoy' : larga(dia)}</p><b>{retardos ? pesos(s.barberPayout) : ' '}</b>
-        </section>
+        <Cifra rotulo={dia === hoy ? 'Por repartir hoy' : larga(dia)} monto={retardos ? pesos(s.barberPayout) : '\u00a0'} n="caja" l={88}>
+          {retardos ? <>UMBRA <strong>{pesos(s.managerGrossUtility)}</strong></> : '\u00a0'}
+        </Cifra>
         {/* Sin los retardos el pago saldría de más: mejor esperar a tenerlos. */}
         {!retardos ? <Cargando filas={3} /> : barberos.length ? (
           <div className="nv-pagos">
-            {barberos.map((x) => (
-              <article key={x.barber} className="nv-pago">
-                <header>
-                  <Busto gerente={barbero(x.barber)?.gerente} l={56} />
-                  <span className="nv-texto"><b>{nombreBarbero(x.barber)}</b>{barbero(x.barber)?.gerente && <small className="nv-cargo">Gerente</small>}</span>
-                  <p><small>Se le entrega</small><b className={x.netEarnings < 0 ? 'nv-m-mal' : ''}>{pesos(x.netEarnings)}</b></p>
-                </header>
-                <dl>
-                  <div><dt>Generó</dt><dd>{pesos(x.grossEarnings)}</dd></div>
-                  <div><dt>UMBRA {x.retainedPercent}{'\u00a0'}%</dt><dd>{pesos(-x.deductions)}</dd></div>
-                  <div><dt>Retardo</dt><dd className={x.lateDeductions ? 'nv-m-mal' : ''}>{x.lateDeductions ? pesos(-x.lateDeductions) : 'No'}</dd></div>
-                </dl>
-              </article>
-            ))}
+            {barberos.map((x) => {
+              const gerente = barbero(x.barber)?.gerente
+              return (
+                <article key={x.barber} className={`nv-pago ${gerente ? 'nv-gerente' : ''}`}>
+                  <div className="nv-pago-f"><Busto gerente={gerente} l={122} /></div>
+                  <div className="nv-pago-d">
+                    <header>
+                      <Texto a={nombreBarbero(x.barber)} b={gerente && <span className="nv-cargo">Gerente</span>} />
+                      <p><b className={x.netEarnings < 0 ? 'nv-m-mal' : ''}>{pesos(x.netEarnings)}</b><small>Se le entrega</small></p>
+                    </header>
+                    <dl>
+                      <div><dt>Generó</dt><dd>{pesos(x.grossEarnings)}</dd></div>
+                      <div><dt>UMBRA</dt><dd>{pesos(x.deductions)}</dd></div>
+                      <div><dt>Retardo</dt><dd className={x.lateDeductions ? 'nv-m-mal' : ''}>{x.lateDeductions ? pesos(x.lateDeductions) : 'No'}</dd></div>
+                    </dl>
+                  </div>
+                </article>
+              )
+            })}
           </div>
         ) : <Vacio titulo="Sin movimientos">Ese día no hubo visitas ni ventas.</Vacio>}
-        {retardos && barberos.length > 0 && <p className="nv-queda"><span>Queda para UMBRA</span><b>{pesos(s.managerGrossUtility)}</b></p>}
       </main>
     </div>
   )
@@ -78,7 +82,6 @@ export const Registros: React.FC<{ fecha?: string }> = ({ fecha }) => {
   )
 }
 
-type Opcion = [string, string, string]
 const Fechas: React.FC<{ opciones: Opcion[]; a: string; b: string; cambia: (a: string, b: string) => void }> = ({ opciones, a, b, cambia }) => {
   const { currentDate } = usePos()
   const [abierto, setAbierto] = useState(false)

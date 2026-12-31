@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Boton, Hoja, Redondo } from './base'
+import { Boton, Chip, Hoja, Redondo } from './base'
 import { corta, diaSemana, finDeMes, masMeses, mesLargo } from './reglas'
 
 const dias = (mes: string) => Array.from({ length: Number(finDeMes(mes).slice(8)) }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`)
@@ -29,12 +29,20 @@ export const Mes: React.FC<{
   </div>
 )
 
-export const HojaFechas: React.FC<{ a: string; b: string; hoy: string; cierra: () => void; elige: (a: string, b: string) => void }> = ({ a: ia, b: ib, hoy, cierra, elige }) => {
+/** Atajo de fechas: nombre, primer día y último día. */
+export type Opcion = [string, string, string]
+export const HojaFechas: React.FC<{ a: string; b: string; hoy: string; cierra: () => void; elige: (a: string, b: string) => void; titulo?: string; opciones?: Opcion[] }> = ({ a: ia, b: ib, hoy, cierra, elige, titulo = 'Seleccione las fechas', opciones }) => {
   const [mes, setMes] = useState((ib || hoy).slice(0, 7))
   const [r, setR] = useState<{ a: string; b: string }>({ a: ia, b: ib })
   const toca = (k: string) => setR(!r.a || r.b ? { a: k, b: '' } : k < r.a ? { a: k, b: r.a } : { a: r.a, b: k })
   return (
-    <Hoja titulo="Seleccione las fechas" cierra={cierra}>
+    <Hoja titulo={titulo} cierra={cierra}>
+      {opciones && (
+        <>
+          <div className="nv-chips-v">{opciones.map(([t, x, y]) => <Chip key={t} on={x === ia && y === ib} onClick={() => { elige(x, y); cierra() }}>{t}</Chip>)}</div>
+          <p className="nv-otro">O elija un día o un periodo</p>
+        </>
+      )}
       <Mes mes={mes} cambiaMes={setMes} hoy={hoy} a={r.a} b={r.b} elige={toca} hasta={hoy} />
       <p className="nv-rango"><b>{corta(r.a)}</b> al <b className={r.b ? '' : 'nv-tenue'}>{r.b ? corta(r.b) : 'día final'}</b></p>
       <Boton onClick={() => { elige(r.a, r.b || r.a); cierra() }}>{r.b ? 'Mostrar' : 'Mostrar solo ese día'}</Boton>

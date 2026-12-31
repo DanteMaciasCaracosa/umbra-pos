@@ -3,8 +3,8 @@ import test from 'node:test'
 import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
-  agruparCitas, avanceFases, barrasDe, dicho, enOrden, enSilla, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
-  pesos, porHora, queSeHizo, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
+  agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enOrden, enSilla, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
+  periodo, pesos, porHora, queSeHizo, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos,
 } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
@@ -160,4 +160,30 @@ test('la limpieza se turna parejo cuando cambia el equipo, y sigue igual con los
   // Una baja a media semana: el lunes fue con tres y el jueves ya con dos.
   const [semana] = getCleaningRotationWeeks('2026-12-28', 1, (k) => (k < '2026-12-30' ? ['Ángel', 'David', 'Sebastián'] : ['Ángel', 'David']))
   assert.ok(['Ángel', 'David'].includes(semana.thursday.barber))
+})
+
+test('gastos: por mes, del más nuevo al más viejo, y con la fecha completa', () => {
+  const gasto = (id: string, amount: number, timestamp: string) => ({ id, date: '', timestamp, description: id, amount })
+  const dia = (date: string, expenses: ReturnType<typeof gasto>[]): DailyRecord => ({ date, tickets: [], expenses } as unknown as DailyRecord)
+  const r = {
+    '2026-11-30': dia('2026-11-30', [gasto('agua', 90, mx('13:20', '2026-11-30'))]),
+    '2026-12-01': dia('2026-12-01', []),
+    '2026-12-02': dia('2026-12-02', [gasto('luz', 100, mx('11:05', '2026-12-02')), gasto('renta', 50.5, mx('18:00', '2026-12-02'))]),
+    '2026-12-31': dia('2026-12-31', [gasto('mañana', 5, mx('11:00', '2026-12-31'))]),
+  }
+  const meses = gastosDe(r, '2026-11-01', HOY)
+  assert.deepEqual(meses.map((m) => [m.mes, m.total, m.lista.map((x) => x.id)]), [['2026-12', 150.5, ['renta', 'luz']], ['2026-11', 90, ['agua']]])
+  assert.equal(cuandoFue(meses[1].lista[0]), 'Lunes 30 de noviembre de 2026, 1:20')
+  assert.equal(cuandoFue({ date: '2026-12-02', timestamp: mx('11:00') }), 'Miércoles 2 de diciembre de 2026')
+  assert.equal(cuandoFue({ date: '2026-12-02', timestamp: '' }), 'Miércoles 2 de diciembre de 2026')
+  assert.equal(completa('2026-11-13'), 'Viernes 13 de noviembre de 2026')
+})
+
+test('el periodo se lee con mes, día o rango, y siempre con el año', () => {
+  assert.equal(periodo('2026-12-01', HOY, HOY), 'Diciembre 2026')
+  assert.equal(periodo('2026-11-01', '2026-11-30', HOY), 'Noviembre 2026')
+  assert.equal(periodo('2026-12-29', '2026-12-29', HOY), 'Martes 29 de diciembre de 2026')
+  assert.equal(periodo('2026-12-21', '2026-12-27', HOY), '21 al 27 de diciembre de 2026')
+  assert.equal(periodo('2026-11-28', '2026-12-05', HOY), '28 de noviembre al 5 de diciembre de 2026')
+  assert.equal(periodo('2026-12-28', '2027-01-03', '2027-01-08'), '28 de diciembre de 2026 al 3 de enero de 2027')
 })

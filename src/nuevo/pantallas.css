@@ -46,16 +46,21 @@
 .nv-recibo > p:not(.nv-par) { font-size: 15px; line-height: 21px; color: var(--gri); overflow-wrap: anywhere; }
 
 /* caja */
-.nv-entrega { min-height: 96px; padding: 12px 24px 10px; border-radius: 28px; background: #000; color: #fff; }
-.nv-entrega p { color: #bdbdbd; } .nv-entrega b { display: block; min-height: 52px; font-size: 44px; line-height: 52px; letter-spacing: -.04em; }
-.nv-pagos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; }
-.nv-pago { padding: 10px 18px 12px 14px; border-radius: 24px; background: #fff; box-shadow: var(--som); }
-.nv-pago header { display: flex; align-items: center; gap: 12px; } .nv-pago header .nv-texto b { font-size: 19px; line-height: 25px; }
-.nv-pago header p { flex: none; display: flex; flex-direction: column; text-align: right; } .nv-pago header p small { font-size: 13px; line-height: 17px; color: var(--gri); } .nv-pago header p b { font-size: 27px; line-height: 33px; letter-spacing: -.035em; }
-.nv-pago dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0 0 4px; padding-top: 8px; border-top: 1px solid var(--lin); }
-.nv-pago dt { font-size: 13px; line-height: 17px; color: var(--gri); } .nv-pago dd { font-size: 16px; line-height: 21px; font-weight: 600; }
-.nv-queda { display: flex; justify-content: space-between; margin: 18px 6px 0; } .nv-queda span { color: var(--gri); }
+.nv-cifra small { display: block; margin-top: 4px; font-size: 15px; line-height: 20px; color: var(--gri); } .nv-cifra strong { font-weight: 600; color: #000; }
+.nv-reparto .nv-cifra { min-height: 112px; } .nv-pagos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin-top: 10px; }
+.nv-pago { display: grid; grid-template-columns: 88px minmax(0, 1fr); overflow: hidden; border-radius: 24px; background: #fff; box-shadow: var(--som); }
+.nv-pago-f { display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: #f3f3f3; } .nv-pago-f img { flex: none; margin-bottom: -26px; } .nv-pago.nv-gerente .nv-pago-f { background: #e3f3e9; }
+.nv-pago-d { min-width: 0; padding: 11px 18px 12px 16px; }
+.nv-pago header { display: flex; align-items: center; gap: 10px; min-height: 48px; } .nv-pago header .nv-texto b { font-size: 18px; line-height: 24px; }
+.nv-pago header p { flex: none; text-align: right; } .nv-pago header p b { display: block; font-size: 25px; line-height: 29px; letter-spacing: -.035em; } .nv-pago header p small { display: block; font-size: 13px; line-height: 17px; color: var(--gri); }
+.nv-pago dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px; margin-top: 7px; padding-top: 8px; border-top: 1px solid var(--lin); }
+.nv-pago dt { font-size: 13px; line-height: 17px; color: var(--gri); } .nv-pago dd { font-size: 15px; line-height: 20px; font-weight: 600; }
 .nv-cargo { color: #146c36 !important; font-weight: 600; }
+
+/* gastos */
+.nv-gasto { display: block; width: 100%; padding: 15px 0 14px; text-align: left; } .nv-gasto > span { display: flex; align-items: center; gap: 8px; } .nv-gasto b { font-size: 16px; line-height: 22px; } .nv-gasto b:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .nv-gasto > small { display: block; margin-top: 2px; font-size: 14px; line-height: 19px; color: var(--gri); }
+.nv-otro { margin: 20px 0 10px; padding-top: 18px; border-top: 1px solid var(--lin); font-weight: 600; }
+.nv .nv-fecha { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; text-align: left; } .nv p.nv-fecha { background: transparent; padding: 0 4px; min-height: 30px; color: var(--gri); }
 
 /* cliente */
 .nv-quien { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; padding: 22px; border-radius: 28px; background: #f4f4f4; }
@@ -111,7 +116,7 @@
 .nv-medio .nv-turno:not(.nv-turno-on), .nv-medio .nv-panel, .nv-medio .nv-cifra, .nv-medio .nv-aseo-on, .nv-medio .nv-cuentas > div { background: #fff; box-shadow: var(--som); }
 .nv-medio .nv-pie, .nv-medio .nv-pie-nav { width: 100%; max-width: 420px; margin: 0 auto; padding: 8px 32px 26px; background: transparent; } .nv-medio .nv-pie::before, .nv-medio .nv-pie-nav::before { display: none; }
 /* Productos y gastos: el botón va justo debajo de lo que cobra, no al fondo de la pantalla. */
-.nv-medio .nv-pan:has(> .nv-pie-nav) > main { flex: 0 1 auto; width: 100%; max-width: 704px; padding-bottom: 16px; } .nv-medio .nv-pie-nav { max-width: 704px; margin: 0; }
+.nv-medio .nv-pan:has(> .nv-pie-nav) > main { flex: 0 1 auto; width: 100%; max-width: 704px; padding-bottom: 16px; } .nv-medio .nv-pan:has(> .nv-pie-nav) > .nv-titulo { width: 100%; max-width: 704px; } .nv-medio .nv-pie-nav { max-width: 704px; margin: 0; }
 .nv-medio .nv-dias-e { margin: 0 0 6px; } .nv-medio .nv-dias-e > div { padding-left: 0; } .nv-medio .nv-dias-e button:not([aria-pressed=true]) { background: #fff; } .nv-medio .nv-dias-e i { box-shadow: 0 0 0 2px #f4f4f4; }
 .nv-medio .nv-lisa { flex: 0 1 auto; background: #fff; margin: 0 32px 32px; padding: 4px 22px; border-radius: 24px; box-shadow: var(--som); } .nv-medio .nv-agrega { background: transparent; } .nv-medio .nv-chats { margin: 0 14px 14px 0; padding: 6px; }
 .nv-pc-chats .nv-medio .nv-titulo { padding: 26px 20px 8px 24px; } .nv-pc-chats .nv-medio .nv-busca, .nv-pc-chats .nv-medio .nv-chips { padding-left: 20px; padding-right: 20px; }
@@ -125,9 +130,8 @@
 @container (max-width: 779px) { .nv-citas > aside { display: none; } .nv-doble { grid-template-columns: minmax(0, 1fr); } .nv-doble > :first-child { display: none; } }
 @container (min-width: 780px) {
   .nv-pan:has(> .nv-citas) > .nv-dias { display: none; } .nv-citas { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 28px; align-items: start; } .nv-citas > aside { position: sticky; top: 0; }
-  .nv-entrega { min-height: 0; padding: 30px 36px 28px; } .nv-entrega b { font-size: 68px; line-height: 78px; }
-  .nv-pagos { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-top: 14px; } .nv-pago { padding: 22px 24px 22px 20px; } .nv-pago dl { margin-top: 18px; padding-top: 18px; }
-  .nv-queda { margin: 14px 0 0; padding: 22px 26px; border-radius: 24px; background: #fff; box-shadow: var(--som); font-size: 17px; }
+  .nv-reparto .nv-cifra { min-height: 164px; padding: 0 36px; } .nv-reparto .nv-cifra b { font-size: 60px; line-height: 70px; } .nv-reparto .nv-cifra img { width: 116px !important; height: 116px !important; }
+  .nv-pagos { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 14px; } .nv-pago { grid-template-columns: minmax(0, 1fr); } .nv-pago-f { height: 150px; } .nv-pago-f img { width: 170px !important; height: 170px !important; margin-bottom: -37px; } .nv-pago-d { padding: 18px 22px 20px; }
   .nv-tablero { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; align-items: start; } .nv-tablero .nv-cuadre { margin-top: 0; padding: 14px 24px; } .nv-tablero section > .nv-h3 { margin-top: 10px; } .nv-tablero .nv-panel { padding: 24px 26px; } .nv-por-dia { grid-column: 1 / -1; } .nv-por-dia .nv-tarjeta { columns: 2; column-gap: 40px; padding: 4px 24px; } .nv-por-dia .nv-fila { break-inside: avoid; }
   .nv-espera { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; } .nv-grupos > .nv-grupo:first-child { margin-top: 0; }
   .nv-equipo { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }

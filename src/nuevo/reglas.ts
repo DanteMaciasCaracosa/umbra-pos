@@ -40,6 +40,15 @@ export const dicho = (k: string, hoy: string): string => (
 export const textoRango = (a: string, b: string): string => (
   a === b ? larga(a) : a.slice(0, 7) === b.slice(0, 7) ? `${partes(a)[2]} al ${corta(b)}` : `${corta(a)} al ${corta(b)}`
 )
+/** Martes 13 de noviembre de 2026 */
+export const completa = (k: string): string => `${larga(k)} de ${k.slice(0, 4)}`
+/** Un mes entero (o lo que va de este), un día o un rango, siempre con el año. */
+export const periodo = (a: string, b: string, hoy: string): string => {
+  const mes = a.slice(0, 7)
+  if (a.endsWith('-01') && b.slice(0, 7) === mes && (b === finDeMes(mes) || (b === hoy && a !== b))) return mesLargo(mes)
+  if (a === b) return completa(a)
+  return `${a.slice(0, 4) === b.slice(0, 4) ? textoRango(a, b) : `${corta(a)} de ${a.slice(0, 4)} al ${corta(b)}`} de ${b.slice(0, 4)}`
+}
 const FORMATO_HORA = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', minute: '2-digit', hour12: true })
 /** 3:40. Sin a.m. ni p.m.: dentro del horario de la barbería no se repite ninguna hora. */
 export const hora = (valor: string | number | null | undefined): string => {
@@ -239,6 +248,23 @@ export const barrasDe = (dias: DiaRegistro[], a: string, b: string): { titulo: s
 }
 
 export const precioServicio = (id: string, k: string) => getServicePrice(id, k)
+
+// ---------- gastos ----------
+export interface MesDeGastos { mes: string; total: number; lista: Expense[] }
+/** Del más nuevo al más viejo, juntos por mes. */
+export const gastosDe = (records: Record<string, DailyRecord>, a: string, b: string): MesDeGastos[] => {
+  const meses: MesDeGastos[] = []
+  for (const k of Object.keys(records).filter((x) => x >= a && x <= b && records[x].expenses?.length).sort().reverse()) {
+    let m = meses[meses.length - 1]
+    if (m?.mes !== k.slice(0, 7)) meses.push(m = { mes: k.slice(0, 7), total: 0, lista: [] })
+    for (const x of [...records[k].expenses].reverse()) { m.lista.push({ ...x, date: k }); m.total += Number(x.amount) || 0 }
+  }
+  return meses
+}
+/** Día completo y hora. Si se anotó otro día, la hora no es la del gasto y no se muestra. */
+export const cuandoFue = (x: Pick<Expense, 'date' | 'timestamp'>): string => (
+  x.timestamp && !Number.isNaN(Date.parse(x.timestamp)) && getMexicoDateKey(x.timestamp) === x.date ? `${completa(x.date)}, ${hora(x.timestamp)}` : completa(x.date)
+)
 
 // ---------- gastos frecuentes ----------
 const llano = (texto: string) => texto.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')

@@ -9,11 +9,11 @@ import { getExpenseDisplayName } from '../utils/expenseDisplay'
 import { createRecordId, montoATexto, montoTecleado } from '../utils/formatting'
 import { FIXED_PRODUCT_CATALOG, createFixedProductLine } from '../utils/productCatalog'
 import { confirmAndDeleteVisit, isNoShowDueForVisit } from '../utils/visitDeletion'
-import { Boton, Busto, Cabeza, Chip, Falla, Fila, Hoja, Img, Interruptor, Pregunta, Redondo, Texto, Vacio, refresca, useAccion, useNav } from './base'
+import { Boton, Busto, Cabeza, Chip, Cifra, Falla, Fila, Hoja, Img, Interruptor, Pregunta, Redondo, Texto, Vacio, refresca, useAccion, useNav } from './base'
 import { Icono } from './iconos'
-import { Dias } from './tiempo'
+import { HojaFechas, Mes, type Opcion } from './calendario'
 import {
-  DOS_HORAS, PLURAL, SERVICIOS, dicho, enLista, enOrden, frecuentes, hora, larga, mayuscula, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo,
+  DOS_HORAS, PLURAL, SERVICIOS, completa, cuandoFue, dicho, enLista, enOrden, finDeMes, frecuentes, gastosDe, hora, lunesDe, masDias, masMeses, mayuscula, mesLargo, mismoConcepto, periodo, pesos, polvosDe, precioServicio, queSeHizo,
 } from './reglas'
 
 const POLVO = FIXED_PRODUCT_CATALOG.polvo.unitPrice
@@ -229,26 +229,45 @@ export const Productos: React.FC<{ cantidad: number; pon: (n: number) => void }>
   )
 }
 
-const suma = (l: Expense[]) => l.reduce((n, x) => n + Number(x.amount || 0), 0)
+/** Lo gastado este mes; las fechas se cambian aparte, en una hoja. */
 export const Gastos: React.FC = () => {
-  const { currentDate, records } = usePos()
+  const { currentDate: hoy, records } = usePos()
   const { ir } = useNav()
-  const [elegido, setElegido] = useState('')
-  const dia = elegido || currentDate
-  const lista = [...(records[dia]?.expenses || [])].reverse()
+  const [filtro, setFiltro] = useState<{ a: string; b: string } | null>(null)
+  const [abierto, setAbierto] = useState(false)
+  const mes = hoy.slice(0, 7)
+  const { a, b } = filtro || { a: `${mes}-01`, b: hoy }
+  const meses = useMemo(() => gastosDe(records, a, b), [records, a, b])
+  const opciones = useMemo<Opcion[]>(() => {
+    const previo = masMeses(mes, -1)
+    const lunes = lunesDe(hoy)
+    const primero = Object.keys(records).filter((k) => records[k].expenses?.length).sort()[0] || `${mes}-01`
+    return [
+      ['Este mes', `${mes}-01`, hoy], ['Mes pasado', `${previo}-01`, finDeMes(previo)], ['Todos', primero, hoy],
+      ['Esta semana', lunes, hoy], ['Semana pasada', masDias(lunes, -7), masDias(lunes, -1)], ['Ayer', masDias(hoy, -1), masDias(hoy, -1)],
+    ]
+  }, [records, mes, hoy])
+  const nombre = filtro ? opciones.find(([, x, y]) => x === a && y === b)?.[0] || (a === b ? 'Un día' : 'Un periodo') : 'Este mes'
   return (
     <div className="nv-pan">
-      <header className="nv-titulo"><h1>Gastos</h1></header>
-      <Dias dia={dia} hoy={currentDate} elige={setElegido} />
+      <header className="nv-titulo"><h1>Gastos</h1><Chip on={Boolean(filtro)} aria-label={`Cambiar fechas: ${nombre}`} onClick={() => setAbierto(true)}><Icono n="calendario" t={17} />{nombre}</Chip></header>
       <main className="nv-aire">
-        <section className="nv-cifra"><div><p>{dia === currentDate ? 'Hoy' : larga(dia)}</p><b>{pesos(suma(lista))}</b></div><Img n="gastos" l={84} /></section>
-        {lista.length ? (
-          <div className="nv-tarjeta nv-sep">
-            {lista.map((x) => <Fila key={x.id} onClick={() => ir({ s: 'gasto', fecha: dia, gasto: x })}><Texto a={getExpenseDisplayName(x)} b={hora(x.timestamp)} /><b>{pesos(x.amount)}</b></Fila>)}
-          </div>
-        ) : <Vacio titulo={dia === currentDate ? 'Sin gastos hoy' : 'Sin gastos ese día'} />}
+        <Cifra rotulo={filtro ? periodo(a, b, hoy) : mesLargo(mes)} monto={pesos(meses.reduce((n, m) => n + m.total, 0))} n="gastos" />
+        {meses.length ? meses.map((m) => (
+          <section key={m.mes} className="nv-sep">
+            {meses.length > 1 && <h2 className="nv-h3">{mesLargo(m.mes)}<small>{pesos(m.total)}</small></h2>}
+            <div className="nv-tarjeta">
+              {m.lista.map((x) => (
+                <button key={x.id} type="button" className="nv-gasto" onClick={() => ir({ s: 'gasto', fecha: x.date, gasto: x })}>
+                  <span><b>{mayuscula(getExpenseDisplayName(x))}</b><b>{pesos(x.amount)}</b><Icono n="sigue" t={15} color="#b5b5b5" /></span><small>{cuandoFue(x)}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        )) : <Vacio titulo="Sin gastos">No hay gastos registrados en esas fechas.</Vacio>}
       </main>
-      <div className="nv-pie-nav"><Boton onClick={() => ir({ s: 'gasto', fecha: dia })}>Registrar gasto</Boton></div>
+      <div className="nv-pie-nav"><Boton onClick={() => ir({ s: 'gasto', fecha: a === b ? a : hoy })}>Registrar gasto</Boton></div>
+      {abierto && <HojaFechas titulo="Ver gastos de" opciones={opciones} a={a} b={b} hoy={hoy} cierra={() => setAbierto(false)} elige={(x, y) => setFiltro(x === `${mes}-01` && y === hoy && x !== y ? null : { a: x, b: y })} />}
     </div>
   )
 }
@@ -257,7 +276,7 @@ const CLAVE_FRECUENTES = 'umbra-gastos-frecuentes'
 const leeFrecuentes = (): { si: string[]; no: string[] } => {
   try { const x = JSON.parse(localStorage.getItem(CLAVE_FRECUENTES) || '{}'); return { si: Array.isArray(x.si) ? x.si : [], no: Array.isArray(x.no) ? x.no : [] } } catch { return { si: [], no: [] } }
 }
-export const Gasto: React.FC<{ fecha: string; gasto?: Expense }> = ({ fecha, gasto }) => {
+export const Gasto: React.FC<{ fecha: string; gasto?: Expense }> = ({ fecha: inicial, gasto }) => {
   const { currentDate, records, addExpense, updateExpense, deleteExpense } = usePos()
   const { atras, avisa } = useNav()
   const [monto, setMonto] = useState(() => montoATexto(gasto?.amount))
@@ -265,6 +284,8 @@ export const Gasto: React.FC<{ fecha: string; gasto?: Expense }> = ({ fecha, gas
   const [guardado, setGuardado] = useState(leeFrecuentes)
   const [recuerda, setRecuerda] = useState(false)
   const [pregunta, setPregunta] = useState(false)
+  const [fecha, setFecha] = useState(inicial)
+  const [mes, setMes] = useState('')
   const [nuevoId] = useState(createRecordId)
   const { ocupado, error, haz } = useAccion()
   const lista = useMemo(() => frecuentes(records, currentDate, guardado.si, guardado.no), [records, currentDate, guardado])
@@ -285,7 +306,7 @@ export const Gasto: React.FC<{ fecha: string; gasto?: Expense }> = ({ fecha, gas
   }
   return (
     <div className="nv-pan">
-      <Cabeza titulo={gasto ? 'Editar gasto' : 'Nuevo gasto'} sub={fecha === currentDate ? '' : larga(fecha)} />
+      <Cabeza titulo={gasto ? 'Editar gasto' : 'Nuevo gasto'} />
       <main className="nv-aire">
         <label className="nv-monto"><span>$</span><CampoDinero value={monto} onChange={setMonto} etiqueta="Monto" placeholder="0" className="nv-monto-i" /></label>
         <h2 className="nv-h3">Concepto</h2>
@@ -298,8 +319,16 @@ export const Gasto: React.FC<{ fecha: string; gasto?: Expense }> = ({ fecha, gas
             {elegido && <Boton tipo="texto" className="nv-chico" onClick={() => { anota({ si: guardado.si.filter((y) => !mismoConcepto(y, elegido)), no: [...guardado.no, elegido] }) }}>Quitar «{elegido}» de frecuentes</Boton>}
           </>
         )}
+        <h2 className="nv-h3">Fecha</h2>
+        {gasto ? <p className="nv-campo nv-fecha">{cuandoFue(gasto)}</p>
+          : <button type="button" className="nv-campo nv-fecha" onClick={() => setMes(fecha.slice(0, 7))}>{completa(fecha)}<Icono n="calendario" t={19} /></button>}
         <Falla>{error}</Falla>
       </main>
+      {mes && (
+        <Hoja titulo="Seleccione el día" cierra={() => setMes('')}>
+          <Mes mes={mes} cambiaMes={setMes} hoy={currentDate} a={fecha} hasta={currentDate} elige={(k) => { setFecha(k); setMes('') }} />
+        </Hoja>
+      )}
       <footer className="nv-pie">
         <Boton ocupado={ocupado} disabled={!texto || valor <= 0} onClick={() => { void haz(guardar, 'No se pudo guardar el gasto.') }}>{gasto ? 'Guardar cambios' : 'Guardar'}</Boton>
         {gasto && <Boton tipo="texto-rojo" onClick={() => setPregunta(true)}>Eliminar gasto</Boton>}

@@ -50,8 +50,8 @@
 .nv-nav { pointer-events: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 440px; margin: 0 auto; padding: 5px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.13); }
 .nv-nav button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 62px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 500; }
 .nv-nav button[aria-current] { background: #efefef; font-weight: 700; }
-.nv-nav-c span { display: grid; place-items: center; width: 66px; height: 66px; margin-top: -36px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.17); transition: box-shadow .2s ease; }
-.nv-nav button.nv-nav-c[aria-current] { background: transparent; } .nv-nav-c[aria-current] span { box-shadow: 0 0 0 2.5px #000, 0 8px 22px rgba(0,0,0,.17); }
+/* Caja va en medio y un poco más grande, sin salirse de la barra ni mover su nombre. */
+.nv-nav-c img { margin-top: -4px; }
 .nv-nav i { position: absolute; top: 8px; right: calc(50% - 20px); width: 8px; height: 8px; border-radius: 9px; background: #c9973b; box-shadow: 0 0 0 2px #fff; }
 .nv-sinred { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; background: #f3f3f3; font-size: 14px; line-height: 19px; }
 .nv-sinred button { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; background: #000; color: #fff; font-weight: 600; }
@@ -224,8 +224,9 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-paso .nv-redondo { width: 40px; height: 40px; background: #fff; } .nv-paso b { width: 38px; text-align: center; font-size: 17px; }
 .nv-total { display: flex; align-items: center; justify-content: space-between; min-height: 64px; font-size: 17px; font-weight: 600; } .nv-total b { font-size: 26px; letter-spacing: -.02em; }
 .nv-sube { animation: nv-sube .28s var(--cur); }
-.nv-cifra { display: flex; align-items: center; justify-content: space-between; min-height: 124px; padding: 0 22px; border-radius: 28px; background: #f5f5f5; }
-.nv-cifra p { color: var(--gri); } .nv-cifra b { font-size: 42px; line-height: 48px; letter-spacing: -.03em; }
+.nv-cifra { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 124px; padding: 0 22px; border-radius: 28px; background: #f5f5f5; }
+.nv-cifra img { flex: none; } .nv-cifra p { color: var(--gri); line-height: 21px; text-wrap: balance; } .nv-cifra b { display: block; font-size: min(42px, 350px / var(--n, 8)); line-height: 48px; letter-spacing: -.03em; white-space: nowrap; }
+@media (max-width: 359px) { .nv-cifra img { display: none; } .nv .nv-pago { grid-template-columns: 62px minmax(0, 1fr); } .nv-pago-f img { width: 92px !important; height: 92px !important; margin-bottom: -20px; } .nv .nv-pago-d { padding-left: 13px; padding-right: 13px; } }
 .nv-monto { display: flex; align-items: center; justify-content: center; height: 128px; border-radius: 28px; background: #f5f5f5; font-size: 54px; line-height: 62px; font-weight: 600; letter-spacing: -.03em; }
 .nv-monto:focus-within { outline: 2px solid #000; }
 .nv input.nv-monto-i { width: auto; min-width: 1ch; max-width: 78%; field-sizing: content; border: 0; outline: 0; background: transparent; font-size: 54px; font-weight: 600; letter-spacing: -.03em; }

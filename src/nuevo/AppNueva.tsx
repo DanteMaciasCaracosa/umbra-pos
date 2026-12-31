@@ -205,7 +205,7 @@ export const AppNueva: React.FC<{ alAnterior: () => void }> = ({ alAnterior }) =
   const Barra = (
     <nav aria-label="Principal" className="nv-nav">
       {PESTANAS.map(([p, t, i]) => (
-        <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}>{p === 'caja' ? <span><Img n={i} l={44} /></span> : <Img n={i} l={32} />}{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}</button>
+        <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}><Img n={i} l={p === 'caja' ? 36 : 32} />{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}</button>
       ))}
     </nav>
   )

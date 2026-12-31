@@ -26,6 +26,7 @@ class T:
 st=lambda n: q(f"SELECT c.id,status_cita FROM citas c JOIN usuarios_chatbot u ON u.telefono=c.cliente_telefono WHERE u.nombre='{n}' AND inicio::date='2026-12-30'")[0]
 vis=lambda n: q(f"SELECT ticket_data t FROM pos_visits WHERE client_name='{n}' AND visit_date='2026-12-30' AND voided_at IS NULL",'pos')
 dia=lambda d='2026-12-30': q(f"SELECT data->'{d}' d FROM pos_state WHERE id=1",'pos')[0]['d']
+estado=lambda: q('SELECT data FROM pos_state WHERE id=1','pos')[0]['data']
 with sync_playwright() as p:
     t=T(p); g=t.g
     # 1 registrar desde inicio, con doble toque
@@ -64,7 +65,17 @@ with sync_playwright() as p:
     t.menu('Registros'); antes=dia('2026-12-23'); t.boton('Miércoles 23 de diciembre'); g.wait_for_timeout(300); x=t.capa().inner_text(); ok('Miércoles 23 de diciembre' in x and 'tickets' not in x and 'Ganancias' not in x,'solo los registros del día'); t.boton('Agregar un ticket a este día'); g.wait_for_timeout(300); t.boton(RX('^Corte')); t.boton('Guardar'); t.listo(); d=dia('2026-12-23'); ok(len(d['tickets'])==len(antes['tickets'])+1 and d['isClosed'] and d['closingCash']==4000,f"día cerrado se conserva {d['isClosed']} {d.get('closingCash')}")
     ok(t.capa().locator('.nv-renglon').count()==len(d['tickets']),'un renglón por ticket'); fila=t.capa().locator('.nv-renglon',has_text='Cliente sin cita').first; fila.click(); g.wait_for_timeout(300); t.boton('Eliminar registro'); t.boton('Eliminar registro',t.hoja()); t.aviso('Registro eliminado'); ok(len(dia('2026-12-23')['tickets'])==len(antes['tickets']),'ticket suelto eliminado')
     t.boton('Elegir el día en el calendario'); t.boton('Mes anterior',t.hoja()); t.hoja().get_by_role('button',name='14 de noviembre').click(); g.wait_for_timeout(400); ok('Sábado 14 de noviembre' in t.capa().inner_text() and t.hoja().count()==0,'día lejano por calendario'); t.atras()
-    t.nav('Gastos'); g.get_by_role('button',name='Miércoles 23 de diciembre').click(); g.get_by_role('button',name='Registrar gasto').click(); g.wait_for_timeout(300); t.capa().get_by_label('Monto').press_sequentially('80'); t.boton('Agua'); t.boton('Guardar'); t.aviso('Gasto registrado'); ok(dia('2026-12-23')['expenses'][-1]['amount']==80,'gasto de otro día'); ok(g.locator('.nv-base .nv-fila',has_text='Agua').count()>=1,'se ve en su día')
+    t.nav('Gastos'); fechas=lambda:(g.locator('.nv-base').get_by_role('button',name=RX('^Cambiar fechas')).click(),g.wait_for_timeout(350)); fechas(); t.boton('23 de diciembre',t.hoja()); t.boton('Mostrar solo ese día',t.hoja()); g.wait_for_timeout(400); g.get_by_role('button',name='Registrar gasto').click(); g.wait_for_timeout(300); t.capa().get_by_label('Monto').press_sequentially('80'); t.boton('Agua'); t.boton('Guardar'); t.aviso('Gasto registrado'); ok(dia('2026-12-23')['expenses'][-1]['amount']==80,'gasto de otro día'); ok('Miércoles 23 de diciembre de 2026' in g.locator('.nv-base .nv-gasto',has_text='$80').inner_text(),'se ve en su día')
+    # 9b gastos: el mes actual de entrada; lo demás, desde el filtro
+    G=lambda:g.locator('.nv-base'); total=lambda:float(re.sub(r'[^\d.]','',G().locator('.nv-cifra b').inner_text())); todo=lambda:{k:sum(x['amount'] for x in r.get('expenses') or []) for k,r in estado().items()}
+    suma=lambda a,b:sum(v for k,v in todo().items() if a<=k<=b)
+    fechas(); t.boton('Este mes',t.hoja()); g.wait_for_timeout(400); ok(abs(total()-suma('2026-12-01','2026-12-30'))<.005 and 'Diciembre 2026' in G().inner_text(),'este mes'); ok(G().locator('.nv-gasto').count()==sum(len(r.get('expenses') or []) for k,r in estado().items() if k[:7]=='2026-12') and G().locator('.nv-h3').count()==0,'solo los del mes')
+    ok(bool(re.search(r'^Miércoles 30 de diciembre de 2026, \d{1,2}:\d\d$',G().locator('.nv-gasto small').first.inner_text())),'fecha completa y hora')
+    for nom,a,b,txt_ in (('Mes pasado','2026-11-01','2026-11-30','Noviembre 2026'),('Esta semana','2026-12-28','2026-12-30','28 al 30 de diciembre de 2026'),('Semana pasada','2026-12-21','2026-12-27','21 al 27 de diciembre de 2026'),('Ayer','2026-12-29','2026-12-29','Martes 29 de diciembre de 2026'),('Todos','2000-01-01','2026-12-30','diciembre de 2026')):
+        fechas(); t.boton(nom,t.hoja()); g.wait_for_timeout(400); ok(abs(total()-suma(a,b))<.005 and txt_ in G().inner_text() and t.hoja().count()==0,f'gastos {nom} {total()} {suma(a,b)}')
+    ok(G().locator('.nv-h3').count()>1,'todos: separados por mes'); fechas(); t.boton('Mes anterior',t.hoja()); t.boton('20 de noviembre',t.hoja()); t.boton('Mes siguiente',t.hoja()); t.boton('5 de diciembre',t.hoja()); t.boton('Mostrar',t.hoja()); g.wait_for_timeout(400); ok(abs(total()-suma('2026-11-20','2026-12-05'))<.005 and '20 de noviembre al 5 de diciembre de 2026' in G().inner_text(),'gastos de un periodo')
+    fechas(); g.keyboard.press('Escape'); g.wait_for_timeout(300); ok(t.hoja().count()==0 and '20 de noviembre al 5' in G().inner_text(),'cerrar no cambia nada'); fechas(); t.boton('Este mes',t.hoja()); g.wait_for_timeout(400)
+    g.get_by_role('button',name='Registrar gasto').click(); g.wait_for_timeout(300); t.capa().get_by_label('Monto').press_sequentially('45'); t.boton('Agua'); t.boton('Miércoles 30 de diciembre de 2026'); t.boton('22 de diciembre',t.hoja()); g.wait_for_timeout(300); t.boton('Guardar'); t.aviso('Gasto registrado'); ok(dia('2026-12-22')['expenses'][-1]['amount']==45 and all(x['amount']!=45 for x in dia()['expenses']),'cambia la fecha al registrar'); ok(G().locator('.nv-gasto',has_text='$45').locator('small').inner_text()=='Martes 22 de diciembre de 2026','sin hora si se anotó otro día')
     # 10 los números coinciden con los del servidor: el reparto de cada día en Caja y los periodos en Dashboard
     M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']; n=lambda d:f'{int(d[8:])} de {M[int(d[5:7])-1]}'
     txt=lambda n:float(re.sub(r'[^\d.−-]','',n).replace('−','-') or 0)
@@ -72,9 +83,9 @@ with sync_playwright() as p:
     t.nav('Caja')
     for d in ('2026-12-30','2026-12-29','2026-12-24','2026-12-17','2026-12-12'):
         s=pidecuentas(d,d); g.locator(f'.nv-dias button[aria-label$=" {n(d)}"]').click(); g.wait_for_timeout(250); B=g.locator('.nv-base')
-        ok(abs(txt(B.locator('.nv-entrega b').inner_text())-s['barberPayout'])<.005,f'{d} reparto'); ok(abs(txt(B.locator('.nv-queda b').inner_text())-s['managerGrossUtility'])<.005,f'{d} UMBRA')
+        ok(abs(txt(B.locator('.nv-cifra b').inner_text())-s['barberPayout'])<.005,f'{d} reparto'); ok(abs(txt(B.locator('.nv-cifra strong').inner_text())-s['managerGrossUtility'])<.005,f'{d} UMBRA')
         for x in s['barbers'].values():
-            c=B.locator('.nv-pago',has_text=x['barber']); v=[txt(c.locator('header p b').inner_text())]+[txt(y) for y in c.locator('dd').all_inner_texts()]; ok(abs(v[0]-x['netEarnings'])<.005 and abs(v[1]-x['grossEarnings'])<.005 and abs(v[2]+x['deductions'])<.005 and abs(v[3]+x['lateDeductions'])<.005,f"{d} {x['barber']} {v}")
+            c=B.locator('.nv-pago',has_text=x['barber']); v=[txt(c.locator('header p b').inner_text())]+[txt(y) for y in c.locator('dd').all_inner_texts()]; ok(abs(v[0]-x['netEarnings'])<.005 and abs(v[1]-x['grossEarnings'])<.005 and abs(v[2]-x['deductions'])<.005 and abs(v[3]-x['lateDeductions'])<.005,f"{d} {x['barber']} {v}")
     t.menu('Dashboard')
     for a,b in [('2026-12-01','2026-12-30'),('2026-11-01','2026-11-30'),('2026-12-14','2026-12-19'),('2026-10-20','2026-12-30'),('2026-12-24','2026-12-24')]:
         s=pidecuentas(a,b); t.boton('Elegir fechas en el calendario')
