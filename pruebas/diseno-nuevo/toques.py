@@ -30,14 +30,14 @@ estado=lambda: q('SELECT data FROM pos_state WHERE id=1','pos')[0]['data']
 with sync_playwright() as p:
     t=T(p); g=t.g
     # 1 registrar desde inicio, con doble toque
-    t.g.get_by_role('button',name='Registrar visita').click(); g.wait_for_timeout(400); ok('$180' in t.capa().inner_text() and t.capa().get_by_role('button',name=RX('^Corte')).get_attribute('aria-pressed')=='true','el corte ya viene elegido'); t.boton(RX('^Corte')); ok(t.capa().get_by_role('button',name='Guardar').is_disabled(),'guardar vacío debe estar apagado')
+    t.cita('Marco Díaz'); t.boton('Registrar visita'); g.wait_for_timeout(400); ok('$180' in t.capa().inner_text() and t.capa().get_by_role('button',name=RX('^Corte')).get_attribute('aria-pressed')=='true','el corte ya viene elegido'); t.boton(RX('^Corte')); ok(t.capa().get_by_role('button',name='Guardar').is_disabled(),'guardar vacío debe estar apagado')
     t.boton(RX('^Corte')); t.boton(RX('^Barba\\$|^Barba \\$')); ok('$260' in t.capa().inner_text(),'total 260')
     t.boton(RX('^Barberos')); t.hoja().get_by_role('checkbox',name='Sebastián').click(); t.hoja().get_by_role('switch').click(); t.boton('Listo',t.hoja())
     t.boton(RX('^Propina')); c=t.hoja().get_by_label('Otro monto'); c.press_sequentially('200'); ok(c.input_value()=='200','propina 200 se teclea completa '+c.input_value()); t.boton(RX('^\\$50$'),t.hoja()); ok(c.input_value()=='','otro monto se limpia'); c.press_sequentially('35.5'); t.boton('Listo',t.hoja())
     t.boton(RX('^Nota')); t.hoja().get_by_label('Nota del ticket').fill('Pagó con tarjeta'); t.boton('Listo',t.hoja())
     t.capa().get_by_role('button',name='Guardar').dblclick(); x=t.listo(); ok('$295.50' in x and 'Marco Díaz, corte y barba' in x,'listo '+x)
     v=vis('Marco Díaz'); ok(len(v)==1 and v[0]['t']['total']==295.5 and v[0]['t']['participatingBarbers']==['David','Ángel'] and v[0]['t']['notes']=='Pagó con tarjeta',f'ticket Marco {v}'); ok(st('Marco Díaz')['status_cita']=='finalizada','Marco finalizada'); ok(dia()['barberSelectionDefault']==['David','Ángel'],'barberos del día')
-    g.get_by_role('heading',name='Emilio Rey').wait_for(timeout=5000); ok(True,'pasa al siguiente')
+    t.nav('Inicio'); g.locator('.nv-inicio .nv-cita',has_text='Marco Díaz').get_by_text('Asistió').wait_for(timeout=5000); ok(True,'en la lista queda como asistió')
     # 2 corregir inasistencia registrando
     t.cita('Raúl Peña'); t.boton('Corregir inasistencia'); t.boton('Sí asistió, registrar visita',t.hoja()); g.wait_for_timeout(400); ok('Ángel y David' in t.capa().inner_text(),'hereda barberos del día'); t.boton('Guardar'); t.listo()
     ok(st('Raúl Peña')['status_cita']=='finalizada' and len(vis('Raúl Peña'))==1,'Raúl corregido'); g.wait_for_timeout(600); ok('Editar visita' in t.capa().inner_text(),'detalle se actualiza'); t.atras()

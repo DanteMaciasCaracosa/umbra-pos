@@ -1,0 +1,36 @@
+import os, sys, urllib.parse
+# El inicio es la lista de citas de hoy: cada renglón con su silla. Con el banco recién levantado.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from base import *
+bien = mal = 0
+def ok(x, que):
+    global bien, mal
+    if x: bien += 1
+    else: mal += 1; print('MAL', que)
+DUDA = 'Más de 70 minutos sin registrar, quizá no asistió'
+SIN, OCHO, DOS = 'Cliente sentado, sin confirmar', 'Cliente sentado, confirmó el aviso de las 8 p.m.', 'Cliente sentado, confirmó dos horas antes'
+with sync_playwright() as p:
+    for pc in (True, False):
+        n = 'PC ' if pc else ''
+        medida = dict(ancho=1440, alto=900, movil=False) if pc else {}
+        b, g = abre(p, **medida); g.locator('.nv-inicio .nv-cita').first.wait_for(); g.wait_for_timeout(900)
+        fila = lambda quien: g.locator('.nv-inicio .nv-cita', has_text=quien)
+        silla = lambda quien: fila(quien).locator('.nv-turno-s').get_attribute('aria-label')
+        for quien, cual in (('Andrés Vega', SIN), ('Emilio Rey', OCHO), ('Marco Díaz', DOS), ('Óscar León', DUDA), ('Diego Cruz', 'Atendido'), ('Raúl Peña', 'No asistió'), ('Luis Ramos', 'Silla libre')):
+            ok(silla(quien) == cual, f'{n}{quien}: {silla(quien)}')
+        nombres = g.locator('.nv-inicio .nv-cita b:first-child').all_inner_texts()
+        ok(nombres[:3] == ['Andrés Vega', 'Emilio Rey', 'Marco Díaz'], f'{n}las recién empezadas van arriba {nombres[:3]}')
+        ok(g.locator('.nv-inicio .nv-turno-s img').evaluate_all('x=>x.every(i=>i.complete&&i.naturalWidth>50)'), f'{n}las sillas cargan')
+        medidas = set(g.locator('.nv-inicio .nv-turno-s').evaluate_all('x=>x.map(e=>Math.round(e.getBoundingClientRect().width)+"x"+Math.round(e.getBoundingClientRect().height))'))
+        ok(len(medidas) == 1, f'{n}todas las sillas miden igual {medidas}')
+        ok(g.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'{n}no se sale de lado')
+        foto(g, ('pc_' if pc else 'm_') + '50_inicio')
+        if not pc:
+            # registrar desde la lista: la silla queda sola y en verde
+            fila('Marco Díaz').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Registrar visita').click(); g.wait_for_timeout(600); g.get_by_role('button', name='Guardar').click()
+            g.get_by_role('button', name='Continuar').click(); g.wait_for_timeout(700)
+            x = g.locator('.nv-capa').get_by_role('button', name='Regresar')
+            if x.count(): x.first.click(); g.wait_for_timeout(700)
+            ok(silla('Marco Díaz') == 'Atendido', f'registrada: silla verde {silla("Marco Díaz")}'); foto(g, 'm_51_registrada')
+        ok(not g.errores, str(g.errores)); b.close()
+print(f'{bien} bien, {mal} mal')
