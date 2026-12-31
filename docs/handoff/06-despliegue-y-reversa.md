@@ -7,7 +7,11 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: catorce correcciones (31-dic-2026, 00:35 servidor y 00:38 pantalla)
+## Publicado ahora: entrada sin imágenes y gráficas con el dedo (31-dic-2026, 00:59), solo pantalla
+- Regresar: `/home/admin/pos-backups/nuevo_20261231_065920/regresar.sh` (queda la de las 00:38, con las catorce correcciones). No toca datos ni servidor.
+- Para volver a antes de las catorce correcciones: primero esa pantalla, luego los dos pasos de abajo.
+
+## Publicado antes: catorce correcciones (31-dic-2026, 00:35 servidor y 00:38 pantalla)
 - Regresar la pantalla: `/home/admin/pos-backups/nuevo_20261231_063729/regresar.sh` (queda la de las 22:37 del 30-dic).
 - Regresar el servidor (después de la pantalla): `/home/admin/pos-backups/bajas_20261231_063458/regresar.sh`; reinicia `pos-api` y no borra datos. Junto está `datos.json` con la copia de los datos.
 - **Servidor primero:** `equipo.js`, `payroll.js` y `ticket-participants.js`. `equipo.js` agrega sola la columna `pos_barberos.pais`; el servidor anterior la ignora, así que se puede regresar.
