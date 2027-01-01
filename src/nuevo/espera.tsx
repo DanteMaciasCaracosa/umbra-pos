@@ -1,6 +1,7 @@
 // Lista de espera: los días, cómo va cada uno, la hora que se está ofreciendo y la fila por orden de llegada.
 import React, { useState } from 'react'
 import { usePos } from '../context/PosContext'
+import { esAdmin } from '../utils/adminAuth'
 import { getWaitlist } from '../utils/adminApi'
 import { Avatar, Boton, Cabeza, Cargando, Falla, Hoja, Img, Rotulo, Telefono, useAhora, useDatos, useNav } from './base'
 import { Icono } from './iconos'
@@ -8,7 +9,8 @@ import { CADA_GRUPO_MS, POR_GRUPO, abreviado, esperando, horaLibre, larga, minus
 
 const PRIMEROS = 5
 const personas = (n: number) => (n === 1 ? 'persona en espera' : 'personas en espera')
-const nombreDe = (q: EnCola) => q.x.nombre?.trim() || 'Sin nombre'
+// El gerente ve el turno de cada quien, nunca su nombre ni su teléfono.
+const nombreDe = (q: EnCola) => (esAdmin() ? q.x.nombre?.trim() || 'Sin nombre' : q.turno ? `Turno ${q.turno}` : 'Cliente')
 
 /** La hora que se liberó: a quiénes ya se avisó y cuánto falta para avisar a los siguientes. */
 const Ofreciendo: React.FC<{ libre: HoraLibre; esperan: number; ahora: number }> = ({ libre, esperan, ahora }) => {
@@ -32,17 +34,17 @@ const Persona: React.FC<{ q: EnCola; esperan: number; hoy: string; cierra: () =>
   return (
     <Hoja e={nombre} cierra={cierra}>
       <div className="nv-esp-q">
-        <Avatar nombre={x.nombre || ''} l={68} />
+        <Avatar nombre={esAdmin() ? x.nombre || '' : ''} l={68} />
         <h2>{nombre}</h2>
         {q.turno ? <p>Lugar {q.turno} de {esperan}</p> : <Rotulo tono={q.estado === 'agendo' ? 'verde' : 'gris'}>{q.texto}</Rotulo>}
       </div>
-      <Telefono t={x.telefono} />
+      {esAdmin() && <Telefono t={x.telefono} />}
       {pasos.length > 0 && (
         <ol className="nv-pasos">
           {pasos.map((p) => <li key={p.k} className={`nv-paso-${p.tono}`}><i aria-hidden="true" /><p><b>{p.a}</b>{p.b && <span>{p.b}</span>}</p>{p.c && <small>{p.c}</small>}</li>)}
         </ol>
       )}
-      {x.telefono && <div className="nv-pila nv-sep"><Boton onClick={() => abre('chat')}>Abrir chat</Boton><Boton tipo="gris" onClick={() => abre('cliente')}>Ver perfil</Boton></div>}
+      {esAdmin() && x.telefono && <div className="nv-pila nv-sep"><Boton onClick={() => abre('chat')}>Abrir chat</Boton><Boton tipo="gris" onClick={() => abre('cliente')}>Ver perfil</Boton></div>}
     </Hoja>
   )
 }

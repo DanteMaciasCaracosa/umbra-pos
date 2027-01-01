@@ -1,9 +1,10 @@
-// Diseño nuevo del administrador. Usa los mismos datos y permisos que el de siempre; solo cambia la pantalla.
+// Diseño nuevo, para el administrador y el gerente. Cada quien ve y hace lo mismo que antes; solo cambia la pantalla.
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
 import { buscarConversacion, leerEnlaceChat } from '../utils/enlaceChat'
-import { clearAdminPin } from '../utils/adminAuth'
+import { clearAdminPin, esAdmin, getHorarioGerente } from '../utils/adminAuth'
+import { horaDoce } from '../utils/fechas'
 import { precargarBandeja } from '../utils/chatInbox'
 import { useBarra } from './Acceso'
 import { Piden, usePiden } from './atencion'
@@ -12,6 +13,7 @@ import { Cita, Citas, Inicio } from './citas'
 import { Chat, Chats } from './chats'
 import { Caja, Dashboard, Registros } from './dinero'
 import { Barbero, Barberos, Limpieza, Retardos } from './equipo'
+import { RegistrosGerente } from './gerente'
 import { Icono } from './iconos'
 import { Espera } from './espera'
 import { Cliente, Clientes } from './personas'
@@ -25,6 +27,11 @@ const SECCIONES: Record<Seccion, [string, string]> = {
   chats: ['Chats', 'chats'], clientes: ['Clientes', 'clientes'], citas: ['Citas', 'agenda'], espera: ['Lista de espera', 'espera'],
   registros: ['Registros', 'registros'], dashboard: ['Dashboard', 'dashboard'], barberos: ['Barberos', 'barberos'], retardos: ['Retardos', 'retardos'], limpieza: ['Limpieza', 'limpieza'],
 }
+// El gerente no tiene gastos, clientes, dashboard ni el equipo; sí registros a la mano.
+const PESTANAS_GERENTE: typeof PESTANAS = [['inicio', 'Inicio', 'inicio'], ['productos', 'Productos', 'productos'], ['caja', 'Caja', 'caja'], ['registros', 'Registros', 'registros'], ['menu', 'Menú', 'menu']]
+const MENU_GERENTE: Seccion[] = ['chats', 'citas', 'espera', 'retardos', 'limpieza']
+const LADO_GERENTE: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'productos'], ['chats', 'espera'], ['retardos', 'limpieza']]
+const pestanas = () => (esAdmin() ? PESTANAS : PESTANAS_GERENTE)
 const esSeccion = (r: Ruta): r is Extract<Ruta, { s: Seccion }> => r.s in SECCIONES
 // En computadora todo queda a la vista en la columna de la izquierda.
 const LADO: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'productos', 'gastos'], ['chats', 'clientes', 'espera'], ['barberos', 'retardos', 'limpieza', 'dashboard']]
@@ -32,20 +39,20 @@ const LADO: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'regi
 const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
   switch (r.s) {
     case 'cita': return <Cita id={r.id} previa={r.previa} />
-    case 'ticket': return <Ticket fecha={r.fecha} cita={r.cita} ticket={r.ticket} />
+    case 'ticket': return <Ticket fecha={r.fecha} cita={r.cita} ticket={r.ticket} motivo={r.motivo} />
     case 'citas': return <Citas fecha={r.fecha} />
     case 'chats': return <Chats />
-    case 'chat': return <Chat telefono={r.telefono} nombre={r.nombre} />
+    case 'chat': return <Chat telefono={r.telefono} nombre={r.nombre} citaId={r.citaId} />
     case 'espera': return <Espera />
-    case 'registros': return <Registros fecha={r.fecha} />
-    case 'dashboard': return <Dashboard />
-    case 'clientes': return <Clientes />
-    case 'cliente': return <Cliente telefono={r.telefono} nombre={r.nombre} />
-    case 'barberos': return <Barberos />
-    case 'barbero': return <Barbero id={r.id} />
+    case 'registros': return esAdmin() ? <Registros fecha={r.fecha} /> : <RegistrosGerente fecha={r.fecha} />
+    case 'dashboard': return esAdmin() ? <Dashboard /> : null
+    case 'clientes': return esAdmin() ? <Clientes /> : null
+    case 'cliente': return esAdmin() ? <Cliente telefono={r.telefono} nombre={r.nombre} /> : null
+    case 'barberos': return esAdmin() ? <Barberos /> : null
+    case 'barbero': return esAdmin() ? <Barbero id={r.id} /> : null
     case 'retardos': return <Retardos />
     case 'limpieza': return <Limpieza />
-    case 'gasto': return <Gasto fecha={r.fecha} gasto={r.gasto} />
+    case 'gasto': return esAdmin() ? <Gasto fecha={r.fecha} gasto={r.gasto} /> : null
   }
 }
 
@@ -63,7 +70,7 @@ const Menu: React.FC = () => {
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Menú</h1><Logo /></header>
       <main className="nv-con-nav">
-        <div className="nv-fichas">{(Object.keys(SECCIONES) as Seccion[]).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}>{x === 'chats' && n > 0 && <i className="nv-punto" aria-hidden="true" />}<Img n={SECCIONES[x][1]} l={54} /><b>{SECCIONES[x][0]}</b>{x === 'chats' && n > 0 && <small>{pideTexto(n)}</small>}</button>)}</div>
+        <div className="nv-fichas">{(esAdmin() ? Object.keys(SECCIONES) as Seccion[] : MENU_GERENTE).map((x) => <button key={x} type="button" className="nv-ficha nv-ficha-g" onClick={() => ir({ s: x })}>{x === 'chats' && n > 0 && <i className="nv-punto" aria-hidden="true" />}<Img n={SECCIONES[x][1]} l={54} /><b>{SECCIONES[x][0]}</b>{x === 'chats' && n > 0 && <small>{pideTexto(n)}</small>}</button>)}</div>
         <Boton tipo="gris" className="nv-salir" onClick={() => setSale(true)}><Icono n="salir" t={20} />Cerrar sesión</Boton>
       </main>
       {sale && <Salir cierra={() => setSale(false)} />}
@@ -84,10 +91,10 @@ const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void
     <aside className="nv-lado">
       <Logo />
       <nav aria-label="Principal">
-        {LADO.map((grupo) => (
+        {(esAdmin() ? LADO : LADO_GERENTE).map((grupo) => (
           <div key={grupo[0]}>
             {grupo.map((x) => {
-              const de = PESTANAS.find(([p]) => p === x)
+              const de = pestanas().find(([p]) => p === x)
               const [t, i] = de ? [de[1], de[2]] : SECCIONES[x as Seccion]
               return <button key={x} type="button" aria-current={actual === x ? 'page' : undefined} onClick={() => { if (de) aPestana(de[0]); else aSeccion(x as Seccion) }}><Img n={i} l={30} />{t}{x === 'chats' && count > 0 && <i aria-label="Hay chats que piden atención">{count}</i>}</button>
             })}
@@ -101,8 +108,9 @@ const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void
 }
 
 interface Aviso { texto: string; mal?: boolean; accion?: string; hacer?: () => void; id: number }
-export const AppNueva: React.FC = () => {
+export const AppNueva: React.FC<{ avisoCierre?: boolean }> = ({ avisoCierre }) => {
   const { syncError, retrySync } = usePos()
+  const admin = esAdmin()
   const { enabled: hayChat } = useChatAttention()
   const piden = usePiden(hayChat)
   const count = piden.length
@@ -170,10 +178,10 @@ export const AppNueva: React.FC = () => {
     if (!enlace) return
     let vigente = true
     buscarConversacion(enlace)
-      .then((x) => { if (!vigente) return; if (x?.telefono) ir({ s: 'chat', telefono: x.telefono, nombre: x.nombre }); else avisa('Ese chat ya no está entre los recientes', { mal: true }) })
+      .then((x) => { if (!vigente) return; if (admin ? x?.telefono : x?.citaId) ir({ s: 'chat', telefono: x!.telefono || '', nombre: x!.nombre, ...(admin ? {} : { citaId: x!.citaId }) }); else avisa('Ese chat ya no está entre los recientes', { mal: true }) })
       .catch(() => { if (vigente) avisa('No se pudo abrir el chat del correo', { mal: true }) })
     return () => { vigente = false }
-  }, [enlace, ir, avisa])
+  }, [enlace, ir, avisa, admin])
   useBarra('#ffffff')
   // Si la ventana se angosta, la sección abierta pasa a ser una pantalla más, como en el celular.
   useEffect(() => {
@@ -207,7 +215,7 @@ export const AppNueva: React.FC = () => {
   const navCentro = useMemo<Navegacion>(() => ({ ...nav, ir: (r) => { if (esSeccion(r)) { abreSeccion(r); return } setPila([{ r, k: serie.current++ }]); ajusta(1) } }), [nav, abreSeccion, ajusta])
   const Barra = (
     <nav aria-label="Principal" className="nv-nav">
-      {PESTANAS.map(([p, t, i]) => (
+      {pestanas().map(([p, t, i]) => (
         <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}><Img n={i} l={p === 'caja' ? 36 : 32} />{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}</button>
       ))}
     </nav>
@@ -217,7 +225,8 @@ export const AppNueva: React.FC = () => {
       {vista === 'inicio' && <Inicio key={vuelta} />}
       {vista === 'productos' && <Productos cantidad={venta} pon={setVenta} />}
       {vista === 'caja' && <Caja />}
-      {vista === 'gastos' && <Gastos />}
+      {vista === 'gastos' && admin && <Gastos />}
+      {vista === 'registros' && !admin && <RegistrosGerente enBarra />}
       {vista === 'menu' && <Menu />}
     </>
   )
@@ -231,6 +240,7 @@ export const AppNueva: React.FC = () => {
       <Piden.Provider value={piden}>
       <div ref={todo} className={`nv ${pc ? 'nv-pc' : ''}`}>
         {syncError && <div role="alert" className="nv-sinred"><span>{syncError}</span><button type="button" onClick={retrySync}>Reintentar</button></div>}
+        {avisoCierre && !syncError && !admin && <p role="status" className="nv-sinred">Su sesión se cerrará a las {horaDoce(getHorarioGerente()?.cierra || '19:00')}. Guarde los cambios pendientes.</p>}
         {pc ? (
           <div className={`nv-pc-c ${tapa ? 'nv-con-panel' : ''} ${seccion?.r.s === 'chats' ? 'nv-pc-chats' : ''}`}>
             <Lado actual={seccion ? (seccion.r.s as Seccion) : vista} aPestana={aPestana} aSeccion={(x) => abreSeccion({ s: x })} />

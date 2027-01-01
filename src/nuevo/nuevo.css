@@ -265,7 +265,7 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-chat-t em { color: #000; font-weight: 500; }
 .nv-chat-t i { flex: none; width: 9px; height: 9px; border-radius: 9px; background: #15803d; }
 .nv-nuevo small { color: #000; font-weight: 600; } .nv-nuevo time { color: #15803d; font-weight: 600; }
-.nv-cab-chat button:nth-child(2) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; } .nv-cab-chat .nv-texto b { font-size: 17px; white-space: nowrap; }
+.nv-cab-chat > :nth-child(2) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; } .nv-cab-chat .nv-texto b { font-size: 17px; white-space: nowrap; }
 .nv-conv { padding: 10px 14px 16px; background: #f3f3f3; }
 .nv-conv section { display: flex; flex-direction: column; }
 .nv-fecha { align-self: center; }
@@ -314,3 +314,8 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 @keyframes nv-gira { to { transform: rotate(360deg); } }
 @keyframes nv-late { 50% { opacity: .45; } }
 .nv-linea + .nv-linea { border-top: 1px solid var(--lin); }
+/* Gerente */
+.nv-nota-g { margin: 0 4px 12px; font-size: 15px; line-height: 21px; color: var(--gri); }
+.nv-estado-d { display: flex; align-items: center; gap: 10px; margin: -4px 4px 10px; font-size: 15px; line-height: 21px; color: var(--gri); }
+.nv-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.nv-cierre-b { margin: 10px 0 12px; }

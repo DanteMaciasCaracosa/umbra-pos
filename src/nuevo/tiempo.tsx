@@ -10,7 +10,7 @@ export const Dia: React.FC<{ k: string; l?: number; negro?: boolean }> = ({ k, l
 )
 
 /** Tira de días para elegir uno; el calendario queda a un toque para los que no caben. */
-export const Dias: React.FC<{ dia: string; hoy: string; elige: (k: string) => void; hasta?: string; atras?: number }> = ({ dia, hoy, elige, hasta = hoy, atras = 20 }) => {
+export const Dias: React.FC<{ dia: string; hoy: string; elige: (k: string) => void; hasta?: string; atras?: number; /** Primer día que se puede elegir. */ desde?: string }> = ({ dia, hoy, elige, hasta = hoy, atras = 20, desde }) => {
   const [abierto, setAbierto] = useState(false)
   const [mes, setMes] = useState(dia.slice(0, 7))
   const tira = useRef<HTMLDivElement>(null)
@@ -45,7 +45,7 @@ export const Dias: React.FC<{ dia: string; hoy: string; elige: (k: string) => vo
       <Redondo i="calendario" e="Elegir el día en el calendario" onClick={() => { setMes(dia.slice(0, 7)); setAbierto(true) }} />
       {abierto && (
         <Hoja titulo="Seleccione el día" cierra={() => setAbierto(false)}>
-          <Mes mes={mes} cambiaMes={setMes} hoy={hoy} a={dia} hasta={hasta} elige={(k) => { elige(k); setAbierto(false) }} />
+          <Mes mes={mes} cambiaMes={setMes} hoy={hoy} a={dia} desde={desde} hasta={hasta} elige={(k) => { elige(k); setAbierto(false) }} />
         </Hoja>
       )}
     </div>

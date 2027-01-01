@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import type { Barbero as DatosDeBarbero, BarberId, RetardoBarbero } from '../types'
 import { usePos } from '../context/PosContext'
+import { esAdmin } from '../utils/adminAuth'
+import { canViewRecordDate } from '../utils/historyAccess'
 import {
   agregarBarbero, corregirRetardo, darDeAltaBarbero, darDeBajaBarbero, deshacerRetardo, editarBarbero, previsualizarRetardo, registrarRetardo, type RetardoPreview,
 } from '../utils/adminApi'
@@ -80,26 +82,28 @@ const Retardo: React.FC<{ previo?: RetardoBarbero; cierra: () => void }> = ({ pr
 
 /** Los retardos de todos, del más nuevo al más viejo, con lo descontado cada mes. */
 export const Retardos: React.FC = () => {
-  const { retardos, refrescarCaja } = usePos()
+  const { retardos, refrescarCaja, currentDate } = usePos()
+  // El gerente ve hoy y los siete días anteriores.
+  const admin = esAdmin()
   const { avisa } = useNav()
   const [elegido, setElegido] = useState<RetardoBarbero | null>(null)
   const [modo, setModo] = useState<'' | 'nuevo' | 'editar' | 'anular'>('')
   const meses = useMemo(() => {
     const l: Array<{ mes: string; total: number; lista: RetardoBarbero[] }> = []
-    for (const x of [...(retardos || [])].sort((p, q) => q.attendanceDate.localeCompare(p.attendanceDate) || q.id - p.id)) {
+    for (const x of (retardos || []).filter((y) => canViewRecordDate(y.attendanceDate, admin, currentDate)).sort((p, q) => q.attendanceDate.localeCompare(p.attendanceDate) || q.id - p.id)) {
       if (l[l.length - 1]?.mes !== x.attendanceDate.slice(0, 7)) l.push({ mes: x.attendanceDate.slice(0, 7), total: 0, lista: [] })
       l[l.length - 1].lista.push(x)
       if (!x.voidedAt) l[l.length - 1].total += x.deductionAmount
     }
     return l
-  }, [retardos])
+  }, [retardos, admin, currentDate])
   const cierra = () => { setElegido(null); setModo('') }
   const quien = elegido ? nombreBarbero(elegido.barberId) : ''
   return (
     <div className="nv-pan">
       <Cabeza titulo="Retardos" />
       <main className="nv-aire nv-retardos">
-        {!meses.length ? <Vacio titulo={retardos ? 'Sin retardos' : 'No se pudieron cargar los retardos'}>{retardos ? 'Los retardos que registre aparecerán aquí.' : 'Revise su conexión e intente de nuevo.'}</Vacio> : meses.map((m) => (
+        {!meses.length ? <Vacio titulo={retardos ? 'Sin retardos' : 'No se pudieron cargar los retardos'}>{retardos ? admin ? 'Los retardos que registre aparecerán aquí.' : 'Se muestran hoy y los 7 días anteriores.' : 'Revise su conexión e intente de nuevo.'}</Vacio> : meses.map((m) => (
           <section key={m.mes}>
             <h2 className="nv-h3">{mesLargo(m.mes)}<small>{pesos(m.total)} descontados</small></h2>
             <div className="nv-tarjeta">

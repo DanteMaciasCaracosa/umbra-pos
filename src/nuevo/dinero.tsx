@@ -3,6 +3,9 @@ import type { Expense } from '../types'
 import { usePos } from '../context/PosContext'
 import { calculateTicketTotal, type BarberGanancia } from '../utils/calculations'
 import { barbero, nombreBarbero } from '../utils/equipo'
+import { esAdmin } from '../utils/adminAuth'
+import { MANAGER_HISTORY_DAYS_BACK, canViewRecordDate, getManagerHistoryStartDate } from '../utils/historyAccess'
+import { CierreDelDia, EstadisticasServicios } from './gerente'
 import { Busto, Cabeza, Cargando, Falla, Fila, Img, Logo, Par, Pliegue, Redondo, Texto, Vacio, useNav } from './base'
 import { useRango } from './calendario'
 import { Anillo, Grafica } from './grafica'
@@ -18,7 +21,9 @@ export const Caja: React.FC = () => {
   const { records, retardos, currentDate: hoy } = usePos()
   const { ir } = useNav()
   const [elegido, setElegido] = useState('')
-  const dia = elegido || hoy
+  // El gerente ve el reparto de hoy y de los siete días anteriores, y es quien cuenta la caja.
+  const admin = esAdmin()
+  const dia = elegido && canViewRecordDate(elegido, admin, hoy) ? elegido : hoy
   const { resumen: s } = useMemo(() => registrosDe(records, retardos || [], dia, dia), [records, retardos, dia])
   const barberos = enOrden(Object.values(s.barbers), (x) => x.barber)
   const tonos: Record<string, string> = {}
@@ -28,7 +33,7 @@ export const Caja: React.FC = () => {
   return (
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Caja</h1></header>
-      <Dias dia={dia} hoy={hoy} elige={setElegido} />
+      <Dias dia={dia} hoy={hoy} elige={setElegido} {...(admin ? {} : { atras: MANAGER_HISTORY_DAYS_BACK, desde: getManagerHistoryStartDate(hoy) })} />
       <main className="nv-con-nav nv-reparto">
         {/* Sin los retardos el pago saldría de más: mejor esperar a tenerlos. */}
         {!retardos ? <Cargando filas={4} /> : barberos.length ? (
@@ -45,7 +50,7 @@ export const Caja: React.FC = () => {
                 return (
                   <article key={x.barber}>
                     <span className={`nv-foto ${gerente ? 'nv-gerente' : ''}`} style={{ '--tono': tonos[x.barber] } as React.CSSProperties}><Busto gerente={gerente} l={62} /></span>
-                    <Texto a={<>{nombreBarbero(x.barber)}{gerente && <em>Gerente</em>}</>} b={<>Generó {pesos(x.grossEarnings)}<br /><span className={x.lateDeductions ? 'nv-m-mal' : ''}>{x.lateDeductions ? `Retardo ${pesos(x.lateDeductions)}` : 'Sin retardo'}</span></>} />
+                    <Texto a={<>{nombreBarbero(x.barber)}{gerente && <em>Gerente</em>}</>} b={<>{admin && <>Generó {pesos(x.grossEarnings)}<br /></>}<span className={x.lateDeductions ? 'nv-m-mal' : ''}>{x.lateDeductions ? `Retardo ${pesos(x.lateDeductions)}` : 'Sin retardo'}</span></>} />
                     <p><b className={x.netEarnings < 0 ? 'nv-m-mal' : ''}>{pesos(x.netEarnings)}</b><small>Se le entrega</small></p>
                   </article>
                 )
@@ -59,6 +64,10 @@ export const Caja: React.FC = () => {
             <div className="nv-tarjeta nv-registros"><Fila onClick={() => ir({ s: 'registros', fecha: dia })}><Texto a="Registros del día" b="Visitas y ventas, para editar o eliminar" /><b>{s.ticketCount}</b></Fila></div>
           </>
         ) : <Vacio titulo="Sin movimientos">Ese día no hubo visitas ni ventas.</Vacio>}
+        {!admin && <>
+          {dia === hoy && <CierreDelDia fecha={dia} />}
+          <EstadisticasServicios />
+        </>}
       </main>
     </div>
   )

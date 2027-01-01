@@ -1,26 +1,18 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { PosProvider, usePos } from './context/PosContext'
 import { PinAuth } from './components/Auth/PinAuth'
-import { BottomTabs, Tab } from './components/Navigation/BottomTabs'
-import { CajaHoy } from './components/views/CajaHoy'
-import { Dashboard } from './components/views/Dashboard'
-import { Citas } from './components/views/Citas'
-import { Barberos } from './components/views/Barberos'
-import { Registros } from './components/views/Registros'
-import { ChatAttentionProvider, useChatAttention } from './context/ChatAttentionContext'
-import { clearAdminPin, getHorarioGerente, getRol, esAdmin } from './utils/adminAuth'
+import { ChatAttentionProvider } from './context/ChatAttentionContext'
+import { clearAdminPin, getHorarioGerente, getRol } from './utils/adminAuth'
 import { tiempoRestanteGerente } from './utils/gerente'
-import { leerEnlaceChat } from './utils/enlaceChat'
 import type { EstadoFueraDeHorario } from './utils/gerente'
-import { horaDoce } from './utils/fechas'
 import { LimiteNuevo } from './nuevo/LimiteNuevo'
 import { Preparando } from './nuevo/Acceso'
 
-// Solo lo descarga el administrador: el gerente sigue con las pantallas de siempre.
+// Las mismas pantallas para los dos roles; dentro, cada quien ve y hace solo lo suyo.
 const AppNueva = lazy(() => import('./nuevo/AppNueva'))
 
 const AppContent: React.FC = () => {
-  const { isAuthenticated, isStateReady, setIsAuthenticated, navHidden, syncError, retrySync } = usePos()
+  const { isAuthenticated, isStateReady, setIsAuthenticated } = usePos()
   const [horarioBloqueado, setHorarioBloqueado] = useState<EstadoFueraDeHorario | null>(null)
   const [avisoCierre, setAvisoCierre] = useState(false)
 
@@ -100,93 +92,12 @@ const AppContent: React.FC = () => {
   // El punto rojo del chat se consulta solo con sesión iniciada.
   return (
     <ChatAttentionProvider>
-      <Pantallas
-        navHidden={navHidden}
-        syncError={syncError}
-        retrySync={retrySync}
-        avisoCierre={avisoCierre}
-      />
+      <LimiteNuevo>
+        <Suspense fallback={<Preparando />}>
+          <AppNueva avisoCierre={avisoCierre} />
+        </Suspense>
+      </LimiteNuevo>
     </ChatAttentionProvider>
-  )
-}
-
-interface LayoutProps {
-  navHidden: boolean
-  syncError: string | null
-  retrySync: () => void
-  avisoCierre: boolean
-}
-
-const Pantallas: React.FC<LayoutProps> = (props) => (esAdmin() ? (
-  <LimiteNuevo>
-    <Suspense fallback={<Preparando />}>
-      <AppNueva />
-    </Suspense>
-  </LimiteNuevo>
-) : <AuthenticatedLayout {...props} />)
-
-const AuthenticatedLayout: React.FC<LayoutProps> = ({
-  navHidden,
-  syncError,
-  retrySync,
-  avisoCierre,
-}) => {
-  const horarioGerente = getHorarioGerente()
-  const { enabled: chatEnabled, count: chatAttentionCount } = useChatAttention()
-  // Si llegó por el botón del correo «pide un asesor», entra directo a la conversación de ese cliente.
-  const [chatDelCorreo, setChatDelCorreo] = useState(() => (chatEnabled ? leerEnlaceChat(window.location.search) : null))
-  const [activeTab, setActiveTab] = useState<Tab>(chatDelCorreo ? 'citas' : 'caja')
-
-  useEffect(() => {
-    // Ya se leyó: se quita de la dirección para que al recargar no vuelva a abrir el mismo chat.
-    if (new URLSearchParams(window.location.search).has('chat')) {
-      window.history.replaceState(null, '', window.location.pathname)
-    }
-  }, [])
-
-  const terminarEnlace = useCallback(() => setChatDelCorreo(null), [])
-
-  return (
-    <div className="flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)]">
-      <header className="z-20 flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-zinc-950 px-4">
-        <img
-          src="/logos/Logo-transparente-en-letras-blancas.png"
-          alt="UMBRA Barbería"
-          className="h-5 w-auto max-w-28 object-contain"
-        />
-        <span className="text-[9px] font-bold uppercase tracking-[0.24em] text-zinc-400">Punto de venta</span>
-      </header>
-      {/* Main Content */}
-      <main className="min-h-0 flex-1 overflow-y-auto bg-white">
-        {syncError && (
-          <div role="alert" className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900">
-            <span>{syncError}</span>
-            <button type="button" onClick={retrySync} className="shrink-0 rounded-lg bg-amber-900 px-3 py-2 text-white">
-              Reintentar
-            </button>
-          </div>
-        )}
-        {avisoCierre && !syncError && !esAdmin() && (
-          <p role="status" className="sticky top-0 z-30 border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">
-            Tu sesión se cerrará a las {horaDoce(horarioGerente?.cierra || '19:00')} Guarda los cambios pendientes.
-          </p>
-        )}
-        {activeTab === 'caja' && <CajaHoy />}
-        {activeTab === 'dashboard' && <Dashboard />}
-        {activeTab === 'registros' && <Registros />}
-        {activeTab === 'citas' && <Citas chatDelCorreo={chatDelCorreo} onChatDelCorreo={terminarEnlace} />}
-        {activeTab === 'barberos' && <Barberos />}
-      </main>
-
-      {/* Bottom Navigation - se oculta cuando hay un modal abierto */}
-      {!navHidden && (
-        <BottomTabs
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          attentionTabs={{ citas: chatAttentionCount > 0 }}
-        />
-      )}
-    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 import React from 'react'
 
-// Si una pantalla falla, el administrador nunca se queda en blanco: vuelve a cargar y regresa al inicio.
+// Si una pantalla falla, nadie se queda en blanco: vuelve a cargar y regresa al inicio.
 export class LimiteNuevo extends React.Component<{ children: React.ReactNode }, { mal: boolean }> {
   state = { mal: false }
 
@@ -9,7 +9,7 @@ export class LimiteNuevo extends React.Component<{ children: React.ReactNode }, 
   }
 
   componentDidCatch(error: unknown) {
-    console.error('Pantalla del administrador:', error)
+    console.error('Pantalla del POS:', error)
   }
 
   render() {

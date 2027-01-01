@@ -10,12 +10,12 @@ import { avanceFases, digitos, enlaceTel, estadoCita, iniciales, telefonoCorto, 
 import { usePos } from '../context/PosContext'
 
 // ---------- navegación ----------
-export type Pestana = 'inicio' | 'productos' | 'caja' | 'gastos' | 'menu'
+export type Pestana = 'inicio' | 'productos' | 'caja' | 'gastos' | 'registros' | 'menu'
 export type Ruta =
   | { s: 'cita'; id: number; previa?: CitaAdmin }
-  | { s: 'ticket'; fecha: string; cita?: CitaAdmin; ticket?: Ticket }
+  | { s: 'ticket'; fecha: string; cita?: CitaAdmin; ticket?: Ticket; motivo?: string }
   | { s: 'citas'; fecha?: string }
-  | { s: 'chats' } | { s: 'chat'; telefono: string; nombre: string }
+  | { s: 'chats' } | { s: 'chat'; telefono: string; nombre: string; /** El gerente abre el chat por la cita: nunca recibe el teléfono. */ citaId?: number }
   | { s: 'espera' }
   | { s: 'registros'; fecha?: string } | { s: 'dashboard' }
   | { s: 'clientes' } | { s: 'cliente'; telefono: string; nombre: string }

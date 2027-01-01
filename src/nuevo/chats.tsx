@@ -3,9 +3,9 @@ import type { ChatInboxItem, ChatMessage, ChatView } from '../types'
 import { ChatMessageAttachment } from '../components/views/ChatMessageAttachment'
 import { useChatAttention } from '../context/ChatAttentionContext'
 import {
-  abrirEventosChat, deshacerChatInboxAtendido, enviarArchivoChat, enviarMensajeChat, getChat, getChatInbox, marcarChatInboxAtendido, type ChatReference,
+  abrirEventosChat, deshacerChatInboxAtendido, enviarArchivoChat, enviarChatPorCita, enviarMensajeChat, getChat, getChatInbox, getChatPorCita, marcarChatInboxAtendido, type ChatReference,
 } from '../utils/adminApi'
-import { tienePermiso } from '../utils/adminAuth'
+import { esAdmin, tienePermiso } from '../utils/adminAuth'
 import { chatDayLabel, formatChatTime, groupChatByDay, mergeChatMessages, parseWhatsappFormatting, relativeChatTime, windowUntilLabel } from '../utils/chat'
 import { agregarPagina, bandejaInicial, coincideConFiltro, guardarBandeja, recordarApertura, refrescarBandeja, type BandejaChat } from '../utils/chatInbox'
 import { CHAT_UPLOAD_ACCEPT, chooseVoiceRecordingMimeType, validateChatUploadFile, voiceRecordingExtension } from '../utils/chatMedia'
@@ -22,6 +22,8 @@ const QUIEN: Record<string, string> = { bot: 'Asistente: ', equipo: 'Equipo: ' }
 
 export const Chats: React.FC = () => {
   const { ir } = useNav()
+  // El gerente solo ve los chats de citas de hoy dentro de su horario, sin teléfonos, y busca por nombre.
+  const admin = esAdmin()
   const activa = React.useContext(Activa)
   const { refresh, refreshAppointments } = useChatAttention()
   const ahora = useAhora(30_000)
@@ -46,7 +48,7 @@ export const Chats: React.FC = () => {
       if (d.actualizando) s.otra = true
       if (q === r.current.busca) {
         if (q) setHallados({ items: d.items, page: d.page, hasMore: d.hasMore })
-        else { setBandeja((previa) => refrescarBandeja(previa, d)); if (fresco && !d.actualizando) olvidaAtendidos() }
+        else { setBandeja((previa) => refrescarBandeja(esAdmin() ? previa : null, d)); if (fresco && !d.actualizando) olvidaAtendidos() }
         setError('')
       }
     } catch (causa) { if (q === r.current.busca) setError(mensajeDe(causa, 'No se pudieron cargar los chats.')) } finally {
@@ -148,11 +150,11 @@ export const Chats: React.FC = () => {
     return () => o.disconnect()
   }, [auto, cargaMas, mas])
   const abre = (x: ChatInboxItem) => {
-    if (!x.telefono) return
+    if (admin ? !x.telefono : !x.citaId) return
     recordarApertura(x.conversationId, 0)
     const leido = (b: BandejaChat | null) => b && { ...b, items: b.items.map((y) => (y.conversationId === x.conversationId ? { ...y, unread: false } : y)) }
     setBandeja(leido); setHallados(leido)
-    ir({ s: 'chat', telefono: x.telefono, nombre: x.nombre })
+    ir({ s: 'chat', telefono: x.telefono || '', nombre: x.nombre, ...(admin ? {} : { citaId: x.citaId }) })
   }
   const renglon = (x: ChatInboxItem) => {
     const atiende = x.attention.needsAttention
@@ -170,7 +172,7 @@ export const Chats: React.FC = () => {
     <div className="nv-pan">
       <Cabeza titulo="Chats" />
       <div className="nv-busca">
-        <Buscador valor={texto} cambia={setTexto} pista="Nombre o teléfono" />
+        <Buscador valor={texto} cambia={setTexto} pista={admin ? 'Nombre o teléfono' : 'Nombre registrado'} />
         <div className="nv-chips nv-chips-0">{FILTROS.map(([id, t]) => <Chip key={id} on={filtro === id} onClick={() => setFiltro(id)}>{t}{cuenta[id] > 0 && <span className="nv-num">{cuenta[id]}</span>}</Chip>)}</div>
       </div>
       <main className="nv-chats">
@@ -178,7 +180,7 @@ export const Chats: React.FC = () => {
         {arriba.length > 0 && filtro === 'todas' && <h2 className="nv-chats-h">Piden atención</h2>}
         {arriba.map(renglon)}
         {arriba.length > 0 && items.length > 0 && <h2 className="nv-chats-h">Recientes</h2>}
-        {!visible ? !error && <Cargando /> : items.length || arriba.length ? items.map(renglon) : <Vacio titulo={busca ? 'Sin resultados' : filtro === 'sin-leer' ? 'Todo leído' : filtro === 'por-atender' ? 'Nadie pide atención' : 'Sin chats'}>{busca ? 'Revise el nombre o el teléfono.' : 'Los mensajes nuevos aparecerán aquí.'}</Vacio>}
+        {!visible ? !error && <Cargando /> : items.length || arriba.length ? items.map(renglon) : <Vacio titulo={busca ? 'Sin resultados' : filtro === 'sin-leer' ? 'Todo leído' : filtro === 'por-atender' ? 'Nadie pide atención' : 'Sin chats'}>{busca ? (admin ? 'Revise el nombre o el teléfono.' : 'Revise el nombre.') : admin ? 'Los mensajes nuevos aparecerán aquí.' : 'Solo aparecen citas activas de hoy dentro de una hora de su horario.'}</Vacio>}
         <div ref={fondo} />
         {visible?.hasMore && !auto && <button type="button" className="nv-boton nv-texto-b" disabled={cargaMas} onClick={() => { void mas() }}>{cargaMas ? 'Cargando' : 'Ver más chats'}</button>}
       </main>
@@ -218,12 +220,15 @@ const Globo: React.FC<{ m: ChatMessage; primero: boolean; ultimo: boolean; refer
 })
 Globo.displayName = 'Globo'
 
-export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono, nombre }) => {
+export const Chat: React.FC<{ telefono: string; nombre: string; citaId?: number }> = ({ telefono, nombre, citaId }) => {
   const { ir, avisa } = useNav()
   const activa = React.useContext(Activa)
   const { refresh, refreshAppointments } = useChatAttention()
   const ahora = useAhora(20_000)
-  const referencia = useMemo<ChatReference>(() => ({ telefono }), [telefono])
+  const referencia = useMemo<ChatReference>(() => (citaId ? { citaId } : { telefono }), [citaId, telefono])
+  // El gerente abre el chat por la cita y solo dentro de su horario: al terminar, los mensajes se quitan de la pantalla.
+  const [fuera, setFuera] = useState('')
+  const desfase = useRef(0)
   const [vista, setVista] = useState<ChatView | null>(null)
   const [mensajes, setMensajes] = useState<ChatMessage[]>([])
   const [hayMas, setHayMas] = useState(false)
@@ -249,18 +254,35 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
   const atender = useAccion()
   const puede = tienePermiso('chat:responder')
 
+  const cierra = useCallback((porque: string) => { setFuera(porque); setVista(null); setMensajes([]); setHayMas(false); setBorrador(''); setArchivo(null); setAyuda(false) }, [])
+  const pideMensajes = useCallback((antes?: number) => (citaId ? getChatPorCita(citaId, antes) : getChat(telefono, antes)), [citaId, telefono])
   const carga = useCallback(async () => {
     if (pidiendo.current) return
     pidiendo.current = true
     try {
-      const d = await getChat(telefono)
+      const d: ChatView & { servidorAhora?: string } = await pideMensajes()
       if (!vivo.current) return
+      const alla = Date.parse(d.servidorAhora || '')
+      if (Number.isFinite(alla)) desfase.current = alla - Date.now()
+      setFuera('')
       setVista(d)
       setMensajes((m) => mergeChatMessages(m, d.messages))
       if (!antiguos.current) setHayMas(d.hasMore)
       setError('')
-    } catch (causa) { if (vivo.current) setError(mensajeDe(causa, 'No se pudo cargar el chat.')) } finally { pidiendo.current = false }
-  }, [telefono])
+    } catch (causa) {
+      if (!vivo.current) return
+      if ((causa as { errorCode?: string }).errorCode === 'fuera_de_ventana') { setError(''); cierra(mensajeDe(causa, 'El chat de esta cita ya no está disponible.')) }
+      else setError(mensajeDe(causa, 'No se pudo cargar el chat.'))
+    } finally { pidiendo.current = false }
+  }, [pideMensajes, cierra])
+  const hastaCuando = vista?.ventana?.hasta
+  useEffect(() => {
+    if (!citaId || !hastaCuando) return
+    const falta = Date.parse(hastaCuando) - (Date.now() + desfase.current)
+    if (!Number.isFinite(falta)) return
+    const t = window.setTimeout(() => { cierra(`Terminó la ventana de atención de esta cita. El acceso cerró a las ${hora(hastaCuando)}.`) }, Math.max(0, falta) + 1)
+    return () => window.clearTimeout(t)
+  }, [citaId, hastaCuando, cierra])
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; if (grabadora.current?.state === 'recording') grabadora.current.stop() } }, [])
   useEffect(() => {
     if (!activa) return
@@ -308,7 +330,7 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
   }
   const alFinal = () => { const e = caja.current; pegado.current = true; setBajar(false); e?.scrollTo({ top: e.scrollHeight, behavior: 'smooth' }) }
   const verAntes = () => viejos.haz(async () => {
-    const d = await getChat(telefono, mensajes[0]?.id)
+    const d = await pideMensajes(mensajes[0]?.id)
     antiguos.current = true
     const e = caja.current
     conserva.current = e ? e.scrollHeight - e.scrollTop : null
@@ -326,7 +348,7 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
     const t = borrador.trim()
     if (!t && !archivo) return
     try {
-      const x = archivo ? await enviarArchivoChat(referencia, archivo, t) : await enviarMensajeChat(telefono, t)
+      const x = archivo ? await enviarArchivoChat(referencia, archivo, t) : citaId ? await enviarChatPorCita(citaId, t) : await enviarMensajeChat(telefono, t)
       if (!vivo.current) return
       setBorrador('')
       setArchivo(null)
@@ -368,24 +390,28 @@ export const Chat: React.FC<{ telefono: string; nombre: string }> = ({ telefono,
   const cerrada = vista?.window && !vista.window.open
   const atendido = () => atender.haz(async () => {
     if (!conversacion) return
-    await marcarChatInboxAtendido({ conversationId: conversacion })
+    const cual = { conversationId: conversacion, citaId }
+    await marcarChatInboxAtendido(cual)
     recuerdaAtendido(conversacion, true)
     void carga(); refresh(); refreshAppointments(); refresca('chats'); refresca('atencion')
-    avisa('Marcado como atendido', { accion: 'Deshacer', hacer: () => { void deshacerChatInboxAtendido({ conversationId: conversacion }).then(() => { recuerdaAtendido(conversacion, false); void carga(); refresh(); refresca('chats'); refresca('atencion') }).catch(() => avisa('No se pudo deshacer', { mal: true })) } })
+    avisa('Marcado como atendido', { accion: 'Deshacer', hacer: () => { void deshacerChatInboxAtendido(cual).then(() => { recuerdaAtendido(conversacion, false); void carga(); refresh(); refresca('chats'); refresca('atencion') }).catch(() => avisa('No se pudo deshacer', { mal: true })) } })
   }, 'No se pudo marcar como atendido.')
   const cabe = Boolean(borrador.trim() || archivo)
   return (
     <div className="nv-pan">
       <header className="nv-cabeza nv-cab-chat">
         <Regresa />
-        <button type="button" aria-label={`Ver perfil de ${quien}`} onClick={() => ir({ s: 'cliente', telefono, nombre: quien })}><Avatar nombre={quien} l={42} /><span className="nv-texto"><b>{quien}</b><small>{telefonoCorto(telefono)}</small></span></button>
-        <a className="nv-redondo" href={enlaceTel(telefono)} aria-label={`Llamar a ${quien}`}><Icono n="telefono" /></a>
+        {citaId ? <div><Avatar nombre={quien} l={42} /><span className="nv-texto"><b>{quien}</b>{hastaCuando && <small>Abierto hasta las {hora(hastaCuando)}</small>}</span></div> : <>
+          <button type="button" aria-label={`Ver perfil de ${quien}`} onClick={() => ir({ s: 'cliente', telefono, nombre: quien })}><Avatar nombre={quien} l={42} /><span className="nv-texto"><b>{quien}</b><small>{telefonoCorto(telefono)}</small></span></button>
+          <a className="nv-redondo" href={enlaceTel(telefono)} aria-label={`Llamar a ${quien}`}><Icono n="telefono" /></a>
+        </>}
       </header>
       {atencion && (
         <div className="nv-atencion nv-atencion-c"><Icono n="asesor" color="#8f6a1f" /><span>{atencion.label}</span><button type="button" disabled={atender.ocupado} onClick={() => { void atendido() }}>Atendido</button></div>
       )}
       <main ref={caja} onScroll={alMover} className="nv-conv">
-        {!vista && !error && <Cargando filas={3} />}
+        {!vista && !error && !fuera && <Cargando filas={3} />}
+        {fuera && <Vacio titulo="Chat cerrado">{fuera}</Vacio>}
         {error && <Falla>{error}</Falla>}
         {vista && !vista.conversation && <Vacio titulo="Sin conversación">Este cliente todavía no escribe al WhatsApp de UMBRA.</Vacio>}
         {hayMas && <button type="button" className="nv-antes" disabled={viejos.ocupado} onClick={() => { void verAntes() }}>{viejos.ocupado ? 'Cargando' : 'Ver mensajes anteriores'}</button>}
