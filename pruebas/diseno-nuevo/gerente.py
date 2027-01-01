@@ -118,7 +118,7 @@ with sync_playwright() as p:
     pest(g, 'Caja'); g.wait_for_timeout(900); foto(g, 'g-caja')
     t = texto(g)
     v('caja: reparto', 'Total a repartir' in t and 'UMBRA' in t and 'Generó' not in t)
-    v('caja: cerrar día y estadísticas', boton(g, 'Cerrar Día').count() == 1 and 'Estadísticas de servicios' in t)
+    v('caja: cerrar día, sin estadísticas de servicios', boton(g, 'Cerrar Día').count() == 1 and 'Estadísticas de servicios' not in t)
     v('caja: 8 días', g.locator('.nv-base .nv-dias button[aria-pressed]').count() == 8)
     sin_tel(g, 'caja')
 

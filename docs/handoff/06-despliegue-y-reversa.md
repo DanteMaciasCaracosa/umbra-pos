@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: la limpieza se acomoda solo si se pide (31-dic-2026, 20:12), pantalla y servidor
+## Publicado ahora: Caja sin estadísticas de servicios (31-dic-2026, 20:27)
+
+Solo pantalla (`index-TVqZYnwF.js`); el servidor no cambia. Pedido por Dante: en Caja se quita «Estadísticas de servicios» (la veía el gerente).
+
+Regresar: `/home/admin/pos-backups/nuevo_20270101_022734/regresar.sh` (vuelve a la pantalla de las 20:12).
+
+## Publicado antes: la limpieza se acomoda solo si se pide (31-dic-2026, 20:12), pantalla y servidor
 
 Pantalla `index-DGz_op2J.js`; servidor `caja.js` y `auth.js` (ruta `POST /api/admin/caja/limpieza`, administrador y gerente). Al dejar a alguien fuera por el resto del día, la limpieza ya no se reparte sola: en Limpieza aparece «Acomodar sin …» (y «Dejar como estaba»), y en la hoja de barberos del ticket una palanca apagada. Se guarda en el día como `limpiezaAcomodada`.
 

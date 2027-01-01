@@ -5,7 +5,7 @@ import { calculateTicketTotal, type BarberGanancia } from '../utils/calculations
 import { barbero, nombreBarbero } from '../utils/equipo'
 import { esAdmin } from '../utils/adminAuth'
 import { MANAGER_HISTORY_DAYS_BACK, canViewRecordDate, getManagerHistoryStartDate } from '../utils/historyAccess'
-import { CierreDelDia, EstadisticasServicios } from './gerente'
+import { CierreDelDia } from './gerente'
 import { Busto, Cabeza, Cargando, Falla, Fila, Img, Logo, Par, Pliegue, Redondo, Texto, Vacio, useNav } from './base'
 import { useRango } from './calendario'
 import { Anillo, Grafica } from './grafica'
@@ -64,10 +64,7 @@ export const Caja: React.FC = () => {
             <div className="nv-tarjeta nv-registros"><Fila onClick={() => ir({ s: 'registros', fecha: dia })}><Texto a="Registros del día" b="Visitas y ventas, para editar o eliminar" /><b>{s.ticketCount}</b></Fila></div>
           </>
         ) : <Vacio titulo="Sin movimientos">Ese día no hubo visitas ni ventas.</Vacio>}
-        {!admin && <>
-          {dia === hoy && <CierreDelDia fecha={dia} />}
-          <EstadisticasServicios />
-        </>}
+        {!admin && dia === hoy && <CierreDelDia fecha={dia} />}
       </main>
     </div>
   )

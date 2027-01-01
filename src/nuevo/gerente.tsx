@@ -8,7 +8,7 @@ import { nombreBarbero } from '../utils/equipo'
 import { createRecordId, montoATexto, montoTecleado } from '../utils/formatting'
 import { MANAGER_HISTORY_DAYS_BACK, canViewRecordDate, getManagerHistoryStartDate } from '../utils/historyAccess'
 import { calculateProductCost, calculateProductGrossMargin, createFixedProductLine, getProductQuantity, isProductOnlyTicket } from '../utils/productCatalog'
-import { Boton, Cabeza, Cargando, Falla, Fila, Hoja, Img, Par, Pliegue, Pregunta, Rotulo, Texto, Vacio, mensajeDe, useAccion, useNav } from './base'
+import { Boton, Cabeza, Cargando, Falla, Fila, Hoja, Par, Pregunta, Rotulo, Texto, Vacio, mensajeDe, useAccion, useNav } from './base'
 import { Dias } from './tiempo'
 import { PLURAL, SERVICIOS, completa, enLista, enOrden, hora, larga, pesos, precioServicio, queSeHizo, registrosDe } from './reglas'
 import { Cantidad } from './venta'
@@ -51,26 +51,6 @@ export const CierreDelDia: React.FC<{ fecha: string; conReabrir?: boolean }> = (
           hacer={async () => { await reopenDay(fecha); avisa('Día reabierto') }} />
       )}
     </section>
-  )
-}
-
-/** Cuántos servicios se han hecho desde el principio. */
-export const EstadisticasServicios: React.FC = () => {
-  const { records } = usePos()
-  const cuenta = useMemo(() => {
-    const c: Record<string, number> = {}
-    for (const d of Object.values(records)) for (const t of d.tickets || []) for (const x of t.items || []) c[x.serviceId] = (c[x.serviceId] || 0) + Number(x.quantity || 0)
-    return c
-  }, [records])
-  const total = Object.values(cuenta).reduce((n, x) => n + x, 0)
-  return (
-    <div className="nv-pliegues nv-sep">
-      <Pliegue n="s_corte" titulo="Estadísticas de servicios" valor={total.toLocaleString('en-US')}>
-        <div className="nv-cuentas">
-          {SERVICIOS.map((x) => <div key={x} className={cuenta[x] ? '' : 'nv-cero'}><Img n={`s_${x}`} l={54} /><b>{(cuenta[x] || 0).toLocaleString('en-US')}</b><span>{PLURAL[x][cuenta[x] === 1 ? 0 : 1]}</span></div>)}
-        </div>
-      </Pliegue>
-    </div>
   )
 }
 
