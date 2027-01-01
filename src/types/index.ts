@@ -60,6 +60,8 @@ export interface DailyRecord {
   tickets: Ticket[]
   // Selección predeterminada para tickets nuevos del resto de este día.
   barberSelectionDefault?: BarberId[]
+  // Con alguien fuera por el resto del día, la limpieza se reparte solo si se pidió.
+  limpiezaAcomodada?: boolean
   expenses: Expense[]
   closingCash?: number
   discrepancy?: number

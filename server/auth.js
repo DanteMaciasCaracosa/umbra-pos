@@ -73,6 +73,7 @@ export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'POST', path: '/caja/cambios', managerPermission: PERMISSIONS.VISIT_CREATE },
   { method: 'POST', path: '/caja/cierre', managerPermission: PERMISSIONS.VISIT_CREATE },
   { method: 'POST', path: '/caja/reabrir', managerPermission: PERMISSIONS.VISIT_EDIT },
+  { method: 'POST', path: '/caja/limpieza', managerPermission: PERMISSIONS.VISIT_EDIT },
   { method: 'POST', path: '/caja/gastos' },
   { method: 'PUT', path: '/caja/gastos/:gastoId' },
   { method: 'DELETE', path: '/caja/gastos/:gastoId' },

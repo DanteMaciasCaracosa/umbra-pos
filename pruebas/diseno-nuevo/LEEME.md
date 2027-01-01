@@ -15,6 +15,7 @@ Recorren la pantalla real en un navegador contra el servidor real del POS, con u
     # volver a levantar el banco
     python3 pruebas/diseno-nuevo/toques3.py   # barberos (alta, edición, baja, regreso) y versión de computadora
     # volver a levantar el banco
+    python3 pruebas/diseno-nuevo/limpieza.py  # con alguien fuera, la limpieza se acomoda solo si se pide (levantar el banco antes)
     python3 pruebas/diseno-nuevo/gerente.py   # gerente: lo que ve y lo que no, citas, chat por horario, caja, cierre del día, registros, espera, retardos
 
 Los esquemas (`clientes.sql`, `pos_umbra.sql`) son la estructura sin datos de las dos bases, igual que en `pruebas/dinero`.

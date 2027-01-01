@@ -82,7 +82,7 @@ const tipo = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 
 let rotas = null
 http.createServer(async (q, a) => {
   const json = (x) => { a.setHeader('content-type', 'application/json'); a.end(JSON.stringify(x)) }, u = new URL(q.url, 'http://x')
-  if (u.pathname === '/__salidas') return json(salidas); if (u.pathname === '/__hora') { base = mx(HOY, u.searchParams.get('h')).getTime() - (Real.now() - arranque); return json({ ok: 1 }) } if (u.pathname === '/__rompe') { rotas = u.searchParams.get('r') || null; return json({ rotas }) }
+  if (u.pathname === '/__salidas') return json(salidas); if (u.pathname === '/__hora') { base = mx(u.searchParams.get('d') || HOY, u.searchParams.get('h')).getTime() - (Real.now() - arranque); return json({ ok: 1 }) } if (u.pathname === '/__rompe') { rotas = u.searchParams.get('r') || null; return json({ rotas }) }
   if (u.pathname === '/__sql') { const c = u.searchParams.get('b') === 'pos' ? caja : cli; return json((await c.query(u.searchParams.get('q'))).rows) }
   if (u.pathname === '/__llega') { di(Number(u.searchParams.get('i')), 'cliente', u.searchParams.get('t'), Date.now()); return json({}) }
   if (u.pathname.startsWith('/api')) { if (rotas && new RegExp(rotas).test(u.pathname)) { a.statusCode = 503; return json({ error: 'El servidor no respondió. Intente de nuevo.' }) } const p = http.request(`http://127.0.0.1:${PUERTO + 1}${q.url}`, { method: q.method, headers: q.headers }, (r) => { a.writeHead(r.statusCode, r.headers); r.pipe(a) }); p.on('error', () => a.destroy()); q.pipe(p); return }

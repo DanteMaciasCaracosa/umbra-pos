@@ -6,7 +6,6 @@ import { canViewRecordDate } from '../utils/historyAccess'
 import {
   agregarBarbero, corregirRetardo, darDeAltaBarbero, darDeBajaBarbero, deshacerRetardo, editarBarbero, previsualizarRetardo, registrarRetardo, type RetardoPreview,
 } from '../utils/adminApi'
-import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 import { atiende, barbero, conservaDe, fasesDelDia, nombreBarbero } from '../utils/equipo'
 import {
   Boton, Buscador, Busto, Cabeza, Chip, Falla, Fila, Hoja, Img, Interruptor, Par, Pregunta, Redondo, Texto, Vacio, imagen, useAccion, useNav,
@@ -16,7 +15,7 @@ import { Icono } from './iconos'
 import { Dia } from './tiempo'
 import { PAISES_EN_ORDEN, POR_RENGLON, RENGLONES, paisDe, type Pais } from './paises'
 import {
-  coincide, corta, cubrirLimpieza, dicho, digitos, horaTexto, larga, masDias, mayuscula, mesLargo, pesos, repartoLimpieza, telefonoCorto, type TurnoLimpieza,
+  coincide, corta, cubrirLimpieza, dicho, enLista, digitos, horaTexto, larga, masDias, mayuscula, mesLargo, pesos, repartoLimpieza, telefonoCorto, faltanEnLimpieza, turnosDeLimpieza,
 } from './reglas'
 
 const ahoraMexico = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
@@ -299,13 +298,19 @@ export const Barbero: React.FC<{ id?: string }> = ({ id }) => {
 
 /** Toca los lunes y los jueves. Lo de hoy va arriba, aunque hoy no toque. */
 export const Limpieza: React.FC = () => {
-  const { currentDate: hoy, equipo, records } = usePos()
+  const { currentDate: hoy, equipo, records, acomodarLimpieza } = usePos()
+  const { ocupado, error, haz } = useAccion()
+  const { avisa } = useNav()
   const fijos = records[hoy]?.barberSelectionDefault
-  const turnos = useMemo(() => getCleaningRotationWeeks(hoy, 4, (k) => fasesDelDia(k).map((x) => x.id)).flatMap((s) => [
-    { fecha: s.mondayDate, quienes: s.monday as TurnoLimpieza[] }, { fecha: s.thursdayDate, quienes: [s.thursday] as TurnoLimpieza[] },
-  ]).filter((x) => x.fecha >= hoy).map((x) => (x.fecha === hoy && fijos?.length ? { ...x, quienes: cubrirLimpieza(x.quienes, fasesDelDia(hoy).map((y) => y.id), fijos) } : x)),
+  const acomodada = Boolean(records[hoy]?.limpiezaAcomodada)
+  const faltan = useMemo(() => faltanEnLimpieza(hoy, fijos),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- el equipo llega con la caja
+    [hoy, equipo, fijos])
+  const turnos = useMemo(() => turnosDeLimpieza(hoy, 4)
+    .map((x) => (x.fecha === hoy && acomodada && faltan.length ? { ...x, quienes: cubrirLimpieza(x.quienes, fasesDelDia(hoy).map((y) => y.id), fijos || []) } : x)),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- el equipo llega con la caja y cambia el rol
-  [hoy, equipo, fijos])
+  [hoy, equipo, fijos, acomodada, faltan])
+  const cambia = (acomodar: boolean) => { void haz(async () => { await acomodarLimpieza(hoy, acomodar); avisa(acomodar ? 'Limpieza acomodada' : 'Limpieza como estaba') }, 'No se pudo cambiar la limpieza.') }
   const toca = turnos[0]?.fecha === hoy
   return (
     <div className="nv-pan">
@@ -324,9 +329,17 @@ export const Limpieza: React.FC = () => {
               {x.quienes.map((q) => (
                 <article key={q.barber}>
                   <Busto gerente={barbero(q.barber)?.gerente} l={48} />
-                  <div><h3>{nombreBarbero(q.barber)}</h3>{q.por && <small>Cubre a {nombreBarbero(q.por)}</small>}<ul>{q.tasks.map((t) => <li key={t}>{t.replace(/\.$/, '')}</li>)}</ul></div>
+                  <div><h3>{nombreBarbero(q.barber)}</h3>{q.por && <small>Cubre a {nombreBarbero(q.por)}</small>}{on && faltan.includes(q.barber) && <small>Ya no está hoy</small>}<ul>{q.tasks.map((t) => <li key={t}>{t.replace(/\.$/, '')}</li>)}</ul></div>
                 </article>
               ))}
+              {on && faltan.length > 0 && (
+                <>
+                  <Falla>{error}</Falla>
+                  <Boton tipo={acomodada ? 'gris' : undefined} ocupado={ocupado} onClick={() => cambia(!acomodada)}>
+                    {acomodada ? 'Dejar como estaba' : `Acomodar sin ${enLista(faltan.map(nombreBarbero))}`}
+                  </Boton>
+                </>
+              )}
             </section>
           )
         })}

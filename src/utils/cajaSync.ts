@@ -135,4 +135,5 @@ export class CajaSync {
   /** Sin monto, el servidor toma como contado lo que de verdad se vendió ese día. */
   cerrarDia(fecha: string, closingCash: number | null) { return this.mover('/caja/cierre', 'POST', { fecha, closingCash }) }
   reabrirDia(fecha: string) { return this.mover('/caja/reabrir', 'POST', { fecha }) }
+  acomodarLimpieza(fecha: string, acomodar: boolean) { return this.mover('/caja/limpieza', 'POST', { fecha, acomodar }) }
 }

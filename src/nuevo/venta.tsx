@@ -15,6 +15,7 @@ import { Boton, Busto, Cabeza, Chip, Cifra, Falla, Fila, Hoja, Img, Interruptor,
 import { Icono } from './iconos'
 import { Mes, useRango } from './calendario'
 import {
+  faltanEnLimpieza,
   DOS_HORAS, PLURAL, SERVICIOS, completa, cuandoFue, dicho, enLista, enOrden, frecuentes, gastosDe, hora, mayuscula, mesLargo, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo, ventasDeProductos, type VentaDeProducto,
 } from './reglas'
 
@@ -41,7 +42,7 @@ export const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; c
 
 /** Registrar visita, nuevo ticket o corrección de uno ya guardado. */
 export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: TicketDatos; motivo?: string }> = ({ fecha, cita, ticket, motivo }) => {
-  const { records, currentDate, addTicket, updateTicket, deleteTicket, correctAttendance, reopenDay, closeDay } = usePos()
+  const { records, currentDate, addTicket, updateTicket, deleteTicket, correctAttendance, reopenDay, closeDay, acomodarLimpieza } = usePos()
   const { atras, listo, avisa } = useNav()
   // El gerente no guarda nombre ni teléfono del cliente, no reabre días solo y no borra ventas sin cita de un día ya cerrado.
   const admin = esAdmin()
@@ -76,6 +77,9 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
   // «Aplicar al resto del día» solo tiene sentido si lo marcado es distinto de lo que ya viene marcado ese día.
   const delDia = normalizeBarberSelection(records[fecha]?.barberSelectionDefault, fecha)
   const distinto = quien.length !== delDia.length || quien.some((x) => !delDia.includes(x))
+  // Al dejar a alguien fuera el día que le tocaba limpiar, acomodar la limpieza es opcional.
+  const sinLimpiar = fecha === currentDate && todoElDia && distinto ? faltanEnLimpieza(fecha, quien) : []
+  const [limpieza, setLimpieza] = useState(() => Boolean(records[fecha]?.limpiezaAcomodada))
 
   const conDiaAbierto = async (guarda: () => Promise<unknown>) => {
     const dia = records[fecha]
@@ -116,6 +120,8 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
         }
       }
     } else await conDiaAbierto(() => addTicket(fecha, nuevo, dia))
+    // La visita ya quedó guardada: si esto falla, se puede acomodar desde Limpieza.
+    if (dia && sinLimpiar.length && limpieza !== Boolean(records[fecha]?.limpiezaAcomodada)) await acomodarLimpieza(fecha, limpieza).catch(() => avisa('La visita se guardó; acomode la limpieza desde Limpieza.'))
     refresca('cita'); refresca('cliente:')
     const que = queSeHizo(nuevo)
     atras()
@@ -173,6 +179,7 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
             })}
           </div>
           <Interruptor on={todoElDia && distinto} disabled={!quien.length || !distinto} cambia={setTodoElDia}>Aplicar al resto del día</Interruptor>
+          {sinLimpiar.length > 0 && <Interruptor on={limpieza} cambia={setLimpieza}>Acomodar limpieza sin {enLista(sinLimpiar.map(nombreBarbero))}</Interruptor>}
           <Boton disabled={!quien.length} onClick={() => setHoja('')}>Listo</Boton>
         </Hoja>
       )}

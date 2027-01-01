@@ -155,6 +155,8 @@ main > .nv-h3:first-child, main > section:first-child > .nv-h3 { margin-top: 10p
 .nv-elige i { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 99px; box-shadow: inset 0 0 0 2px #c9c9c9; }
 .nv-elige [aria-checked=true] i { background: #000; color: #fff; box-shadow: none; }
 .nv-elige + .nv-inter { margin-bottom: 8px; padding: 0; }
+.nv-inter + .nv-inter { margin: -8px 0 8px; padding: 0; }
+.nv-aseo .nv-boton { margin-top: 16px; }
 .nv-cant { display: flex; flex-direction: column; align-items: center; }
 .nv-cant h2 { margin-top: 8px; font-size: 22px; line-height: 28px; } .nv-cant p { color: var(--gri); }
 .nv-cant > div { display: flex; align-items: center; gap: 22px; margin: 20px 0 24px; }

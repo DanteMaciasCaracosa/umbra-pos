@@ -43,6 +43,7 @@ interface PosContextType {
   /** Sin monto, se toma como contado lo vendido según el servidor. */
   closeDay: (date: string, closingCash: number | null) => Promise<void>
   reopenDay: (date: string) => Promise<void>
+  acomodarLimpieza: (date: string, acomodar: boolean) => Promise<void>
   getOrCreateRecord: (date: string) => DailyRecord
 }
 
@@ -197,6 +198,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteExpense = async (date: string, expenseId: string) => { await sesion().eliminarGasto(date, expenseId) }
   const closeDay = async (date: string, closingCash: number | null) => { await sesion().cerrarDia(date, closingCash) }
   const reopenDay = async (date: string) => { await sesion().reabrirDia(date) }
+  const acomodarLimpieza = async (date: string, acomodar: boolean) => { await sesion().acomodarLimpieza(date, acomodar) }
 
   return (
     <PosContext.Provider
@@ -224,6 +226,7 @@ export const PosProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteExpense,
         closeDay,
         reopenDay,
+        acomodarLimpieza,
         getOrCreateRecord,
       }}
     >

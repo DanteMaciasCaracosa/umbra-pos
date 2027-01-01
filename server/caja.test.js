@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  acomodarLimpieza,
   agregarGasto, cerrarDia, corregirGasto, diasPorCerrar, eliminarGasto, huella, reabrirDia, rescatarEstadoViejo,
 } from './caja.js'
 import { sanitizeManagerText } from './sanitize-output.js'
@@ -63,4 +64,14 @@ test('una pantalla con la versión anterior aporta lo nuevo y nunca borra ni pis
 
 test('las huellas no parecen teléfonos para el filtro del gerente', () => {
   for (let i = 0; i < 300; i++) { const marca = huella({ i }); assert.equal(sanitizeManagerText(marca), marca) }
+})
+
+test('la limpieza solo se acomoda cuando alguien lo pide, y se puede deshacer', () => {
+  const dia = { '2026-12-31': { tickets: [], expenses: [], isClosed: false, barberSelectionDefault: ['Ángel'] } }
+  const puesta = acomodarLimpieza(dia, '2026-12-31', true)
+  assert.equal(puesta.record.limpiezaAcomodada, true)
+  assert.deepEqual(puesta.record.barberSelectionDefault, ['Ángel'])
+  assert.deepEqual(acomodarLimpieza({ '2026-12-31': puesta.record }, '2026-12-31', true), {})
+  assert.equal('limpiezaAcomodada' in acomodarLimpieza({ '2026-12-31': puesta.record }, '2026-12-31', false).record, false)
+  assert.equal(acomodarLimpieza(dia, '2026-12-31', 'sí').status, 400)
 })

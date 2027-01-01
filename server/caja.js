@@ -114,6 +114,16 @@ export function cerrarDia(state, fecha, closingCash) {
   return { record, antes: resumenCierre(state[fecha]), despues: resumenCierre(record) }
 }
 
+// La limpieza de ese día solo se reparte entre quienes se quedaron si alguien lo pide.
+export function acomodarLimpieza(state, fecha, acomodar) {
+  if (typeof acomodar !== 'boolean') return { status: 400, error: 'Indique si se acomoda la limpieza.' }
+  const previo = state[fecha] || registroVacio(fecha)
+  if (Boolean(previo.limpiezaAcomodada) === acomodar) return {}
+  const { limpiezaAcomodada: _antes, ...resto } = previo
+  const record = acomodar ? { ...resto, limpiezaAcomodada: true } : resto
+  return { record, antes: { limpiezaAcomodada: !acomodar }, despues: { limpiezaAcomodada: acomodar } }
+}
+
 export function reabrirDia(state, fecha, ahora = Date.now()) {
   if (!state[fecha]) return { status: 404, error: 'No hay registros de ese día.' }
   if (!state[fecha].isClosed) return {}
@@ -331,6 +341,9 @@ export function registerCajaRoutes(router, caja) {
   router.post('/caja/cierre', responder('POST /caja/cierre', (req) => caja.mover(
     req.adminRol, epoch(req), { fecha: fecha(req), accion: 'cierre', referencia: fecha(req) },
     (state) => cerrarDia(state, fecha(req), req.body?.closingCash))))
+  router.post('/caja/limpieza', responder('POST /caja/limpieza', (req) => caja.mover(
+    req.adminRol, epoch(req), { fecha: fecha(req), accion: 'limpieza', referencia: fecha(req) },
+    (state) => acomodarLimpieza(state, fecha(req), req.body?.acomodar))))
   router.post('/caja/reabrir', responder('POST /caja/reabrir', (req) => caja.mover(
     req.adminRol, epoch(req), { fecha: fecha(req), accion: 'reapertura', referencia: fecha(req) },
     (state) => reabrirDia(state, fecha(req)))))

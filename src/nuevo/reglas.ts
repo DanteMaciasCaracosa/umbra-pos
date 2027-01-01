@@ -1,6 +1,7 @@
 // Reglas del diseño nuevo, sin React ni red, para poder probarlas.
 import type { CitaAdmin, DailyRecord, Expense, RetardoBarbero, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
+import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 import { calculateFinancialSummary, calculateTicketTotal, getServicePrice, type FinancialSummary } from '../utils/calculations'
 import { barbero, fasesDelDia } from '../utils/equipo'
 import { getExpenseDisplayName } from '../utils/expenseDisplay'
@@ -406,6 +407,17 @@ export const cubrirLimpieza = (turno: TurnoLimpieza[], equipo: string[], present
     menos.por = x.barber
   }
   return estan
+}
+/** Los lunes y jueves que vienen (hoy incluido), con el turno de siempre. */
+export const turnosDeLimpieza = (hoy: string, semanas: number): Array<{ fecha: string; quienes: TurnoLimpieza[] }> => (
+  getCleaningRotationWeeks(hoy, semanas, (k) => fasesDelDia(k).map((x) => x.id)).flatMap((s) => [
+    { fecha: s.mondayDate, quienes: s.monday as TurnoLimpieza[] }, { fecha: s.thursdayDate, quienes: [s.thursday] as TurnoLimpieza[] },
+  ]).filter((x) => x.fecha >= hoy)
+)
+/** A quién le toca limpiar hoy y no está entre los que siguen. */
+export const faltanEnLimpieza = (hoy: string, presentes: string[] | undefined): string[] => {
+  const turno = turnosDeLimpieza(hoy, 1).find((x) => x.fecha === hoy)
+  return turno && presentes?.length ? turno.quienes.map((x) => x.barber).filter((id) => !presentes.includes(id)) : []
 }
 /** Cómo queda la limpieza con quienes siguen. */
 export const repartoLimpieza = (nombres: string[]): string => (
