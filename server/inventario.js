@@ -55,7 +55,7 @@ export const ARTICULOS = Object.freeze([
   articulo('jabon_polvo', 'Jabón en polvo', 'limpieza'),
 ])
 
-export const HERRAMIENTAS = Object.freeze(['clipper', 'trimmer', 'shaver', 'tijeras', 'porta_navajas', 'peinetas', 'cepillos', 'atomizador', 'secadora', 'otra'])
+export const HERRAMIENTAS = Object.freeze(['clipper', 'trimmer', 'shaver', 'tijeras', 'porta_navajas', 'peinetas', 'bledo', 'cepillos', 'bledo_cepillo', 'atomizador', 'secadora', 'otra'])
 export const MEDIDAS_PEINETA = Object.freeze(['0.5', '1', '1.5', '2', '3', '4'])
 
 const MAXIMO = 999

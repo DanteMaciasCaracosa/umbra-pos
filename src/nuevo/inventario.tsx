@@ -162,7 +162,7 @@ const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: Articulo
 // ---------- fallas de herramientas ----------
 const HERRAMIENTAS: Array<[string, string]> = [
   ['clipper', 'Clipper'], ['trimmer', 'Trimmer'], ['shaver', 'Shaver'], ['tijeras', 'Tijeras'], ['porta_navajas', 'Porta navajas'],
-  ['peinetas', 'Peineta'], ['cepillos', 'Cepillo'], ['atomizador', 'Atomizador'], ['secadora', 'Secadora'], ['otra', 'Otra herramienta'],
+  ['peinetas', 'Peineta'], ['bledo', 'Bledo'], ['cepillos', 'Cepillo'], ['bledo_cepillo', 'Bledo/cepillo'], ['atomizador', 'Atomizador'], ['secadora', 'Secadora'], ['otra', 'Otra herramienta'],
 ]
 const MEDIDAS = ['0.5', '1', '1.5', '2', '3', '4']
 const dibujoDe = (id: string) => (id === 'otra' ? 'fallas' : `her_${id}`)

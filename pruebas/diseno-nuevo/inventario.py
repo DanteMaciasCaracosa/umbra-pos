@@ -43,7 +43,7 @@ with sync_playwright() as p:
       and apartado(g, 'Insumos de trabajo').bounding_box()['y'] == apartado(g, 'Limpieza').bounding_box()['y'])
     v('sin contar', [dice_apartado(g, x) for x in ('Insumos de trabajo', 'Limpieza', 'Productos para venta', 'Fallas de herramientas')] == ['6 sin contar', '5 sin contar', '1 sin contar', 'Sin fallas'])
     total = 0
-    for nombre, cuantos in (('Insumos de trabajo', 6), ('Limpieza', 5), ('Productos para venta', 1), ('Fallas de herramientas', 10)):
+    for nombre, cuantos in (('Insumos de trabajo', 6), ('Limpieza', 5), ('Productos para venta', 1), ('Fallas de herramientas', 12)):
         al_apartado(g, nombre); v(f'{nombre}: {cuantos}', capa(g).locator('.nv-inv').count() == cuantos)
         v(f'{nombre}: imágenes cargadas', g.evaluate(IMAGENES)); foto(g, 'i_1_' + nombre.split()[0].lower())
     al_apartado(g, 'Limpieza'); tarjeta(g, 'Cloro').click(); g.wait_for_timeout(500); foto(g, 'i_2_hoja_sin_contar')
@@ -108,7 +108,9 @@ with sync_playwright() as p:
 
     def falla_de(nombre):
         tarjeta(g, nombre).click(); g.wait_for_timeout(500)
-    al_apartado(g, 'Fallas de herramientas'); falla_de('Peineta'); foto(g, 'i_8_sin_fallas')
+    al_apartado(g, 'Fallas de herramientas')
+    v('bledo, cepillo y bledo/cepillo por separado', all(tarjeta(g, x).count() == 1 for x in ('Bledo', 'Cepillo', 'Bledo/cepillo')))
+    falla_de('Peineta'); foto(g, 'i_8_sin_fallas')
     v('sin fallas', 'Sin fallas reportadas' in hoja(g).inner_text())
     boton(hoja(g), 'Reportar falla').click(); g.wait_for_timeout(500)
     hoja(g).locator('textarea').fill('Se le rompieron dos dientes 4430001234')
@@ -123,6 +125,9 @@ with sync_playwright() as p:
     falla_de('Otra herramienta'); boton(hoja(g), 'Reportar falla').click(); g.wait_for_timeout(400)
     hoja(g).locator('[aria-label="Cuál herramienta"]').fill('Espejo de mano'); hoja(g).locator('textarea').fill('Está estrellado'); boton(hoja(g), 'Enviar reporte').click(); g.wait_for_timeout(1500)
     falla_de('Otra herramienta'); v('otra herramienta', 'Espejo de mano' in hoja(g).inner_text()); cierra(g)
+    falla_de('Bledo/cepillo'); boton(hoja(g), 'Reportar falla').click(); g.wait_for_timeout(400)
+    hoja(g).locator('textarea').fill('Se le caen las cerdas'); boton(hoja(g), 'Enviar reporte').click(); g.wait_for_timeout(1500)
+    v('falla de bledo/cepillo guardada', dice(g, 'Bledo/cepillo') == '1 pendiente' and dice(g, 'Bledo') == 'Sin fallas')
     v('sin errores del gerente', not LIMPIA(g.errores))
     if LIMPIA(g.errores): print(g.errores[:6])
     b.close()
@@ -131,14 +136,14 @@ with sync_playwright() as p:
     g.get_by_text('Citas de hoy').wait_for(); g.wait_for_timeout(1500)
     v('punto rojo en Inventario', g.locator('.nv-nav button', has_text='Inventario').locator('i').count() == 1)
     pest(g, 'Inventario'); g.wait_for_timeout(900); foto(g, 'i_10_admin')
-    v('2 pendientes', dice_apartado(g, 'Fallas de herramientas') == '2 pendientes')
+    v('3 pendientes', dice_apartado(g, 'Fallas de herramientas') == '3 pendientes')
     al_apartado(g, 'Fallas de herramientas'); foto(g, 'i_11_fallas_admin')
     tarjeta(g, 'Peineta').click(); g.wait_for_timeout(500); foto(g, 'i_11b_hoja_peineta')
     boton(hoja(g), 'Marcar resuelta').click(); g.wait_for_timeout(500); boton(hoja(g), 'Marcar resuelta').click(); g.wait_for_timeout(1500)
     foto(g, 'i_12_resuelta')  # al resolver se queda en la hoja de la herramienta
     v('resuelta', boton(hoja(g), 'Marcar resuelta').count() == 0 and 'Resuelta' in hoja(g).inner_text())
     cierra(g); regresa(g)
-    v('queda una pendiente', dice_apartado(g, 'Fallas de herramientas') == '1 pendiente')
+    v('quedan dos pendientes', dice_apartado(g, 'Fallas de herramientas') == '2 pendientes')
     v('sin errores del admin', not LIMPIA(g.errores))
     if LIMPIA(g.errores): print(g.errores[:6])
     b.close()
@@ -153,6 +158,6 @@ with sync_playwright() as p:
     b, g = abre(p, ancho=1360, alto=860, movil=False)
     g.get_by_text('Citas de hoy').wait_for(); g.locator('.nv-lado nav button', has_text='Inventario').click(); g.wait_for_timeout(900); foto(g, 'i_14_pc')
     apartado(g, 'Fallas de herramientas').click(); g.wait_for_timeout(900); foto(g, 'i_15_pc_fallas')
-    v('pc: las diez herramientas', g.locator('.nv-inv', has_text='Secadora').count() == 1)
+    v('pc: las doce herramientas', g.locator('.nv-inv', has_text='Secadora').count() == 1)
     b.close()
 print(f'{ok} bien, {mal} mal')

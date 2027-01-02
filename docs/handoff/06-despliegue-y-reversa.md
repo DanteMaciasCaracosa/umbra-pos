@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: apartados de Inventario como tarjetas (2-ene-2027, 01:05)
+## Publicado ahora: imágenes de las herramientas según las fotos reales, Bledo y Bledo/cepillo (2-ene-2027, 01:28)
+
+- Clipper, trimmer, shaver, porta navajas, bledo, cepillo, bledo/cepillo, secadora y atomizador modelados sobre las fotos de Dante, sin logotipos de marca; más brillo en todos para que se distinga la forma.
+- Herramientas nuevas en fallas: `bledo` y `bledo_cepillo`. En el servidor solo cambia `inventario.js`.
+- Regresar la app: `/home/admin/pos-backups/nuevo_20270102_072834/regresar.sh`. Regresar el servidor: `/home/admin/pos-backups/inventario4_20270102_072537/regresar.sh` (no borra datos). Primero la app y después el servidor.
+
+## Publicado antes: apartados de Inventario como tarjetas (2-ene-2027, 01:05)
 
 - Los apartados son tarjetas (dos por fila) y cada uno abre su propia pantalla; Movimientos es otra tarjeta.
 - Servidor: solo `inventario.js` (al anular un conteo, el aviso de pocas existencias vuelve a armarse).

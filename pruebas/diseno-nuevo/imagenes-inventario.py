@@ -1,7 +1,7 @@
 # Imágenes 3D del inventario y de las herramientas, con el mismo aspecto que la del polvo: negro mate total,
 # blancos apenas apagados para que no se pierdan en el fondo, luz de estudio suave y sombra solo de contacto.
 # Uso: python imagenes-inventario.py [nombre…]   (necesita `pip install bpy pillow`)
-import math, os, random, sys
+import json, math, os, random, sys
 import bpy, bmesh
 from mathutils import Vector
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -29,17 +29,20 @@ def material(nombre, color, rugoso=.4, metal=0.0, brillo=.5, grano=0.0, escala=9
 
 def limpia():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    global NEGRO, TAPA, HUECO, PAPEL, PAPELN, CARTON, ACERO, POLVO, GRAFITO, CERDA
-    NEGRO = material('negro', .0065, .40, brillo=.32, grano=.10, escala=70)
-    TAPA = material('tapa', .0065, .33, brillo=.32, grano=.06, escala=110)
+    global NEGRO, TAPA, BRILLO, PLATA, BOTON, HUECO, PAPEL, PAPELN, CARTON, ACERO, POLVO, GRAFITO, CERDA
+    NEGRO = material('negro', .0075, .26, brillo=.55, grano=.05, escala=70)
+    TAPA = material('tapa', .0075, .19, brillo=.62, grano=.03, escala=110)
+    BRILLO = material('piano', .007, .17, brillo=.6)
+    PLATA = material('plata', .72, .24, metal=1.0)
+    BOTON = material('boton', .17, .28, brillo=.6)
     HUECO = material('hueco', .001, .8, brillo=.05)
     PAPEL = material('papel', .60, .93, brillo=.12, grano=.45, escala=38)
     PAPELN = material('papel negro', .0085, .72, brillo=.22, grano=.45, escala=38)  # tiras de cuello negras
     CARTON = material('carton', .22, .9, brillo=.1, grano=.35, escala=55)
     ACERO = material('acero', .36, .30, metal=1.0, grano=.04, escala=140)
     POLVO = material('polvo', .66, 1.0, brillo=.05, grano=.8, escala=45)
-    GRAFITO = material('grafito', .035, .30, metal=1.0)  # cuchillas y metal en negro
-    CERDA = material('cerda', .006, .42, brillo=.3)
+    GRAFITO = material('grafito', .095, .24, metal=1.0)  # cuchillas y metal en negro
+    CERDA = material('cerda', .008, .27, brillo=.65)
 
 
 # ---------- geometría ----------
@@ -279,7 +282,6 @@ def papel_higienico():
     hoja_suelta(.03, -.96, .72, .012, 1.338, math.radians(-150), math.radians(-78), .30)
 
 
-# ---------- herramientas (todo en negro) ----------
 def dientes(x0, x1, n, z, alto, y, grosor, punta=.45):
     paso = (x1 - x0) / n
     for i in range(n):
@@ -292,48 +294,138 @@ def tornillo(x, y, z, r=.065):
     caja(r * 1.25, .02, r * .22, HUECO, pos=(x, y - .036, z), bisel=.002, giro=(0, math.radians(35), 0))
 
 
+# ---------- herramientas (todo en negro, con las formas de las que se usan en la barbería) ----------
+# Las medidas vienen en píxeles de las fotos que mandó Dante; `de` las pasa a unidades de la escena.
+def de(cx, base, escala):
+    return (lambda px: (px - cx) * escala), (lambda py: (base - py) * escala)
+
+
+def moleteado(nombre, k, fuerza, rugoso=.34):
+    """Empuñadura con rombos en relieve."""
+    m = material(nombre, .0085, rugoso, brillo=.55)
+    n, une = m.node_tree.nodes, m.node_tree.links.new
+    co, sep = n.new('ShaderNodeTexCoord'), n.new('ShaderNodeSeparateXYZ')
+    une(co.outputs['Object'], sep.inputs[0])
+
+    def op(tipo, a, b=None):
+        x = n.new('ShaderNodeMath'); x.operation = tipo
+        for i, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, (int, float)): x.inputs[i].default_value = v
+            else: une(v, x.inputs[i])
+        return x.outputs[0]
+    onda = lambda s: op('ABSOLUTE', op('SINE', op('MULTIPLY', s, k)))
+    alto = op('MULTIPLY', onda(op('ADD', sep.outputs['X'], sep.outputs['Z'])), onda(op('SUBTRACT', sep.outputs['X'], sep.outputs['Z'])))
+    bu = n.new('ShaderNodeBump'); bu.inputs['Strength'].default_value = fuerza; bu.inputs['Distance'].default_value = .045
+    une(alto, bu.inputs['Height']); une(bu.outputs['Normal'], n['Principled BSDF'].inputs['Normal'])
+    return m
+
+
+def cuerpo(filas, mat, de_x, de_z, fondo, exp=3.0, lados=160, suave=True):
+    """Cuerpo visto de frente: filas = [(y de la foto, orilla izquierda, orilla derecha)], de abajo hacia arriba."""
+    return lamina([((de_x(d) - de_x(i)), (de_x(d) - de_x(i)) * fondo, de_z(y), (de_x(i) + de_x(d)) / 2) for y, i, d in filas], mat, exp=exp, lados=lados, suave=suave)
+
+
+def acostado(secciones, mat, exp=2.2, lados=120):
+    """Cuerpo acostado a lo largo de X: secciones = [(x, centro_z, alto, fondo)]."""
+    anillos, p = [], secciones
+    for i in range(len(p) - 1):  # curva continua entre secciones: sin caras planas en el cañón
+        a, b, c, d = p[max(i - 1, 0)], p[i], p[i + 1], p[min(i + 2, len(p) - 1)]
+        for k in range(8):
+            t = k / 8
+            anillos.append([b[0] + (c[0] - b[0]) * t] + [.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3) for j in (1, 2, 3)])
+    secciones, anillos = anillos + [list(p[-1])], []
+    for x, zc, alto, fondo in secciones:
+        pts = []
+        for i in range(lados):
+            t = TAU * i / lados; c, sn = math.cos(t), math.sin(t)
+            pts.append((x, fondo / 2 * math.copysign(abs(c) ** (2 / exp), c), zc + alto / 2 * math.copysign(abs(sn) ** (2 / exp), sn)))
+        anillos.append(pts)
+    bm = bmesh.new(); aros(bm, anillos)
+    return objeto('acostado', bm, mat)
+
+
+def plano(contornos, grosor, mat, de_x, de_z, y=0.0, bisel=.02):
+    """Pieza recortada con sus huecos: el primer contorno es la orilla y los demás son ventanas."""
+    c = bpy.data.curves.new('plano', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'
+    c.extrude = grosor / 2; c.bevel_depth = bisel; c.bevel_resolution = 4; c.offset = -bisel
+    for puntos in contornos:
+        s = c.splines.new('POLY'); s.points.add(len(puntos) - 1)
+        for p, (px, py) in zip(s.points, puntos): p.co = (de_x(px), de_z(py), 0, 1)
+        s.use_cyclic_u = True
+    c.materials.append(mat)
+    o = bpy.data.objects.new('plano', c); bpy.context.collection.objects.link(o)
+    o.rotation_euler = (math.radians(90), 0, 0); o.location = (0, y, 0)
+    return o
+
+
+def remache(x, y, z, r):
+    torno([(r * .35, 0), (r, .005), (r, .03), (r * .75, .055), (r * .2, .065)], PLATA, pos=(x, y, z), giro=(math.radians(90), 0, 0))
+
+
 def clipper():
-    lamina([(.62, .48, .02), (.80, .62, 0), (.90, .70, .10), (.92, .72, .35), (.86, .70, .90), (.88, .72, 1.45), (1.04, .76, 2.10), (1.14, .72, 2.50), (1.14, .62, 2.68), (1.10, .50, 2.76)], NEGRO, exp=3.0)
-    lamina([(1.108, .738, 2.371), (1.112, .737, 2.389)], HUECO, exp=3.0, suave=False)
+    X, Z = de(196, 640, 1 / 170)
+    mitad = lambda filas: [(y, 196 - m, 196 + m) for y, m in filas]
+    cuerpo(mitad([(638, 46), (632, 60), (618, 69), (596, 69.5)]), TAPA, X, Z, .90, exp=2.4, suave=False)
+    cuerpo(mitad([(598, 66), (590, 66)]), HUECO, X, Z, .90, exp=2.4, suave=False)
+    cuerpo(mitad([(592, 69.5), (470, 69), (380, 68.5), (270, 70)]), moleteado('rombos', 105, .9), X, Z, .90, exp=2.4)
+    cuerpo(mitad([(272, 70), (250, 72.5), (228, 75), (205, 77.5), (150, 78.5), (112, 78), (90, 76), (72, 73), (62, 69)]), NEGRO, X, Z, .84, exp=2.7)
+    cuerpo(mitad([(212, 78), (208, 78)]), HUECO, X, Z, .845, exp=2.7, suave=False)
+    frente = -78 / 170 * .84
+    # placa del nombre (lisa), interruptor en V y sus dos cejas
+    caja(122 / 170, .05, 30 / 170, TAPA, pos=(X(195), frente - .012, Z(107)), bisel=.05)
+    y = -69 / 170 * .90
+    placa([(X(158), Z(268)), (X(228), Z(268)), (X(212), Z(350)), (X(203), Z(358)), (X(184), Z(358)), (X(175), Z(350))], .07, HUECO, bisel=.02, pos=(0, y - .012, 0))
+    placa([(X(164), Z(274)), (X(222), Z(274)), (X(208), Z(346)), (X(179), Z(346))], .09, TAPA, bisel=.035, pos=(0, y - .045, 0))
+    for py, a in ((302, 40), (322, 32)): caja(a / 170, .04, .03, TAPA, pos=(X(193.5), y - .095, Z(py)), bisel=.012)
+    # palanca lateral
+    placa([(X(100), Z(106)), (X(124), Z(106)), (X(124), Z(136)), (X(113), Z(150)), (X(113), Z(243)), (X(109), Z(247)), (X(86), Z(247)), (X(82), Z(243)), (X(82), Z(142)), (X(86), Z(136)), (X(100), Z(132))], .20, TAPA, bisel=.04)
     # cuchilla
-    placa([(-.58, 2.74), (.58, 2.74), (.55, 3.06), (-.55, 3.06)], .16, GRAFITO, bisel=.025, pos=(0, -.06, 0))
-    dientes(-.55, .55, 24, 3.08, .17, -.11, .06)
-    dientes(-.53, .53, 23, 3.05, .13, -.005, .05)
-    tornillo(-.28, -.14, 2.89); tornillo(.28, -.14, 2.89)
-    # palanca lateral, interruptor y detalle del frente
-    tubo([(-.55, -.14, 2.16), (-.70, -.20, 2.40), (-.74, -.22, 2.66)], .065, TAPA, grosores=[.75, 1.0, 1.5])
-    caja(.24, .07, .52, TAPA, pos=(0, -.375, 1.62), bisel=.03)
-    for i in range(5): caja(.20, .03, .022, TAPA, pos=(0, -.415, 1.48 + i * .07), bisel=.008)
-    for i in range(7): caja(.50, .03, .020, TAPA, pos=(0, -.352, .42 + i * .075), bisel=.007)
-    torno([(.11, -.10), (.13, -.02), (.13, .03)], TAPA)
-    junta(math.radians(24), 0, math.radians(-8))
+    placa([(X(124), Z(68)), (X(268), Z(68)), (X(266), Z(38)), (X(126), Z(38))], .20, GRAFITO, bisel=.02, pos=(0, -.03, 0))
+    dientes(X(128), X(265), 27, Z(36), 25 / 170, -.085, .06)
+    dientes(X(130), X(263), 26, Z(40), 20 / 170, .02, .05)
+    junta(math.radians(20))
 
 
 def trimmer():
-    lamina([(.40, .36, .02), (.52, .46, 0), (.60, .52, .08), (.62, .54, .22)], TAPA, exp=2.6)
-    estriado(.30, .22, 1.55, NEGRO, dientes=30, prof=.020)
-    lamina([(.62, .54, 1.55), (.64, .56, 1.65), (.62, .52, 2.20), (.68, .46, 2.55), (.80, .34, 2.76), (.86, .28, 2.86)], NEGRO, exp=2.8)
-    placa([(-.62, 2.86), (.62, 2.86), (.60, 3.08), (-.60, 3.08)], .14, GRAFITO, bisel=.02)
-    dientes(-.60, .60, 30, 3.10, .14, -.035, .05)
-    tornillo(-.26, -.085, 2.96, .05); tornillo(.26, -.085, 2.96, .05)
-    caja(.17, .06, .40, TAPA, pos=(0, -.285, 1.93), bisel=.028)
-    for i in range(4): caja(.14, .025, .02, TAPA, pos=(0, -.318, 1.83 + i * .065), bisel=.007)
-    junta(math.radians(22), 0, math.radians(-9))
+    X, Z = de(566, 2000, 1 / 520)
+    mitad = lambda filas: [(y, 566 - m, 566 + m) for y, m in filas]
+    cuerpo(mitad([(1998, 196), (1984, 212), (1940, 217), (1868, 221)]), TAPA, X, Z, .90, exp=2.4, suave=False)
+    cuerpo(mitad([(1872, 226), (1500, 228.5), (1100, 230), (862, 229)]), moleteado('tejido', 100, .75), X, Z, .88, exp=2.4)
+    cuerpo(mitad([(866, 219), (760, 224), (660, 234), (560, 232), (490, 223), (400, 203), (300, 166), (210, 128), (150, 102), (128, 92)]), NEGRO, X, Z, .74, exp=2.5)
+    frente = -232 / 520 * .74
+    caja(325 / 520, .05, 95 / 520, TAPA, pos=(X(562), frente - .005, Z(536)), bisel=.045)
+    y = -230 / 520 * .88
+    placa([(X(448), Z(810)), (X(686), Z(810)), (X(618), Z(1096)), (X(590), Z(1130)), (X(548), Z(1130)), (X(518), Z(1096))], .06, HUECO, bisel=.02, pos=(0, y - .004, 0))
+    placa([(X(472), Z(832)), (X(662), Z(832)), (X(600), Z(1086)), (X(536), Z(1086))], .08, TAPA, bisel=.03, pos=(0, y - .03, 0))
+    caja(160 / 520, .03, 34 / 520, ACERO, pos=(X(567), y - .075, Z(862)), bisel=.01)
+    for py, a in ((934, 128), (980, 112)): caja(a / 520, .04, .028, TAPA, pos=(X(567), y - .08, Z(py)), bisel=.012)
+    # soporte de la cuchilla, sus dos tornillos y la cuchilla en T
+    placa([(X(350), Z(70)), (X(784), Z(70)), (X(794), Z(205)), (X(760), Z(255)), (X(700), Z(270)), (X(434), Z(270)), (X(374), Z(255)), (X(340), Z(205))], .17, TAPA, bisel=.03, pos=(0, .02, 0))
+    tornillo(X(452), -.085, Z(152), .055); tornillo(X(682), -.085, Z(152), .055)
+    for px in (528, 567, 606): caja(.035, .05, .17, GRAFITO, pos=(X(px), -.08, Z(128)), bisel=.006)
+    placa([(X(296), Z(34)), (X(300), Z(72)), (X(820), Z(72)), (X(824), Z(34))], .13, GRAFITO, bisel=.015, pos=(0, -.035, 0))
+    dientes(X(298), X(822), 34, Z(32), 30 / 520, -.07, .05)
+    junta(math.radians(20))
 
 
 def shaver():
-    lamina([(.86, .56, .02), (1.04, .68, 0), (1.14, .74, .12), (1.18, .76, .50), (1.06, .70, 1.20), (1.08, .70, 1.75), (1.28, .74, 2.25), (1.34, .72, 2.42), (1.32, .70, 2.50)], NEGRO, exp=3.2)
-    lamina([(1.277, .743, 2.231), (1.281, .744, 2.249)], HUECO, exp=3.2, suave=False)
-    lamina([(1.34, .72, 2.50), (1.38, .76, 2.54), (1.38, .76, 2.74), (1.34, .72, 2.78)], TAPA, exp=5)
-    malla = material('malla', .03, .34, metal=1.0, grano=1.0, escala=46)
-    for y in (-.17, .17):
-        tubo([(-.60, y, 2.76), (.60, y, 2.76)], .155, malla)
-        for x in (-.63, .63): caja(.07, .33, .24, TAPA, pos=(x, y, 2.80), bisel=.03)
-    caja(1.20, .045, .17, GRAFITO, pos=(0, 0, 2.84), bisel=.012)
-    caja(.28, .07, .46, TAPA, pos=(0, -.36, 1.52), bisel=.034)
-    for i in range(4): caja(.22, .03, .022, TAPA, pos=(0, -.40, 1.41 + i * .072), bisel=.008)
-    for i in range(6): caja(.62, .03, .022, TAPA, pos=(0, -.375, .38 + i * .085), bisel=.007)
-    junta(math.radians(24), 0, math.radians(-7))
+    X, Z = de(352, 775, 1 / 215)
+    oro = material('oro', 1.0, .36, metal=1.0, grano=1.0, escala=58)
+    oro.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.44, .27, .055, 1)
+    cuerpo([(774, 166, 538), (766, 156, 546), (740, 156.5, 545.5), (640, 153, 549), (520, 147.5, 554), (420, 145, 558), (282, 144, 561), (272, 148, 558)], NEGRO, X, Z, .36, exp=7)
+    cuerpo([(272, 156, 550), (262, 156, 550)], HUECO, X, Z, .36, exp=7, suave=False)
+    cuerpo([(263, 159, 545), (220, 163, 540), (160, 168, 535.5), (100, 177, 524), (82, 183, 517), (74, 192, 508)], TAPA, X, Z, .33, exp=7)
+    frente = -385 / 215 * .33 / 2
+    for py, alto in ((111, 24),):  # la lámina de enfrente
+        caja(292 / 215, .06, alto / 215, HUECO, pos=(X(360), frente + .005, Z(py)), bisel=.03)
+        caja(280 / 215, .06, 18 / 215, oro, pos=(X(360), frente - .012, Z(py)), bisel=.025)
+    for y, py in ((-.13, 72), (.11, 64)):
+        tubo([(X(222), y, Z(py)), (X(498), y, Z(py))], .085, oro)
+        for px in (208, 512): caja(.085, .20, .19, TAPA, pos=(X(px), y, Z(py + 2)), bisel=.035)
+    caja(14 / 215, .22, 52 / 215, TAPA, pos=(X(140), 0, Z(276)), bisel=.025)
+    caja(14 / 215, .22, 112 / 215, TAPA, pos=(X(562), 0, Z(322)), bisel=.025)
+    junta(math.radians(22))
 
 
 def tijeras():
@@ -350,13 +442,16 @@ def tijeras():
 
 
 def porta_navajas():
-    # Abierta: el mango baja hacia un lado y el brazo que sostiene la hoja sube hacia el otro.
-    placa([(-.16, .02), (-.02, -.12), (.18, -.06), (.24, .30), (.20, 1.00), (.14, 1.62), (.16, 1.92), (.02, 2.06), (-.14, 1.94), (-.10, 1.55), (-.06, .95), (-.10, .45)], .24, NEGRO, bisel=.08, giro=(0, math.radians(33), 0), pos=(-1.04, 0, .16))
-    placa([(-.10, -.10), (.10, -.12), (.15, .50), (.17, 1.72), (.12, 1.90), (-.22, 1.90), (-.17, 1.50), (-.14, .40)], .17, TAPA, bisel=.045, giro=(0, math.radians(-52), 0), pos=(-.02, -.06, 1.80))
-    placa([(-.245, .50), (-.165, .50), (-.20, 1.80), (-.285, 1.80)], .03, GRAFITO, bisel=.006, giro=(0, math.radians(-52), 0), pos=(-.02, -.06, 1.80))
-    tubo([(-.02, -.05, 1.82), (.24, -.05, 1.74), (.50, -.05, 1.86)], .065, TAPA, grosores=[1.1, .9, .5])
-    tornillo(-.02, -.165, 1.81, .095)
-    junta(math.radians(10))
+    # Abierta, como en la foto: la hoja hacia la izquierda y el mango bajando por la derecha.
+    d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'porta-navajas.json')))
+    X, Z = de(915, 1810, 1 / 460)
+    plano(d['todo'], .09, NEGRO, X, Z, bisel=.022)
+    plano(d['mango'], .20, TAPA, X, Z, y=-.015, bisel=.04)
+    plano(d['hoja'], .17, TAPA, X, Z, y=-.02, bisel=.03)
+    for px, py, r in ((808, 583, 23), (1329, 346, 19)): remache(X(px), -.14, Z(py), r / 460 * 1.5)
+    for px, py, r in ((325, 868, 19), (631, 716, 16)):
+        torno([(0, 0), (r / 460, .004)], HUECO, pos=(X(px), -.119, Z(py)), giro=(math.radians(90), 0, 0))
+    junta(math.radians(8))
 
 
 def peinetas():
@@ -376,61 +471,131 @@ def peinetas():
     junta(math.radians(-42))
 
 
-def cepillos():
-    torno([(.10, .0), (.20, .03), (.25, .14), (.22, .34), (.17, .62), (.19, 1.05), (.27, 1.38), (.31, 1.48), (.30, 1.54)], NEGRO)
-    torno([(.305, 1.50), (.35, 1.52), (.35, 1.80), (.33, 1.83)], GRAFITO)
-    for z in (1.56, 1.74): torno([(.352, z), (.365, z + .012), (.352, z + .024)], GRAFITO, tapas=False)
-    random.seed(11)
-    c = bpy.data.curves.new('cerdas', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = .0085; c.bevel_resolution = 1; c.resolution_u = 8; c.materials.append(CERDA)
-    for _ in range(1700):
-        a, q = random.uniform(0, TAU), math.sqrt(random.random())
-        dx, dy = math.cos(a) * q, math.sin(a) * q
-        largo = random.uniform(1.18, 1.38) * (1 - .10 * q * q)
-        s = c.splines.new('POLY'); s.points.add(2)
-        for p, (k, ancho, alto) in zip(s.points, ((0, .31, 0), (.55, .56, .62), (1, .66, 1.0))):
-            p.co = (dx * ancho + random.uniform(-.012, .012) * k, dy * ancho * .8 + random.uniform(-.012, .012) * k, 1.80 + largo * alto, 1)
-            p.radius = 1.0 if k < 1 else .35
+def cerdas(puntos_de, cuantas, grosor=.0085, semilla=11):
+    random.seed(semilla)
+    c = bpy.data.curves.new('cerdas', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = grosor; c.bevel_resolution = 1; c.resolution_u = 8; c.materials.append(CERDA)
+    for _ in range(cuantas):
+        pts = puntos_de()
+        s = c.splines.new('POLY'); s.points.add(len(pts) - 1)
+        for i, (p, xyz) in enumerate(zip(s.points, pts)):
+            p.co = (*xyz, 1); p.radius = 1.0 if i < len(pts) - 1 else .4
     o = bpy.data.objects.new('cerdas', c); bpy.context.collection.objects.link(o)
-    junta(0, 0, math.radians(-16))
+
+
+def bledo():
+    # Pomo redondo, virola plateada y las cerdas abiertas en abanico.
+    X, Z = de(99.5, 196, 1 / 42)
+    torno([(r / 42, Z(y)) for y, r in ((196, 13), (193.5, 18.5), (188, 21.5), (180, 22), (172, 20.5), (166, 17.5), (160, 15))], TAPA)
+    torno([(r / 42, Z(y)) for y, r in ((161, 15.2), (159, 15.8), (156, 15), (150, 14.6), (136, 14.6), (132, 15.4), (130, 15))], PLATA)
+    base, cima = Z(131), Z(63)
+
+    def pelo():
+        a, q = random.uniform(0, TAU), math.sqrt(random.random())
+        x0, y0 = math.cos(a) * q * 13 / 42, math.sin(a) * q * 13 / 42
+        t = math.cos(a) * q if random.random() < .5 else random.uniform(-1, 1)
+        x1 = t * 59 / 42 + random.uniform(-.02, .02)
+        y1 = math.sin(a) * q * 22 / 42 * (1 - .35 * t * t)
+        z1 = cima - 18 / 42 * t * t - random.uniform(0, .09)
+        return [(x0, y0, base - .03), (x0 + (x1 - x0) * .36, y0 + (y1 - y0) * .4, base + (z1 - base) * .52), (x1, y1, z1)]
+    cerdas(pelo, 2600, .0075)
+    junta(0)
+
+
+def bledo_cepillo():
+    # Mango torneado, base ovalada de madera negra y las cerdas rectas y tupidas.
+    X, Z = de(354, 772, 1 / 160)
+    torno([(r / 160, Z(y)) for y, r in ((772, 34), (769, 46), (760, 51), (752, 58), (748, 54.5), (744, 59), (736, 60), (731, 55.5), (727, 59), (705, 58), (675, 55), (645, 48), (615, 39), (585, 35.5), (555, 38), (525, 47), (495, 57), (478, 60), (472, 58))], TAPA)
+    base = torno([(r / 160, Z(y)) for y, r in ((473, 150), (469, 200), (462, 219), (452, 223), (440, 216), (428, 224), (408, 227), (392, 221), (384, 212), (378, 203), (374, 190), (372, 0))], TAPA)
+    base.scale = (1, .40, 1)
+
+    def pelo():
+        while True:
+            u, v = random.uniform(-1, 1), random.uniform(-1, 1)
+            if abs(u) ** 5 + abs(v) ** 2.2 <= 1: break
+        x0, y0 = u * 192 / 160, v * 70 / 160
+        x1, y1 = x0 * 1.015 + random.uniform(-.025, .025), y0 * 1.08 + random.uniform(-.025, .025)
+        z1 = Z(110) - random.uniform(0, .11) - .02 * u * u
+        return [(x0, y0, Z(378)), ((x0 + x1) / 2, (y0 + y1) / 2, (Z(378) + z1) / 2), (x1, y1, z1)]
+    cerdas(pelo, 3000, .0095, semilla=5)
+    junta(math.radians(-10))
+
+
+def cepillos():
+    # Cepillo de limpieza: paleta larga con ojal en el mango y un bloque de cerdas cortas.
+    def planta(puntos):
+        return [(x, z) for x, z in puntos]
+    X = Z = lambda v: v
+    media = [(-2.42, .30), (-2.30, .40), (-.20, .40), (-.08, .44), (.08, .40), (.34, .23), (.62, .23), (1.00, .36), (1.45, .45), (1.95, .45), (2.28, .36), (2.44, .18)]
+    orilla = media + [(x, -y) for x, y in reversed(media)]
+    ojo = [(2.06 + .11 * math.cos(TAU * i / 20), .09 * math.sin(TAU * i / 20)) for i in range(20)]
+    o = plano([orilla, ojo], .11, TAPA, X, Z, bisel=.045); o.rotation_euler = (0, 0, 0); o.location = (0, 0, 0)
+    tubo([(1.34 + .58 * math.cos(TAU * i / 16), .27 * math.sin(TAU * i / 16), .10) for i in range(16)], .038, TAPA, cerrado=True)
+    random.seed(3)
+    matas = [(-2.22 + .125 * i + random.uniform(-.012, .012), -.27 + .108 * j + random.uniform(-.012, .012)) for i in range(17) for j in range(6)]
+
+    def pelo():
+        x, y = matas[random.randrange(len(matas))]
+        a, q = random.uniform(0, TAU), math.sqrt(random.random()) * .052
+        dx, dy = math.cos(a) * q, math.sin(a) * q
+        alto = .92 + random.uniform(-.05, .03)
+        return [(x + dx * .7, y + dy * .7, .09), (x + dx, y + dy, .09 + alto * .6), (x + dx * 1.35, y + dy * 1.35, .09 + alto)]
+    cerdas(pelo, 2600, .0095, semilla=9)
+    junta(math.radians(-38))
 
 
 def atomizador():
-    torno([(.52, .03), (.58, 0), (.64, .04), (.65, .12), (.65, 1.62), (.62, 1.80), (.50, 2.00), (.30, 2.14), (.24, 2.20), (.24, 2.30)], NEGRO)
-    torno([(.655, .34), (.662, .35), (.655, .36)], TAPA, tapas=False)
-    estriado(.30, 2.28, 2.50, TAPA, dientes=36, prof=.016)
-    torno([(.20, 2.49), (.19, 2.72)], TAPA)
-    placa([(-.62, 2.80), (-.58, 2.72), (.14, 2.66), (.34, 2.70), (.40, 2.96), (.28, 3.12), (-.16, 3.12), (-.58, 3.00), (-.62, 2.94)], .30, NEGRO, bisel=.07)
-    torno([(.115, 0), (.125, .02), (.125, .14), (.10, .17)], TAPA, pos=(-.60, 0, 2.87), giro=(0, math.radians(-90), 0))
-    tubo([(-.771, 0, 2.87), (-.775, 0, 2.87)], .035, HUECO)
-    tubo([(-.24, 0, 2.70), (-.33, 0, 2.44), (-.30, 0, 2.18), (-.40, 0, 1.98)], .075, TAPA, grosores=[1.15, 1.0, .9, .65])
-    junta(math.radians(18))
+    torno([(.48, .03), (.56, 0), (.61, .05), (.62, .14), (.62, 2.46), (.60, 2.64), (.52, 2.80), (.37, 2.92), (.25, 2.98), (.23, 3.06)], NEGRO)
+    estriado(.285, 3.05, 3.32, TAPA, dientes=40, prof=.015)
+    torno([(.17, 3.31), (.16, 3.52)], TAPA)
+    # cabeza de gatillo: cuerpo, boquilla, y el gatillo que baja por delante
+    placa([(-.66, 3.74), (-.60, 3.62), (-.22, 3.58), (.12, 3.48), (.30, 3.52), (.40, 3.80), (.30, 3.98), (-.06, 4.02), (-.52, 3.92), (-.66, 3.88)], .27, TAPA, bisel=.08)
+    torno([(.11, 0), (.125, .02), (.125, .15), (.095, .18)], NEGRO, pos=(-.63, 0, 3.75), giro=(0, math.radians(-90), 0))
+    tubo([(-.812, 0, 3.75), (-.818, 0, 3.75)], .032, HUECO)
+    tubo([(-.30, 0, 3.62), (-.44, 0, 3.36), (-.42, 0, 3.10), (-.56, 0, 2.90)], .072, TAPA, grosores=[1.2, 1.0, .9, .6])
+    junta(math.radians(14))
 
 
 def secadora():
-    girox = (0, math.radians(90), 0)  # el cañón va acostado: el eje del torno apunta a la derecha
-    torno([(.46, -.90), (.58, -.86), (.66, -.70), (.68, -.40), (.66, .10), (.58, .55), (.46, .82), (.44, .92)], NEGRO, pos=(0, 0, 2.30), giro=girox)
-    torno([(.47, .90), (.485, .93), (.485, 1.02), (.46, 1.05)], TAPA, pos=(0, 0, 2.30), giro=girox)
-    lamina([(.86, .86, 1.04), (.80, .80, 1.14), (1.00, .34, 1.40), (1.04, .28, 1.52)], TAPA, pos=(0, 0, 2.30), giro=girox, exp=3.0)
-    caja(.012, .20, .94, HUECO, pos=(1.525, 0, 2.30), bisel=.002)
-    torno([(.47, -.905), (.49, -.94), (.49, -1.0), (.45, -1.04)], TAPA, pos=(0, 0, 2.30), giro=girox, tapas=False)
-    torno([(.02, -.96), (.47, -.955)], HUECO, pos=(0, 0, 2.30), giro=girox)
-    for r in (.10, .19, .28, .37):
-        tubo([(-1.01, r * math.cos(TAU * i / 12), 2.30 + r * math.sin(TAU * i / 12)) for i in range(12)], .016, GRAFITO, cerrado=True)
-    lamina([(.44, .34, 0), (.52, .40, .10), (.48, .38, .60, .06), (.52, .42, 1.20, .15), (.60, .46, 1.75, .22)], NEGRO, pos=(-.44, 0, .10), exp=2.6)
-    caja(.06, .14, .30, TAPA, pos=(-.07, 0, 1.24), bisel=.028)
-    caja(.06, .14, .18, TAPA, pos=(-.11, 0, .90), bisel=.028)
-    torno([(.15, -.18), (.19, -.10), (.23, .02), (.24, .10)], TAPA, pos=(-.44, 0, .10))
-    tubo([(-.44, 0, -.08), (-.44, .02, -.34), (-.20, .04, -.52), (.16, .04, -.48)], .065, TAPA)
-    junta(math.radians(-22))
+    X, Z = de(340, 585, 1 / 130)
+    # cañón: de la boca (izquierda) a la tapa trasera
+    arriba = {70: 58, 74: 50, 90: 47, 150: 48, 230: 47, 265: 40, 300: 33, 360: 27, 420: 32, 470: 48, 505: 66, 530: 86, 545: 106, 551: 128}
+    abajo = {70: 172, 74: 180, 90: 183, 150: 185, 230: 192, 265: 199, 300: 209, 360: 217, 420: 213, 470: 207, 505: 199, 530: 188, 545: 166, 551: 142}
+    acostado([(X(x), (Z(arriba[x]) + Z(abajo[x])) / 2, Z(arriba[x]) - Z(abajo[x]), (Z(arriba[x]) - Z(abajo[x])) * .86) for x in arriba], BRILLO, exp=2.35)
+    # mango
+    cuerpo([(527, 303, 345), (516, 290, 362), (500, 287, 379), (480, 286, 394), (450, 288, 397), (420, 290, 404), (390, 293, 411), (350, 299, 420), (320, 307, 423), (290, 316, 426), (260, 325, 428), (232, 326, 434), (212, 308, 455), (196, 292, 470)], BRILLO, X, Z, .62, exp=2.6)
+    # boca: aro, fondo oscuro y rejilla
+    zc, r = (Z(58) + Z(172)) / 2, (Z(58) - Z(172)) / 2
+    giro = (0, math.radians(90), 0)
+    torno([(r * .80, 0), (r * 1.0, .0), (r * 1.06, -.07), (r * .93, -.12), (r * .80, -.08)], TAPA, pos=(X(70), 0, zc), giro=giro, tapas=False)
+    torno([(.001, -.02), (r * .84, -.015)], HUECO, pos=(X(70), 0, zc), giro=giro)
+    for k in (.25, .5, .72):
+        tubo([(X(70) - .045, r * k * math.cos(TAU * i / 14), zc + r * k * math.sin(TAU * i / 14)) for i in range(14)], .014, GRAFITO, cerrado=True)
+    for a in (0, 60, 120):
+        u, v = math.cos(math.radians(a)) * r * .8, math.sin(math.radians(a)) * r * .8
+        tubo([(X(70) - .05, -u, zc - v), (X(70) - .05, u, zc + v)], .012, GRAFITO)
+    # ceja trasera dentada y junta de la tapa
+    for i in range(17):
+        a = -1.35 + 2.7 * i / 16
+        caja(.085, .085, .055, TAPA, pos=(X(545) - .10 * (1 - math.cos(a)) * 1.6, -math.sin(abs(a)) * .06 - .18 * math.cos(a), (Z(106) + Z(166)) / 2 + math.sin(a) * .50), bisel=.025)
+    tubo([(X(470), -.40, Z(52)), (X(478), -.455, Z(125)), (X(470), -.40, Z(203))], .010, HUECO)
+    # botón, interruptor y salida del cable
+    frente = -(Z(40) - Z(200)) * .86 / 2
+    o = torno([(0, 0), (.11, .01), (.12, .05), (.09, .075), (0, .085)], BOTON, pos=(X(408), -(Z(30) - Z(215)) * .43 + .02, Z(104)), giro=(math.radians(90), 0, 0)); o.scale = (1.5, 1, 1)
+    y = -(X(420) - X(295)) * .62 / 2
+    caja(50 / 130, .06, 98 / 130, HUECO, pos=(X(328), y + .005, Z(362)), bisel=.028)
+    tubo([(X(334), y - .02, Z(356)), (X(300), y - .14, Z(356))], .10, BOTON, grosores=[.8, 1.1])
+    for i in range(6): torno([(.105, 0), (.125, .015), (.125, .045), (.105, .06)], TAPA, pos=(X(320), 0, Z(580) + i * .068))
+    tubo([(X(368) + .15 * math.cos(TAU * i / 14), 0, Z(566) + .15 * math.sin(TAU * i / 14)) for i in range(14)], .048, TAPA, cerrado=True)
+    junta(math.radians(26))
 
 
 PRODUCTOS = {'inv_cool_care': cool_care, 'inv_after_shave': after_shave, 'inv_navajas': navajas, 'inv_rollos_collar': rollos_collar,
              'inv_gel': gel, 'inv_papel_higienico': papel_higienico, 'inv_jabon_manos': jabon_manos, 'inv_limpiador_pisos': limpiador_pisos,
              'inv_cloro': cloro, 'inv_jabon_polvo': jabon_polvo,
              'her_clipper': clipper, 'her_trimmer': trimmer, 'her_shaver': shaver, 'her_tijeras': tijeras, 'her_porta_navajas': porta_navajas,
-             'her_peinetas': peinetas, 'her_cepillos': cepillos, 'her_atomizador': atomizador, 'her_secadora': secadora}
+             'her_peinetas': peinetas, 'her_cepillos': cepillos, 'her_bledo': bledo, 'her_bledo_cepillo': bledo_cepillo, 'her_atomizador': atomizador, 'her_secadora': secadora}
 BLANCOS = {'inv_papel_higienico'}
-DESDE_ARRIBA = {'inv_rollos_collar': 19, 'inv_papel_higienico': 17, 'her_peinetas': 30}
+DESDE_ARRIBA = {'inv_rollos_collar': 19, 'inv_papel_higienico': 17, 'her_peinetas': 30, 'her_cepillos': 34, 'her_bledo_cepillo': 13, 'her_bledo': 9, 'her_porta_navajas': 6}
 
 
 # ---------- estudio ----------
@@ -454,7 +619,7 @@ def estudio(blanco, puntos, elevacion):
     co.location = loc + (loc - c) * .06
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     f = w.node_tree.nodes['Background']; f.inputs['Color'].default_value = (1, 1, 1, 1)
-    f.inputs['Strength'].default_value = .55 if blanco else .07
+    f.inputs['Strength'].default_value = .55 if blanco else .13
     # Mesa que no se ve: recibe el piso de luz y evita que se vea flotando.
     bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, bajo.z - .002))
     piso = bpy.context.object; piso.data.materials.append(material('mesa', .8, .9)); piso.visible_camera = False
@@ -463,11 +628,15 @@ def estudio(blanco, puntos, elevacion):
         luz('relleno', (5.0, -3.5, 2.5), 60, 3.0, 5.0, c)
         luz('atras', (2.5, 4.0, 5.0), 110, 3.0, 3.0, c)
     else:
-        # Dos cajas de luz altas y angostas: son las franjas suaves que se ven en los costados del polvo.
-        luz('izquierda', (c.x - 4.6, -2.3, c.z + .3), 150, 1.5, 7.0, c)
-        luz('derecha', (c.x + 4.8, -1.5, c.z + .2), 110, 1.1, 7.0, c)
-        luz('frente', (c.x - .8, -7.0, c.z + 2.0), 55, 5.0, 4.0, c)
-        luz('arriba', (c.x - .5, -.8, sobre.z + 3.2), 70, 3.0, 3.0, c)
+        # Franjas altas en los costados, una suave enfrente y dos por detrás: el negro queda negro y
+        # los brillos dibujan cada pieza, que a tamaño de tarjeta es lo que deja reconocerla.
+        luz('izquierda', (c.x - 4.6, -2.3, c.z + .3), 270, 1.5, 7.0, c)
+        luz('derecha', (c.x + 4.8, -1.5, c.z + .2), 200, 1.1, 7.0, c)
+        luz('franja', (c.x - 2.2, -6.0, c.z + .6), 90, .8, 7.0, c)
+        luz('frente', (c.x + 1.4, -6.5, c.z + 3.2), 110, 4.5, 3.0, c)
+        luz('arriba', (c.x - .5, -.8, sobre.z + 3.2), 150, 3.0, 3.0, c)
+        luz('canto', (c.x - 3.6, 3.2, c.z + 1.5), 160, 1.2, 6.0, c)
+        luz('canto2', (c.x + 3.6, 3.4, c.z + 1.2), 160, 1.2, 6.0, c)
 
 
 def encuadra(im):
