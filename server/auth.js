@@ -88,6 +88,7 @@ export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'POST', path: '/inventario/consumo', managerPermission: PERMISSIONS.INVENTORY_CONSUME },
   { method: 'POST', path: '/inventario/surtir' },
   { method: 'POST', path: '/inventario/contar' },
+  { method: 'POST', path: '/inventario/minimo' },
   { method: 'POST', path: '/inventario/movimientos/:id/anular', managerPermission: PERMISSIONS.INVENTORY_CONSUME },
   { method: 'GET', path: '/fallas', managerPermission: PERMISSIONS.INVENTORY_READ },
   { method: 'POST', path: '/fallas', managerPermission: PERMISSIONS.FAULTS_REPORT },

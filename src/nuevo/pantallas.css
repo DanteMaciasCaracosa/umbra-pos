@@ -169,7 +169,10 @@
 .nv-inv > b { display: flex; align-items: center; min-height: 40px; margin-top: 4px; font-size: 15px; line-height: 20px; }
 .nv-inv small { font-size: 14px; line-height: 19px; color: var(--gri); } .nv-inv small b { font-size: 18px; color: #000; }
 .nv .nv-inv-mal { color: #b3102a; font-weight: 600; } .nv .nv-inv-ojo { color: #7a5a17; font-weight: 600; }
-.nv-prod.nv-inv-fallas { min-height: 84px; gap: 14px; }
+.nv-inv-apartados { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.nv-inv-apartados .nv-pliegue { margin: 0; } .nv-inv-apartados .nv-pliegue > div { padding: 0 12px 12px; }
+.nv-inv-apartados .nv-pliegue > div > .nv-gasto { padding-left: 6px; padding-right: 6px; }
+.nv-inv-apartados .nv-inv { box-shadow: 0 0 0 1px rgba(0,0,0,.07); border-radius: 18px; }
 .nv-inv-ficha { display: flex; flex-direction: column; align-items: center; text-align: center; } .nv-inv-ficha h2 { margin: 2px 40px 6px; font-size: 22px; line-height: 28px; }
 .nv-inv-cuentas { margin-bottom: 8px; } .nv-inv-cuentas .nv-par b { font-size: 18px; }
 .nv-inv-pregunta { margin: 10px 0 8px; text-align: center; font-size: 15px; color: var(--gri); }
@@ -187,5 +190,7 @@
 .nv-inv-falla p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; } .nv-inv-falla small { display: block; margin-top: 6px; font-size: 14px; line-height: 19px; color: var(--gri); }
 .nv-inv-falla .nv-boton { margin-top: 12px; }
 .nv-inv-vieja h2, .nv-inv-vieja p { color: var(--gri); }
-.nv-inv-pie { display: flex; flex-direction: column; }
 .nv-medio .nv-invs { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+
+.nv-inv-minimo { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 2px; border-bottom: 1px solid #ececec; text-align: left; color: #6b6b6b; font-size: 14px; } .nv-inv-minimo b { color: #000; font-weight: 500; }
+.nv-inv-fallas-l + .nv-pila { margin-top: 12px; }

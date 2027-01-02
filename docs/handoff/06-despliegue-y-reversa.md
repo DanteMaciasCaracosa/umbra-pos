@@ -7,7 +7,15 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: Inventario y fallas de herramientas (1-ene-2027, 23:55)
+## Publicado ahora: apartados cerrados, mínimos con correo e imágenes nuevas (2-ene-2027, 00:36)
+
+- Inventario con apartados cerrados; «Fallas de herramientas» es un apartado más, con una imagen por herramienta. Imágenes rehechas en negro total (`pruebas/diseno-nuevo/imagenes-inventario.py`).
+- El administrador pone en cada producto desde cuántos avisar (0 = solo al acabarse): punto rojo en el menú y un correo a umbrabarbershop@gmail.com, uno por producto hasta que se vuelva a surtir. Se revisa tras cada movimiento y cada 5 minutos.
+- Servidor: `inventario.js`, `auth.js` (ruta `/inventario/minimo`) y `index.js`. Tabla nueva `pos_inventario_minimos`.
+- n8n: flujo aparte «POS: aviso de pocas existencias» (`docs/handoff/n8n_aviso_inventario.py`, `--apagar` para quitarlo). No toca los flujos del bot; solo acepta llamadas desde dentro del servidor.
+- Regresar la app: `/home/admin/pos-backups/nuevo_20270102_063640/regresar.sh`. Regresar el servidor: `/home/admin/pos-backups/inventario2_20270102_063241/regresar.sh` (no borra datos). Primero la app y después el servidor.
+
+## Publicado antes: Inventario y fallas de herramientas (1-ene-2027, 23:55)
 
 - La pestaña «Productos» se cambió por «Inventario» (insumos de trabajo, limpieza y polvo en venta) con sus fallas de herramientas. La venta de polvo se hace desde el ticket.
 - Servidor: `inventario.js` nuevo, `auth.js` y dos líneas en `index.js`. Tablas nuevas `pos_inventario_movimientos` y `pos_fallas` (se crean al primer uso).

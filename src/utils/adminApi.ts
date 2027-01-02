@@ -530,7 +530,7 @@ export interface ArticuloInventario {
   nombre: string
   grupo: 'trabajo' | 'limpieza'
   /** null mientras nadie haya contado cuántos hay. */
-  existencias: Array<{ destino: Destino; cantidad: number | null; actualizado: string | null }>
+  existencias: Array<{ destino: Destino; cantidad: number | null; actualizado: string | null; minimo: number; bajo: boolean }>
 }
 export interface MovimientoInventario {
   id: number
@@ -557,6 +557,7 @@ export interface Falla {
 export const getInventario = () => request<Inventario & { ok: boolean }>('/inventario')
 export const registrarConsumo = (x: { item: string; cantidad: number; registroId: string }) => request<{ ok: boolean }>('/inventario/consumo', 'POST', x)
 export const registrarExistencia = (tipo: 'surtir' | 'contar', x: { item: string; destino: Destino; cantidad: number; registroId: string }) => request<{ ok: boolean }>(`/inventario/${tipo}`, 'POST', x)
+export const ponerMinimo = (x: { item: string; destino: Destino; minimo: number }) => request<{ ok: boolean }>('/inventario/minimo', 'POST', x)
 export const anularMovimiento = (id: number) => request<{ ok: boolean }>(`/inventario/movimientos/${id}/anular`, 'POST', {})
 export const getFallas = () => request<{ ok: boolean; fallas: Falla[] }>('/fallas')
 export const reportarFalla = (x: { herramienta: string; medida?: string; otra?: string; descripcion: string; registroId: string }) => request<{ ok: boolean }>('/fallas', 'POST', x)

@@ -1523,7 +1523,23 @@ registerBotFallosRoutes(router, createBotFallosService({ clientesPool, pool }))
 
 registerCajaRoutes(router, cajaService)
 registerEquipoRoutes(router, equipoService)
-registerInventarioRoutes(router, createInventarioService({ pool }))
+// El correo de pocas existencias sale por n8n, al mismo buzón que las solicitudes de asesor.
+const inventario = createInventarioService({
+  pool,
+  enviar: async (correo) => {
+    const response = await fetch(`${N8N_INTERNAL_URL}${process.env.N8N_INVENTARIO_PATH || '/webhook/pos-inventario-aviso'}`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(20_000),
+      headers: { 'Content-Type': 'application/json', 'x-notify-token': NOTIFY_TOKEN },
+      body: JSON.stringify(correo),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok || body.ok !== true) throw new Error(`n8n respondió ${response.status} sin confirmar el correo`)
+  },
+})
+registerInventarioRoutes(router, inventario)
+// Las ventas de polvo no pasan por el inventario: se revisa también cada 5 minutos.
+setInterval(() => { inventario.revisar().catch((error) => console.error('Aviso de inventario:', error.message)) }, 5 * 60_000).unref()
 
 router.post('/reset-state', async (req, res) => {
   if (req.adminRol !== 'admin') return res.status(403).json({error: 'Solo admin puede reiniciar Caja.'})

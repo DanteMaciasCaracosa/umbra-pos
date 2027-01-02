@@ -18,7 +18,7 @@ import { Icono } from './iconos'
 import { Espera } from './espera'
 import { Cliente, Clientes } from './personas'
 import { Gasto, Gastos, Ticket } from './venta'
-import { Fallas, Inventario, useFallas } from './inventario'
+import { Inventario, useFallas, usePorAcabarse } from './inventario'
 import './nuevo.css'
 import './pantallas.css'
 
@@ -53,7 +53,6 @@ const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
     case 'barbero': return esAdmin() ? <Barbero id={r.id} /> : null
     case 'retardos': return <Retardos />
     case 'limpieza': return <Limpieza />
-    case 'fallas': return <Fallas />
     case 'gasto': return esAdmin() ? <Gasto fecha={r.fecha} gasto={r.gasto} /> : null
   }
 }
@@ -89,6 +88,8 @@ const usePC = () => {
 const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void; aSeccion: (x: Seccion) => void }> = ({ actual, aPestana, aSeccion }) => {
   const count = useContext(Piden).length
   const [sale, setSale] = useState(false)
+  const porAcabarse = usePorAcabarse()
+  const fallas = (useFallas(esAdmin()).datos || []).filter((x) => !x.resuelta).length
   return (
     <aside className="nv-lado">
       <Logo />
@@ -98,7 +99,7 @@ const Lado: React.FC<{ actual: Pestana | Seccion; aPestana: (x: Pestana) => void
             {grupo.map((x) => {
               const de = pestanas().find(([p]) => p === x)
               const [t, i] = de ? [de[1], de[2]] : SECCIONES[x as Seccion]
-              return <button key={x} type="button" aria-current={actual === x ? 'page' : undefined} onClick={() => { if (de) aPestana(de[0]); else aSeccion(x as Seccion) }}><Img n={i} l={30} />{t}{x === 'chats' && count > 0 && <i aria-label="Hay chats que piden atención">{count}</i>}</button>
+              return <button key={x} type="button" aria-current={actual === x ? 'page' : undefined} onClick={() => { if (de) aPestana(de[0]); else aSeccion(x as Seccion) }}><Img n={i} l={30} />{t}{x === 'chats' && count > 0 && <i aria-label="Hay chats que piden atención">{count}</i>}{x === 'inventario' && porAcabarse + fallas > 0 && <i aria-label={porAcabarse > 0 ? 'Hay productos por acabarse' : 'Hay fallas pendientes'}>{porAcabarse + fallas}</i>}</button>
             })}
           </div>
         ))}
@@ -126,6 +127,7 @@ export const AppNueva: React.FC<{ avisoCierre?: boolean }> = ({ avisoCierre }) =
   const [aviso, setAviso] = useState<Aviso | null>(null)
   // El administrador ve en la barra que hay herramientas por atender.
   const pendientes = (useFallas(admin).datos || []).filter((x) => !x.resuelta).length
+  const porAcabarse = usePorAcabarse()
   const [raiz, setRaiz] = useState<HTMLElement | null>(null)
   const hojas = useRef<Array<() => void>>([])
   const serie = useRef(1)
@@ -219,7 +221,7 @@ export const AppNueva: React.FC<{ avisoCierre?: boolean }> = ({ avisoCierre }) =
   const Barra = (
     <nav aria-label="Principal" className="nv-nav">
       {pestanas().map(([p, t, i]) => (
-        <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}><Img n={i} l={p === 'caja' ? 36 : 32} />{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}{p === 'inventario' && pendientes > 0 && <i aria-label="Hay fallas pendientes" />}</button>
+        <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}><Img n={i} l={p === 'caja' ? 36 : 32} />{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}{p === 'inventario' && (porAcabarse > 0 || pendientes > 0) && <i aria-label={porAcabarse > 0 ? 'Hay productos por acabarse' : 'Hay fallas pendientes'} />}</button>
       ))}
     </nav>
   )
