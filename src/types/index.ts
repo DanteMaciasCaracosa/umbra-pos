@@ -167,6 +167,10 @@ export interface CitaAdmin {
   historial?: Array<{ inicio: string; status_cita: string }>
 }
 
+/** Un evento de Google Calendar: de una cita (`citaId`) o una hora apartada a mano. */
+export interface EventoAgenda { citaId: number | null; inicio: string | null; fin: string | null; diaCompleto: boolean; colorId: string; titulo: string }
+export interface Agenda { calendario: boolean; colorBase: string; eventos: EventoAgenda[] }
+
 export interface HistorialEvento {
   tipo: 'ban'
   id: number

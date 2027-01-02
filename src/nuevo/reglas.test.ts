@@ -3,7 +3,7 @@ import test from 'node:test'
 import type { CitaAdmin, DailyRecord, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import {
-  agruparCitas, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enInicio, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
+  agendaDelDia, colorIdDeCita, avanceFases, barrasDe, completa, cuandoFue, dicho, enFila, enInicio, enOrden, enlaceTel, estadoCita, faltaPara, finDeMes, frecuentes, gastosDe, hora, horaLibre, iniciales, lunesDe, masDias, masMeses,
   colaDe, cubrirLimpieza, horaDeLugar, horaTexto, periodo, pesos, queSeHizo, repartoLimpieza, registrosDe, renglonesDe, telefonoCorto, textoFase, textoRango, tonoMinutos, turnoDelDia, ventasDeProductos, sillaDe } from './reglas.ts'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 
@@ -81,11 +81,18 @@ test('fases y minutos de la visita', () => {
   assert.equal(faltaPara(mx('18:02'), AHORA), 'Llega en 2 h 10 min')
 })
 
-test('citas de hoy: en servicio, pasadas de la más cercana a la más lejana y las que vienen al final', () => {
-  const lista = [cita(1, '11:00', { status_cita: 'finalizada' }), cita(2, '14:00'), cita(3, '15:40'), cita(4, '17:00'), cita(5, '16:00')]
-  assert.deepEqual(agruparCitas(lista, HOY, HOY, AHORA).map((g) => [g.titulo, g.citas.map((x) => x.id)]), [['En servicio', [3]], ['Ya pasaron', [2, 1]], ['Más tarde', [5, 4]]])
-  assert.deepEqual(agruparCitas(lista, '2026-12-29', HOY, AHORA).map((g) => g.titulo), [''])
-  assert.deepEqual(agruparCitas([], HOY, HOY, AHORA), [])
+test('la agenda del día: citas con el color del calendario, horas bloqueadas y huecos libres', () => {
+  const ev = (a: string, b: string, x = {}) => ({ citaId: null, inicio: mx(a), fin: mx(b), diaCompleto: false, colorId: '', titulo: '', ...x })
+  const agenda = { calendario: true, colorBase: '#000000', eventos: [ev('09:00', '09:20', { citaId: 1, colorId: '10' }), ev('14:00', '14:40', { titulo: '⛔ Comida', colorId: '3' })] }
+  const dia = agendaDelDia(HOY, [cita(1, '09:00'), cita(2, '09:20', { status_cita: 'cancelada' })], agenda)
+  // 27 horarios de 9:00 a 5:40, menos el de la cita y los dos de la comida.
+  assert.equal(dia.filter((x) => x.tipo === 'libre').length, 24)
+  assert.deepEqual(dia.slice(0, 2).map((x) => [x.tipo, x.tipo === 'cita' ? x.colorId : '']), [['cita', '10'], ['libre', '']])
+  assert.deepEqual(dia.flatMap((x) => (x.tipo === 'bloqueo' ? [[x.titulo, x.colorId]] : [])), [['Comida', '3']])
+  // Sin calendario no se inventan huecos; el fin de semana no se atiende.
+  assert.deepEqual(agendaDelDia(HOY, [cita(1, '09:00', { confirmacion: 'ocho-pm' })], { calendario: false, colorBase: '', eventos: [] }).map((x) => [x.tipo, x.tipo === 'cita' ? x.colorId : '']), [['cita', '5']])
+  assert.equal(agendaDelDia('2027-01-02', [], { calendario: true, colorBase: '', eventos: [] }).length, 0)
+  assert.equal(colorIdDeCita(cita(1, '09:00', { status_cita: 'inasistencia' }), { colorId: '' }), '11')
 })
 
 test('lista de espera: la hora que se está ofreciendo y a qué grupos', () => {

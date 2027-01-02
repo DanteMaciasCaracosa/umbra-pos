@@ -7,7 +7,14 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: todo objeto en negro y borrar movimientos (2-ene-2027, 02:04)
+## Publicado ahora: Citas con huecos libres y colores del calendario (2-ene-2027, 02:19)
+
+- Citas muestra el día hora por hora: cada cita con el color que tiene en Google Calendar, las horas apartadas y los huecos «Libre» (lunes a viernes, 9:00 a 5:40 cada 20 minutos, igual que el asistente).
+- Servidor: `agenda.js` (nuevo), 4 líneas en `index.js` y el permiso en `auth.js`. n8n: flujo aparte «POS: agenda del día (solo lectura)» (`docs/handoff/n8n_agenda.py`; `--apagar` lo desactiva). Si no responde, Citas muestra solo las citas.
+- Al gerente no se le informan los colores de confirmación ni teléfonos de los títulos.
+- Regresar la app: `/home/admin/pos-backups/nuevo_20270102_081904/regresar.sh`. Regresar el servidor: `/home/admin/pos-backups/agenda1_20270102_081445/regresar.sh`. Primero la app y después el servidor.
+
+## Publicado antes: todo objeto en negro y borrar movimientos (2-ene-2027, 02:04)
 
 - Imágenes de insumos y herramientas totalmente negras (regla en `CLAUDE.md`); Cool Care y after shave con su forma real.
 - El administrador borra un movimiento de inventario dejándolo presionado (se marca `borrado_at`; no se destruye). Servidor: `inventario.js` y `auth.js`.

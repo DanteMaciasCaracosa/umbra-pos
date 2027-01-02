@@ -1,8 +1,8 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react'
-import type { CitaAdmin } from '../types'
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { Agenda, CitaAdmin } from '../types'
 import { usePos } from '../context/PosContext'
 import { useChatAttention } from '../context/ChatAttentionContext'
-import { cancelarCita, getCita, getCliente, markChatAppointmentAttended } from '../utils/adminApi'
+import { cancelarCita, getAgenda, getCita, getCliente, markChatAppointmentAttended } from '../utils/adminApi'
 import { esAdmin } from '../utils/adminAuth'
 import { calculateTicketTotal, getTicketBarbers } from '../utils/calculations'
 import { nombreBarbero } from '../utils/equipo'
@@ -15,7 +15,7 @@ import { CorregirAsistencia, HistorialAnterior } from './gerente'
 import { Icono } from './iconos'
 import { Dias } from './tiempo'
 import {
-  DOS_HORAS, agruparCitas, dicho, enInicio, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, SILLAS, telefonoCorto, textoFase, tonoMinutos,
+  COLOR_CALENDARIO, DOS_HORAS, PASO_MS, SIGNIFICADOS, agendaDelDia, dicho, diaSemana, enInicio, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, SILLAS, telefonoCorto, textoFase, tonoMinutos, type RenglonAgenda,
 } from './reglas'
 
 const UNA_HORA = 60 * 60_000
@@ -79,38 +79,64 @@ export const Inicio: React.FC = () => {
   )
 }
 
-const Lista: React.FC<{ citas: CitaAdmin[]; fecha: string; hoy: string; ahora: number }> = ({ citas, fecha, hoy, ahora }) => {
+/** El día hora por hora, como en el calendario: citas con su color, horas bloqueadas y huecos libres. */
+const DelDia: React.FC<{ renglones: RenglonAgenda[]; base: string; fecha: string; hoy: string; ahora: number }> = ({ renglones, base, fecha, hoy, ahora }) => {
   const { ir } = useNav()
   const turno = useTurno()
+  const marca = useRef<HTMLDivElement>(null)
+  const esHoy = fecha === hoy
+  // Hoy se abre en la hora actual; lo de antes queda hacia arriba.
+  useEffect(() => {
+    const el = marca.current, caja = el?.closest('main')
+    if (el && caja) caja.scrollTop += el.getBoundingClientRect().top - caja.getBoundingClientRect().top - caja.clientHeight * 0.25
+  }, [fecha])
+  const sigue = esHoy ? renglones.findIndex((x) => x.a > ahora) : -1
+  const reloj = (ms: number) => hora(new Date(ms).toISOString())
+  const color = (id: string) => ({ '--c': (id && COLOR_CALENDARIO[id]) || base }) as React.CSSProperties
   return (
-    <>
-      {agruparCitas(citas, fecha, hoy, ahora).map((g) => (
-        <section key={g.titulo || 'todas'}>
-          {g.titulo && <h2 className="nv-h3">{g.titulo}</h2>}
-          <div className={`nv-tarjeta nv-citas-l ${g.titulo === 'En servicio' ? 'nv-activa' : ''}`}>
-            {g.citas.map((x) => {
-              const e = estadoCita(x, ahora)
-              const min = minutosDe(x, ahora)
-              return (
-                <button key={x.id} type="button" className="nv-renglon nv-cita" onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
-                  <time>{hora(x.inicio)}</time>
-                  <span className="nv-texto">
-                    <b>{nombreDe(x)}</b>
-                    {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min, turno) : queSeHizo(x.visit_ticket!)}</small>}
-                    {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
-                    {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
-                  </span>
-                  <EstadoDe cita={x} ahora={ahora} />
-                  {e === 'servicio' && <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b>}
-                </button>
-              )
-            })}
+    <div className="nv-agenda">
+      {renglones.map((r, i) => (
+        <React.Fragment key={r.tipo === 'cita' ? `c${r.cita.id}` : `${r.tipo}${r.a}${r.tipo === 'bloqueo' ? r.titulo : ''}`}>
+          {i === sigue && <div ref={marca} className="nv-ahora"><span>Ahora {reloj(ahora)}</span></div>}
+          <div className={`nv-h ${r.tipo === 'libre' && esHoy && r.a + PASO_MS <= ahora ? 'nv-ido' : ''}`}>
+            <time>{reloj(r.a)}</time>
+            {r.tipo === 'libre' ? <div className="nv-hueco">Libre</div>
+              : r.tipo === 'bloqueo' ? (
+                <div className="nv-bloqueo" style={color(r.colorId)}><b>{r.titulo}</b>{r.hasta - r.a > PASO_MS && <small>Hasta las {reloj(r.hasta)}</small>}</div>
+              ) : (() => {
+                const x = r.cita
+                const e = estadoCita(x, ahora)
+                const min = minutosDe(x, ahora)
+                return (
+                  <button type="button" data-color={r.colorId || 'base'} style={color(r.colorId)} className={`nv-cita nv-bloque ${r.colorId ? 'nv-tinte' : ''} ${e === 'servicio' ? 'nv-activa' : ''}`} onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
+                    <span className="nv-texto">
+                      <b>{nombreDe(x)}</b>
+                      {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min, turno) : queSeHizo(x.visit_ticket!)}</small>}
+                      {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
+                      {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
+                    </span>
+                    <span className="nv-lado-c">
+                      <EstadoDe cita={x} ahora={ahora} />
+                      {e === 'servicio' && <b className={`nv-min nv-m-${tonoMinutos(min)}`}>{min} min</b>}
+                    </span>
+                  </button>
+                )
+              })()}
           </div>
-        </section>
+        </React.Fragment>
       ))}
-    </>
+    </div>
   )
 }
+
+/** Qué quiere decir cada color. Al gerente no se le informan las confirmaciones. */
+const Colores: React.FC<{ base: string; admin: boolean }> = ({ base, admin }) => (
+  <ul className="nv-colores" aria-label="Qué significa cada color">
+    {SIGNIFICADOS.filter(([id]) => admin || (id !== '5' && id !== '10')).map(([id, texto]) => (
+      <li key={id || 'base'}><i style={{ background: (id && COLOR_CALENDARIO[id]) || base }} />{!id && !admin ? 'Cita' : texto}</li>
+    ))}
+  </ul>
+)
 
 const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`
 const sinAcentos = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -133,6 +159,19 @@ export const Citas: React.FC<{ fecha?: string }> = ({ fecha }) => {
     return busca ? todas?.filter((x) => sinAcentos(x.cliente_nombre || '').includes(busca)) : todas
   }, [todas, texto])
   const faltas = (datos || []).filter((x) => x.status_cita === 'inasistencia').length
+  const { datos: agenda, error: sinAgenda } = useDatos<Agenda>(`agenda:${dia}`, () => getAgenda(dia), 30_000)
+  const busca = Boolean(texto.trim())
+  // Al buscar por nombre solo salen las citas que coinciden, sin huecos.
+  const renglones = useMemo(() => {
+    const todos = agendaDelDia(dia, todas || [], agenda)
+    if (!busca) return todos
+    const ids = new Set((datos || []).map((x) => x.id))
+    return todos.filter((x) => x.tipo === 'cita' && ids.has(x.cita.id))
+  }, [dia, todas, datos, agenda, busca])
+  const libres = renglones.filter((x) => x.tipo === 'libre' && x.a + PASO_MS > ahora).length
+  const listo = Boolean(datos && (agenda || sinAgenda))
+  const finDeSemana = [0, 6].includes(diaSemana(dia))
+  const base = agenda?.colorBase || '#000000'
   return (
     <div className="nv-pan">
       <Cabeza titulo="Citas" />
@@ -140,10 +179,16 @@ export const Citas: React.FC<{ fecha?: string }> = ({ fecha }) => {
       <main className="nv-aire nv-citas">
         {seccion && <aside className="nv-tarjeta nv-mes-t"><Mes grande mes={mes} cambiaMes={setMes} hoy={currentDate} a={dia} elige={setElegido} desde={desde} hasta={hasta} /></aside>}
         <div>
-          <div className="nv-dia"><h2>{dia === currentDate ? 'Hoy' : larga(dia)}</h2><p>{datos?.length ? `${cuantas(datos.length, 'cita', 'citas')}${faltas ? `, ${cuantas(faltas, 'inasistencia', 'inasistencias')}` : ''}` : ''}</p></div>
+          <div className="nv-dia"><h2>{dia === currentDate ? 'Hoy' : larga(dia)}</h2><p>{listo ? [datos!.length ? `${cuantas(datos!.length, 'cita', 'citas')}${faltas ? `, ${cuantas(faltas, 'inasistencia', 'inasistencias')}` : ''}` : '', libres && !busca ? cuantas(libres, 'libre', 'libres') : ''].filter(Boolean).join(' · ') : ''}</p></div>
           <Falla>{error}</Falla>
           {!admin && Boolean(todas?.length) && <Buscador valor={texto} cambia={setTexto} pista="Buscar por nombre" />}
-          {!datos ? !error && <Cargando /> : datos.length ? <Lista citas={datos} fecha={dia} hoy={currentDate} ahora={ahora} /> : <Vacio titulo="Sin citas">{texto.trim() ? 'Ninguna cita de ese día tiene ese nombre.' : 'Ese día no tiene citas agendadas.'}</Vacio>}
+          {!listo ? !error && <Cargando /> : renglones.length ? (
+            <>
+              <Colores base={base} admin={admin} />
+              {!agenda?.calendario && <p className="nv-nota-g">No se pudo leer el calendario: se muestran solo las citas, sin huecos libres.</p>}
+              <DelDia renglones={renglones} base={base} fecha={dia} hoy={currentDate} ahora={ahora} />
+            </>
+          ) : <Vacio titulo="Sin citas">{busca ? 'Ninguna cita de ese día tiene ese nombre.' : finDeSemana ? 'Sábado y domingo no se atiende.' : agenda?.calendario ? 'Ese día no queda ningún horario.' : 'Ese día no tiene citas agendadas.'}</Vacio>}
         </div>
       </main>
     </div>
@@ -178,7 +223,7 @@ export const Cita: React.FC<{ id: number; previa?: CitaAdmin }> = ({ id, previa 
   const sentado = fecha === currentDate && (e === 'servicio' || e === 'sin-registrar')
   const silla = sillaDe(e, deHoy?.find((x) => Number(x.id) === id)?.confirmacion ?? cita.confirmacion, min)
   const aviso = attentionForAppointment(id)
-  const cambio = () => { void recarga(); refresca('citas:'); refresca('cliente:') }
+  const cambio = () => { void recarga(); refresca('citas:'); refresca('agenda:'); refresca('cliente:') }
   // Lo que el gerente puede hacer con una cita, con las mismas reglas de siempre.
   const cerrada = Boolean(records[fecha]?.isClosed)
   const activaHoy = ['pendiente', 'finalizada'].includes(cita.status_cita)

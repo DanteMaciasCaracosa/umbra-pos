@@ -3,7 +3,7 @@ import { notificarCierreGerente, pareceTelefono } from './gerente.ts'
 import type {
   ClienteResumen,
   ClientePerfil,
-  CitaAdmin,
+  Agenda, CitaAdmin,
   ListaResponse,
   RetardoBarbero,
   Barbero,
@@ -148,6 +148,8 @@ export const getCitasPorFecha = (fecha: string, params: { page?: number; limit?:
   requireGerenteNameOnlyFilter({ ...params, fecha })
   return request<ListaResponse<CitaAdmin>>(`/citas${qs({ fecha, ...params })}`)
 }
+
+export const getAgenda = (fecha: string) => request<Agenda>(`/agenda${qs({ fecha })}`)
 
 export const getCitasCliente = (telefono: string, params: { page?: number; limit?: number } = {}) => {
   requireAdminContactAccess()

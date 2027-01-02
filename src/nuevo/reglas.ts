@@ -1,5 +1,5 @@
 // Reglas del diseño nuevo, sin React ni red, para poder probarlas.
-import type { CitaAdmin, DailyRecord, Expense, RetardoBarbero, Ticket } from '../types'
+import type { Agenda, CitaAdmin, DailyRecord, EventoAgenda, Expense, RetardoBarbero, Ticket } from '../types'
 import type { WaitlistCliente } from '../utils/adminApi'
 import { getCleaningRotationWeeks } from '../utils/cleaningRotation.js'
 import { calculateFinancialSummary, calculateTicketTotal, getServicePrice, type FinancialSummary } from '../utils/calculations'
@@ -173,20 +173,58 @@ export const enInicio = (citas: CitaAdmin[], ahora: number): { recientes: CitaAd
   return { recientes, demas: fila.filter((x) => !recientes.includes(x)) }
 }
 
-export interface GrupoCitas { titulo: string; citas: CitaAdmin[] }
-/** Hoy: en servicio, las que ya pasaron (de la más cercana a la más lejana) y al final las que vienen. */
-export const agruparCitas = (citas: CitaAdmin[], fecha: string, hoy: string, ahora: number): GrupoCitas[] => {
-  const orden = [...citas].sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio))
-  const grupo = (titulo: string, lista: CitaAdmin[]) => (lista.length ? [{ titulo, citas: lista }] : [])
-  if (fecha !== hoy) return grupo('', fecha < hoy ? orden.reverse() : orden)
-  const enServicio = (x: CitaAdmin) => estadoCita(x, ahora) === 'servicio'
-  const luego = (x: CitaAdmin) => Date.parse(x.inicio) > ahora
-  const atras = [...orden].reverse()
-  return [
-    ...grupo('En servicio', atras.filter(enServicio)),
-    ...grupo('Ya pasaron', atras.filter((x) => !enServicio(x) && !luego(x))),
-    ...grupo('Más tarde', orden.filter(luego)),
-  ]
+// ---------- agenda del día: citas, horas bloqueadas y huecos libres ----------
+/** Los mismos horarios que ofrece el asistente: cada 20 minutos, de 9:00 a. m. a 5:40 p. m., de lunes a viernes. */
+export const PASO_MS = 20 * MINUTO
+export const PRIMERA_CITA = 9 * 60, ULTIMA_CITA = 17 * 60 + 40
+/** Los colores de Google Calendar, por su número. */
+export const COLOR_CALENDARIO: Record<string, string> = {
+  '1': '#7986cb', '2': '#33b679', '3': '#8e24aa', '4': '#e67c73', '5': '#f6bf26', '6': '#f4511e', '7': '#039be5', '8': '#616161', '9': '#3f51b5', '10': '#0b8043', '11': '#d50000',
+}
+/** Lo que significa cada color que pone el sistema. Sin número es el color propio del calendario: todavía sin confirmar. */
+export const SIGNIFICADOS: Array<[string, string]> = [['', 'Sin confirmar'], ['5', 'Confirmó 8 p.m.'], ['10', 'Confirmó 2 h antes'], ['9', 'Lista de espera'], ['8', 'No contestó'], ['11', 'Inasistencia']]
+/** El color de una cita: el del calendario; si no se pudo leer, el que le corresponde por lo que ya se sabe de ella. */
+export const colorIdDeCita = (cita: CitaAdmin, evento?: Pick<EventoAgenda, 'colorId'>): string => {
+  if (cita.status_cita === 'inasistencia') return '11'
+  if (evento) return evento.colorId
+  if (cita.confirmacion === 'dos-horas') return '10'
+  if (cita.confirmacion === 'ocho-pm') return '5'
+  if (cita.sin_respuesta_llamadas) return '8'
+  return cita.source?.startsWith('waitlist') ? '9' : ''
+}
+export type RenglonAgenda =
+  | { tipo: 'cita'; a: number; cita: CitaAdmin; colorId: string }
+  | { tipo: 'bloqueo'; a: number; hasta: number; titulo: string; colorId: string }
+  | { tipo: 'libre'; a: number }
+/** El día en orden: cada cita, cada hora bloqueada en el calendario y, si el calendario se pudo leer, cada hueco libre. */
+export const agendaDelDia = (fecha: string, citas: CitaAdmin[], agenda?: Agenda | null): RenglonAgenda[] => {
+  const eventos = agenda?.calendario ? agenda.eventos : []
+  const deCita = new Map(eventos.filter((x) => x.citaId !== null).map((x) => [x.citaId!, x]))
+  const vivas = citas.filter((x) => !x.status_cita.startsWith('cancelada'))
+  const renglones: RenglonAgenda[] = vivas.map((cita) => ({ tipo: 'cita', a: Date.parse(cita.inicio), cita, colorId: colorIdDeCita(cita, deCita.get(cita.id)) }))
+  const ids = new Set(vivas.map((x) => x.id))
+  const ocupado = vivas.filter((x) => x.status_cita !== 'inasistencia').map((x) => [Date.parse(x.inicio), Math.max(Date.parse(x.fin) || 0, Date.parse(x.inicio) + PASO_MS)])
+  for (const x of eventos) {
+    if (x.diaCompleto || !x.inicio || !x.fin) continue
+    const a = Date.parse(x.inicio), hasta = Date.parse(x.fin)
+    if (x.citaId !== null && ids.has(x.citaId)) {
+      // La hora de quien faltó sigue apartada en el calendario.
+      ocupado.push([a, hasta])
+      continue
+    }
+    ocupado.push([a, hasta])
+    renglones.push({ tipo: 'bloqueo', a, hasta, titulo: x.titulo.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').trim() || 'Bloqueado', colorId: x.colorId })
+  }
+  const dia = diaSemana(fecha)
+  if (agenda?.calendario && dia !== 0 && dia !== 6) {
+    const medianoche = Date.parse(`${fecha}T00:00:00-06:00`)
+    for (let m = PRIMERA_CITA; m <= ULTIMA_CITA; m += PASO_MS / MINUTO) {
+      const a = medianoche + m * MINUTO
+      if (!ocupado.some(([desde, hasta]) => desde < a + PASO_MS && a < hasta)) renglones.push({ tipo: 'libre', a })
+    }
+  }
+  const orden = { cita: 0, bloqueo: 1, libre: 2 }
+  return renglones.sort((x, y) => x.a - y.a || orden[x.tipo] - orden[y.tipo])
 }
 
 // ---------- lista de espera: el bot avisa de cinco en cinco, por orden de llegada, cada 10 minutos ----------

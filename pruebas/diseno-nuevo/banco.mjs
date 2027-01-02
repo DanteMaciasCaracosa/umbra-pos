@@ -17,8 +17,17 @@ for (const [k, b] of Object.entries(B)) {
 }
 await raiz.end()
 Object.assign(process.env, { NODE_ENV: 'test', PGHOST: '127.0.0.1', PGPORT: '5544', PGUSER: 'pos_user', PGPASSWORD: 'x', PGDATABASE: B.pos, CLIENTES_DATABASE: B.clientes, ADMIN_PIN: '111111', GERENTE_PIN: '222222', NOTIFY_TOKEN: 'x', N8N_BASE_URL: 'http://n8n.lab', N8N_INTERNAL_URL: 'http://n8n.lab', PORT: String(PUERTO + 1), CHATWOOT_BASE_URL: `http://127.0.0.1:${PUERTO + 2}`, CHATWOOT_API_TOKEN: 'falso', CHATWOOT_INBOX_ID: '14', CHAT_SEND_ALLOWLIST: '', OPENAI_API_KEY: 'falso', OPENAI_MODEL: 'x', OPENAI_BASE_URL: 'http://ia.lab/v1' })
+let cli = null
+// Google Calendar inventado: un evento por cita con el color que le pondría el sistema, la comida y una hora apartada.
+const agendaDe = async (f) => {
+  const { rows } = await cli.query("SELECT google_event_id AS id, inicio, fin, status_cita AS s, estado_recordatorio AS e, source FROM citas WHERE (inicio AT TIME ZONE 'America/Mexico_City')::date = $1::date AND status_cita NOT LIKE 'cancelada%'", [f])
+  const color = (x) => x.s === 'inasistencia' ? '11' : x.e === 'confirmada_1hr_antes' ? '10' : x.e === 'confirmada_8hrs_antes' ? '5' : x.source.startsWith('waitlist') ? '9' : ''
+  const ev = (id, titulo, h, h2, colorId) => ({ id, titulo, inicio: `${f}T${h}:00-06:00`, fin: `${f}T${h2}:00-06:00`, diaCompleto: false, colorId })
+  const dow = new Real(`${f}T12:00:00Z`).getUTCDay()
+  return { ok: true, colorBase: '#000000', eventos: [...rows.map((x) => ({ id: x.id, titulo: 'cita', inicio: x.inicio, fin: x.fin, diaCompleto: false, colorId: color(x) })), ...(dow && dow !== 6 ? [ev('comida', 'COMIDA', '14:20', '15:00', '3'), ev('aparte', '⛔ Bloqueado (no asiste)', '16:40', '17:00', '')] : [])] }
+}
 const salidas = []; const red = globalThis.fetch
-globalThis.fetch = (u, i) => { if (String(u).startsWith('http://127.0.0.1')) return red(u, i); salidas.push([String(u), i?.body ? String(i.body).slice(0, 400) : '']); return Promise.resolve(new Response(JSON.stringify(String(u).includes('ia.lab') ? { choices: [{ message: { content: 'Con gusto. ¿Qué hora le acomoda?' } }] } : { ok: true, deleted: true, colored: true, eliminado: true, providerStatus: 'accepted' }), { status: 200 })) }
+globalThis.fetch = (u, i) => { if (String(u).startsWith('http://127.0.0.1')) return red(u, i); salidas.push([String(u), i?.body ? String(i.body).slice(0, 400) : '']); if (String(u).includes('pos-agenda')) return agendaDe(JSON.parse(i.body).fecha).then((x) => new Response(JSON.stringify(x), { status: 200 })); return Promise.resolve(new Response(JSON.stringify(String(u).includes('ia.lab') ? { choices: [{ message: { content: 'Con gusto. ¿Qué hora le acomoda?' } }] } : { ok: true, deleted: true, colored: true, eliminado: true, providerStatus: 'accepted' }), { status: 200 })) }
 
 // ---- Chatwoot ----
 const N = ['Hugo Ríos', 'Pablo Nava', 'Raúl Peña', 'Mario Luna', 'Diego Cruz', 'Óscar León', 'Marco Díaz', 'Emilio Rey', 'Andrés Vega', 'Luis Ramos', 'Jorge Lima', 'Iván Soto', 'Saúl Mora', 'Bruno Cano', 'Tomás Prado', 'Gael Ibarra', 'Rubén Salas', 'Darío Franco', 'Kevin Lara', 'Omar Gil', 'César Ochoa', 'Fabián Trejo', 'Néstor Zavala', 'José Guadalupe Hernández de la Torre']
@@ -43,7 +52,7 @@ http.createServer(async (q, a) => {
 }).listen(PUERTO + 2, '127.0.0.1')
 
 // ---- datos ----
-const cli = con(B.clientes), caja = con(B.pos); await cli.connect(); await caja.connect(); await cli.query('SET session_replication_role=replica')
+cli = con(B.clientes); const caja = con(B.pos); await cli.connect(); await caja.connect(); await cli.query('SET session_replication_role=replica')
 const azar = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647 })()
 const PRE = (d) => ({ corte: d === '2026-12-12' || d === '2026-12-19' || d === '2026-12-24' ? 200 : d >= '2026-12-01' ? 180 : 150, barba: 80, rasurado: 30, bigote: 50, ceja: 40 })
 for (let i = 0; i < N.length; i++) await cli.query("INSERT INTO usuarios_chatbot(telefono,id_chatwoot,nombre,nombre_perfil_whatsapp,estado,inasistencias,total_citas,fecha_creacion,ultima_visita) VALUES($1,$2,$3,$4,$5,$6,3,$7,$8)", [tel(i), i, N[i], N[i].split(' ')[0], i === 19 ? 'baneado' : 'activo', i === 19 ? 2 : i === 2 ? 1 : 0, mx('2026-06-1' + (i % 9), '12:00'), mx('2026-12-2' + (i % 9), '12:00')])

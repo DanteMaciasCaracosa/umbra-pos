@@ -3,6 +3,7 @@ import {
 } from './caja.js'
 import { createEquipoService, equipoActual, registerEquipoRoutes } from './equipo.js'
 import { createInventarioService, registerInventarioRoutes } from './inventario.js'
+import { createAgendaService, registerAgendaRoutes } from './agenda.js'
 import express from 'express'
 import cors from 'cors'
 import pkg from 'pg'
@@ -1538,6 +1539,9 @@ const inventario = createInventarioService({
   },
 })
 registerInventarioRoutes(router, inventario)
+registerAgendaRoutes(router, createAgendaService({
+  url: `${N8N_INTERNAL_URL}${process.env.N8N_AGENDA_PATH || '/webhook/pos-agenda'}`, token: NOTIFY_TOKEN, clientesPool,
+}))
 // Las ventas de polvo no pasan por el inventario: se revisa también cada 5 minutos.
 setInterval(() => { inventario.revisar().catch((error) => console.error('Aviso de inventario:', error.message)) }, 5 * 60_000).unref()
 

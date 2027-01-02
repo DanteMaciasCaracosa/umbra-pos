@@ -103,6 +103,7 @@ export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'GET', path: '/clientes/:telefono' },
   { method: 'POST', path: '/clientes/:telefono/inasistencias' },
   { method: 'GET', path: '/citas', managerPermission: PERMISSIONS.AGENDA_READ },
+  { method: 'GET', path: '/agenda', managerPermission: PERMISSIONS.AGENDA_READ },
   { method: 'POST', path: '/citas/:id/corregir-asistencia', managerPermission: PERMISSIONS.ATTENDANCE_CORRECT },
   { method: 'POST', path: '/visitas', managerPermission: PERMISSIONS.VISIT_CREATE },
   { method: 'PUT', path: '/visitas/:ticketId', managerPermission: PERMISSIONS.VISIT_EDIT },
