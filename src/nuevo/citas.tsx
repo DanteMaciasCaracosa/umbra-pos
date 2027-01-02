@@ -15,7 +15,7 @@ import { CorregirAsistencia, HistorialAnterior } from './gerente'
 import { Icono } from './iconos'
 import { Dias } from './tiempo'
 import {
-  COLOR_CALENDARIO, DOS_HORAS, PASO_MS, SIGNIFICADOS, agendaDelDia, dicho, diaSemana, enInicio, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, SILLAS, telefonoCorto, textoFase, tonoMinutos, type RenglonAgenda,
+  COLOR_CALENDARIO, DOS_HORAS, PASO_MS, agendaDelDia, dicho, diaSemana, enInicio, enLista, enOrden, estadoCita, faltaPara, fechaDeCita, hora, larga, masDias, minutosDe, pesos, queSeHizo, renglonesDe, sillaDe, SILLAS, telefonoCorto, textoFase, tonoMinutos, type RenglonAgenda,
 } from './reglas'
 
 const UNA_HORA = 60 * 60_000
@@ -102,17 +102,16 @@ const DelDia: React.FC<{ renglones: RenglonAgenda[]; base: string; fecha: string
             <time>{reloj(r.a)}</time>
             {r.tipo === 'libre' ? <div className="nv-hueco">Libre</div>
               : r.tipo === 'bloqueo' ? (
-                <div className="nv-bloqueo" style={color(r.colorId)}><b>{r.titulo}</b>{r.hasta - r.a > PASO_MS && <small>Hasta las {reloj(r.hasta)}</small>}</div>
+                <div className="nv-bloqueo"><b>{r.titulo}</b>{r.hasta - r.a > PASO_MS && <small>hasta las {reloj(r.hasta)}</small>}</div>
               ) : (() => {
                 const x = r.cita
                 const e = estadoCita(x, ahora)
                 const min = minutosDe(x, ahora)
                 return (
-                  <button type="button" data-color={r.colorId || 'base'} style={color(r.colorId)} className={`nv-cita nv-bloque ${r.colorId ? 'nv-tinte' : ''} ${e === 'servicio' ? 'nv-activa' : ''}`} onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
+                  <button type="button" data-color={r.colorId || 'base'} style={color(r.colorId)} className={`nv-cita nv-bloque ${r.colorId ? 'nv-tinte' : ''}`} onClick={() => ir({ s: 'cita', id: x.id, previa: x })}>
                     <span className="nv-texto">
                       <b>{nombreDe(x)}</b>
-                      {(e === 'servicio' || x.visit_ticket) && <small>{e === 'servicio' ? textoFase(min, turno) : queSeHizo(x.visit_ticket!)}</small>}
-                      {x.cliente_telefono && <small>{telefonoCorto(x.cliente_telefono)}</small>}
+                      {e === 'servicio' ? <small>{textoFase(min, turno)}</small> : x.visit_ticket ? <small>{queSeHizo(x.visit_ticket)}</small> : x.cliente_telefono ? <small>{telefonoCorto(x.cliente_telefono)}</small> : null}
                       {x.sin_respuesta_llamadas && e === 'proxima' && <small className="nv-m-aviso">No contestó la llamada</small>}
                     </span>
                     <span className="nv-lado-c">
@@ -128,15 +127,6 @@ const DelDia: React.FC<{ renglones: RenglonAgenda[]; base: string; fecha: string
     </div>
   )
 }
-
-/** Qué quiere decir cada color. Al gerente no se le informan las confirmaciones. */
-const Colores: React.FC<{ base: string; admin: boolean }> = ({ base, admin }) => (
-  <ul className="nv-colores" aria-label="Qué significa cada color">
-    {SIGNIFICADOS.filter(([id]) => admin || (id !== '5' && id !== '10')).map(([id, texto]) => (
-      <li key={id || 'base'}><i style={{ background: (id && COLOR_CALENDARIO[id]) || base }} />{!id && !admin ? 'Cita' : texto}</li>
-    ))}
-  </ul>
-)
 
 const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`
 const sinAcentos = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -184,7 +174,6 @@ export const Citas: React.FC<{ fecha?: string }> = ({ fecha }) => {
           {!admin && Boolean(todas?.length) && <Buscador valor={texto} cambia={setTexto} pista="Buscar por nombre" />}
           {!listo ? !error && <Cargando /> : renglones.length ? (
             <>
-              <Colores base={base} admin={admin} />
               {!agenda?.calendario && <p className="nv-nota-g">No se pudo leer el calendario: se muestran solo las citas, sin huecos libres.</p>}
               <DelDia renglones={renglones} base={base} fecha={dia} hoy={currentDate} ahora={ahora} />
             </>

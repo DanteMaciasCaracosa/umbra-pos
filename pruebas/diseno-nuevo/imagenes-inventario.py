@@ -38,9 +38,9 @@ def limpia():
     PLATA = material('virola', .028, .22, metal=1.0)  # virola y remaches: metal, pero negro
     BOTON = material('boton', .006, .34, brillo=.35)
     HUECO = material('hueco', .001, .8, brillo=.05)
-    PAPEL = material('papel', .0085, .62, brillo=.34, grano=.45, escala=38)
+    PAPEL = material('papel', .60, .93, brillo=.12, grano=.45, escala=38)  # papel higiénico: el único que va en blanco
     PAPELN = material('papel negro', .0085, .72, brillo=.22, grano=.45, escala=38)  # tiras de cuello negras
-    CARTON = material('carton', .009, .55, brillo=.3, grano=.3, escala=55)
+    CARTON = material('carton', .22, .9, brillo=.1, grano=.35, escala=55)
     ACERO = material('acero', .028, .26, metal=1.0, grano=.04, escala=140)
     POLVO = material('polvo', .010, .75, brillo=.3, grano=.9, escala=45)
     GRAFITO = material('grafito', .04, .24, metal=1.0)  # cuchillas y metal en negro
@@ -594,7 +594,7 @@ PRODUCTOS = {'inv_cool_care': cool_care, 'inv_after_shave': after_shave, 'inv_na
              'inv_cloro': cloro, 'inv_jabon_polvo': jabon_polvo,
              'her_clipper': clipper, 'her_trimmer': trimmer, 'her_shaver': shaver, 'her_tijeras': tijeras, 'her_porta_navajas': porta_navajas,
              'her_peinetas': peinetas, 'her_cepillos': cepillos, 'her_bledo': bledo, 'her_bledo_cepillo': bledo_cepillo, 'her_atomizador': atomizador, 'her_secadora': secadora}
-BLANCOS = set()
+BLANCOS = {'inv_papel_higienico'}
 DESDE_ARRIBA = {'inv_rollos_collar': 19, 'inv_papel_higienico': 17, 'her_peinetas': 30, 'her_cepillos': 34, 'her_bledo_cepillo': 13, 'her_bledo': 9, 'her_porta_navajas': 6}
 
 

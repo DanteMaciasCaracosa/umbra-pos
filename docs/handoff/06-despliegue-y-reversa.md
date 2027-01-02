@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: Citas con huecos libres y colores del calendario (2-ene-2027, 02:19)
+## Publicado ahora: Citas minimalista y papel higiénico en blanco (2-ene-2027, 08:07)
+
+- Citas sin leyenda de colores ni líneas punteadas o rayadas: las citas son bloques planos con su color; «Libre» y las horas apartadas son solo texto.
+- El papel higiénico vuelve a blanco (única excepción a «todo objeto en negro»).
+- Solo cambia la app. Regresar: `/home/admin/pos-backups/nuevo_20270102_140739/regresar.sh`.
+
+## Publicado antes: Citas con huecos libres y colores del calendario (2-ene-2027, 02:19)
 
 - Citas muestra el día hora por hora: cada cita con el color que tiene en Google Calendar, las horas apartadas y los huecos «Libre» (lunes a viernes, 9:00 a 5:40 cada 20 minutos, igual que el asistente).
 - Servidor: `agenda.js` (nuevo), 4 líneas en `index.js` y el permiso en `auth.js`. n8n: flujo aparte «POS: agenda del día (solo lectura)» (`docs/handoff/n8n_agenda.py`; `--apagar` lo desactiva). Si no responde, Citas muestra solo las citas.
