@@ -33,8 +33,8 @@ def limpia():
     NEGRO = material('negro', .0075, .26, brillo=.55, grano=.05, escala=70)
     TAPA = material('tapa', .0075, .19, brillo=.62, grano=.03, escala=110)
     BRILLO = material('piano', .007, .17, brillo=.6)
-    PLATA = material('plata', .72, .24, metal=1.0)
-    BOTON = material('boton', .17, .28, brillo=.6)
+    PLATA = material('virola', .028, .22, metal=1.0)  # virola y remaches: metal, pero negro
+    BOTON = material('boton', .006, .34, brillo=.35)
     HUECO = material('hueco', .001, .8, brillo=.05)
     PAPEL = material('papel', .60, .93, brillo=.12, grano=.45, escala=38)
     PAPELN = material('papel negro', .0085, .72, brillo=.22, grano=.45, escala=38)  # tiras de cuello negras
@@ -156,21 +156,25 @@ def junta(giro_z=0.0, giro_x=0.0, giro_y=0.0):
 
 # ---------- productos ----------
 def cool_care():
-    torno([(.54, .03), (.60, 0), (.645, .02), (.655, .06), (.645, .10), (.622, .12), (.62, .15),
-           (.62, 2.36), (.622, 2.39), (.648, 2.42), (.652, 2.47), (.630, 2.50), (.600, 2.505),
-           (.575, 2.56), (.50, 2.65), (.38, 2.725), (.27, 2.755), (.25, 2.77), (.25, 2.815), (.225, 2.83), (.14, 2.84)], NEGRO)
-    torno([(.085, 2.83), (.085, 2.95)], TAPA)
-    torno([(.235, 2.935), (.255, 2.955), (.258, 3.17), (.245, 3.215), (.205, 3.235), (.10, 3.24), (.09, 3.228)], TAPA)
-    tubo([(0, -.22, 3.11), (0, -.34, 3.11)], .045, TAPA)
-    tubo([(0, -.335, 3.11), (0, -.343, 3.11)], .016, HUECO)
+    # Lata recta de aerosol con tapa alta, en sus colores reales: azul y blanco (apenas apagado).
+    azul = material('azul', 0, .24, brillo=.5)
+    azul.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.018, .17, .50, 1)
+    blanco = material('tapa blanca', .60, .30, brillo=.45)
+    torno([(.44, .05), (.47, .0), (.505, .012), (.515, .045), (.515, .085), (.498, .11)], ACERO)
+    torno([(.50, .10), (.50, 2.72), (.511, 2.735), (.511, 2.765), (.49, 2.775)], azul)
+    torno([(.492, 2.775), (.508, 2.79), (.508, 3.66), (.496, 3.725), (.462, 3.768), (.40, 3.788), (.20, 3.80), (.001, 3.805)], blanco)
 
 
 def after_shave():
-    lamina([(1.26, .70, .02), (1.42, .82, 0), (1.52, .92, .07), (1.54, .94, .16), (1.54, .94, 1.74), (1.52, .92, 1.86), (1.40, .84, 1.98), (1.10, .68, 2.065), (.66, .56, 2.10), (.56, .52, 2.13), (.54, .50, 2.24)], NEGRO, exp=3.6)
-    torno([(.30, 2.20), (.30, 2.30)], NEGRO)
-    torno([(.40, 2.275), (.425, 2.30), (.43, 2.34), (.425, 2.35)], TAPA)
-    estriado(.43, 2.35, 2.86, TAPA, dientes=64, prof=.012)
-    torno([(.425, 2.855), (.43, 2.87), (.43, 2.90), (.40, 2.935), (.30, 2.945)], TAPA)
+    # Frasco esmerilado y recto, etiqueta negra, atomizador negro con su tapa ahumada (sin marca ni letras).
+    frasco = material('frasco', .52, .26, brillo=.55)
+    etiqueta = material('etiqueta', .007, .36, brillo=.4)
+    ahumado = material('ahumado', .016, .10, brillo=.7)
+    torno([(.40, .03), (.46, .0), (.493, .04), (.50, .12), (.50, 2.94), (.488, 3.01), (.44, 3.07), (.34, 3.11), (.21, 3.13), (.20, 3.16)], frasco)
+    torno([(.503, .60), (.503, 2.91)], etiqueta, tapas=False)
+    estriado(.23, 3.15, 3.36, TAPA, dientes=40, prof=.010)
+    torno([(.175, 3.355), (.18, 3.37), (.17, 3.45), (.14, 3.46)], TAPA)
+    torno([(.142, 3.45), (.14, 3.80), (.132, 3.84), (.11, 3.855), (.001, 3.86)], ahumado)
 
 
 def gel():
@@ -398,7 +402,7 @@ def trimmer():
     y = -230 / 520 * .88
     placa([(X(448), Z(810)), (X(686), Z(810)), (X(618), Z(1096)), (X(590), Z(1130)), (X(548), Z(1130)), (X(518), Z(1096))], .06, HUECO, bisel=.02, pos=(0, y - .004, 0))
     placa([(X(472), Z(832)), (X(662), Z(832)), (X(600), Z(1086)), (X(536), Z(1086))], .08, TAPA, bisel=.03, pos=(0, y - .03, 0))
-    caja(160 / 520, .03, 34 / 520, ACERO, pos=(X(567), y - .075, Z(862)), bisel=.01)
+    caja(160 / 520, .03, 34 / 520, TAPA, pos=(X(567), y - .075, Z(862)), bisel=.01)
     for py, a in ((934, 128), (980, 112)): caja(a / 520, .04, .028, TAPA, pos=(X(567), y - .08, Z(py)), bisel=.012)
     # soporte de la cuchilla, sus dos tornillos y la cuchilla en T
     placa([(X(350), Z(70)), (X(784), Z(70)), (X(794), Z(205)), (X(760), Z(255)), (X(700), Z(270)), (X(434), Z(270)), (X(374), Z(255)), (X(340), Z(205))], .17, TAPA, bisel=.03, pos=(0, .02, 0))
@@ -411,17 +415,16 @@ def trimmer():
 
 def shaver():
     X, Z = de(352, 775, 1 / 215)
-    oro = material('oro', 1.0, .36, metal=1.0, grano=1.0, escala=58)
-    oro.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.44, .27, .055, 1)
+    malla = material('malla', .075, .30, metal=1.0, grano=1.0, escala=58)  # las láminas, también negras
     cuerpo([(774, 166, 538), (766, 156, 546), (740, 156.5, 545.5), (640, 153, 549), (520, 147.5, 554), (420, 145, 558), (282, 144, 561), (272, 148, 558)], NEGRO, X, Z, .36, exp=7)
     cuerpo([(272, 156, 550), (262, 156, 550)], HUECO, X, Z, .36, exp=7, suave=False)
     cuerpo([(263, 159, 545), (220, 163, 540), (160, 168, 535.5), (100, 177, 524), (82, 183, 517), (74, 192, 508)], TAPA, X, Z, .33, exp=7)
     frente = -385 / 215 * .33 / 2
     for py, alto in ((111, 24),):  # la lámina de enfrente
         caja(292 / 215, .06, alto / 215, HUECO, pos=(X(360), frente + .005, Z(py)), bisel=.03)
-        caja(280 / 215, .06, 18 / 215, oro, pos=(X(360), frente - .012, Z(py)), bisel=.025)
+        caja(280 / 215, .06, 18 / 215, malla, pos=(X(360), frente - .012, Z(py)), bisel=.025)
     for y, py in ((-.13, 72), (.11, 64)):
-        tubo([(X(222), y, Z(py)), (X(498), y, Z(py))], .085, oro)
+        tubo([(X(222), y, Z(py)), (X(498), y, Z(py))], .085, malla)
         for px in (208, 512): caja(.085, .20, .19, TAPA, pos=(X(px), y, Z(py + 2)), bisel=.035)
     caja(14 / 215, .22, 52 / 215, TAPA, pos=(X(140), 0, Z(276)), bisel=.025)
     caja(14 / 215, .22, 112 / 215, TAPA, pos=(X(562), 0, Z(322)), bisel=.025)
@@ -580,10 +583,10 @@ def secadora():
     tubo([(X(470), -.40, Z(52)), (X(478), -.455, Z(125)), (X(470), -.40, Z(203))], .010, HUECO)
     # botón, interruptor y salida del cable
     frente = -(Z(40) - Z(200)) * .86 / 2
-    o = torno([(0, 0), (.11, .01), (.12, .05), (.09, .075), (0, .085)], BOTON, pos=(X(408), -(Z(30) - Z(215)) * .43 + .02, Z(104)), giro=(math.radians(90), 0, 0)); o.scale = (1.5, 1, 1)
+    o = torno([(0, 0), (.11, .01), (.12, .05), (.09, .075), (0, .085)], HUECO, pos=(X(408), -(Z(30) - Z(215)) * .43 + .02, Z(104)), giro=(math.radians(90), 0, 0)); o.scale = (1.5, 1, 1)
     y = -(X(420) - X(295)) * .62 / 2
     caja(50 / 130, .06, 98 / 130, HUECO, pos=(X(328), y + .005, Z(362)), bisel=.028)
-    tubo([(X(334), y - .02, Z(356)), (X(300), y - .14, Z(356))], .10, BOTON, grosores=[.8, 1.1])
+    caja(30 / 130, .14, 22 / 130, HUECO, pos=(X(318), y - .06, Z(356)), bisel=.05)  # interruptor, negro mate
     for i in range(6): torno([(.105, 0), (.125, .015), (.125, .045), (.105, .06)], TAPA, pos=(X(320), 0, Z(580) + i * .068))
     tubo([(X(368) + .15 * math.cos(TAU * i / 14), 0, Z(566) + .15 * math.sin(TAU * i / 14)) for i in range(14)], .048, TAPA, cerrado=True)
     junta(math.radians(26))
@@ -594,7 +597,7 @@ PRODUCTOS = {'inv_cool_care': cool_care, 'inv_after_shave': after_shave, 'inv_na
              'inv_cloro': cloro, 'inv_jabon_polvo': jabon_polvo,
              'her_clipper': clipper, 'her_trimmer': trimmer, 'her_shaver': shaver, 'her_tijeras': tijeras, 'her_porta_navajas': porta_navajas,
              'her_peinetas': peinetas, 'her_cepillos': cepillos, 'her_bledo': bledo, 'her_bledo_cepillo': bledo_cepillo, 'her_atomizador': atomizador, 'her_secadora': secadora}
-BLANCOS = {'inv_papel_higienico'}
+BLANCOS = {'inv_papel_higienico', 'inv_cool_care', 'inv_after_shave'}
 DESDE_ARRIBA = {'inv_rollos_collar': 19, 'inv_papel_higienico': 17, 'her_peinetas': 30, 'her_cepillos': 34, 'her_bledo_cepillo': 13, 'her_bledo': 9, 'her_porta_navajas': 6}
 
 
