@@ -112,3 +112,14 @@ test('si se anula el conteo, el siguiente que diga que se acabó vuelve a avisar
   await inventario.revisar()
   assert.equal(correos.length, 2)
 })
+
+test('solo el administrador borra un movimiento, y el borrado no se ve ni cuenta', async () => {
+  const movimientos = [cloro('conteo', 5, '10:00'), cloro('consumo', 2, '11:00')]
+  const db = base(movimientos, [])
+  const inventario = createInventarioService({ pool: db })
+  assert.equal((await inventario.borrar('gerente', 2)).status, 403)
+  movimientos[1].borrado_at = movimientos[1].anulado_at = '2026-12-30T11:05:00.000Z'
+  const { articulos, movimientos: vistos } = await inventario.listar('admin')
+  assert.equal(articulos.find((x) => x.id === 'cloro').existencias[0].cantidad, 5)
+  assert.equal(vistos.length, 1)
+})

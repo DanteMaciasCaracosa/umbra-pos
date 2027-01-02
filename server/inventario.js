@@ -36,6 +36,7 @@ export const INVENTARIO_SCHEMA_SQL = `
     avisado_at TIMESTAMPTZ,
     PRIMARY KEY (item, destino)
   );
+  ALTER TABLE pos_inventario_movimientos ADD COLUMN IF NOT EXISTS borrado_at TIMESTAMPTZ;
 `
 
 const USO = ['uso']
@@ -127,7 +128,7 @@ export function createInventarioService({ pool, ahora = () => new Date(), enviar
     return esquema
   }
   const leerMovimientos = async (db) => lista((await db.query(
-    `SELECT id, item, destino, tipo, cantidad, hecho_por, creado_at, anulado_at FROM pos_inventario_movimientos ORDER BY id`)).rows)
+    `SELECT id, item, destino, tipo, cantidad, hecho_por, creado_at, anulado_at, borrado_at FROM pos_inventario_movimientos ORDER BY id`)).rows)
   const leerMinimos = async (db) => lista((await db.query('SELECT item, destino, minimo, avisado_at FROM pos_inventario_minimos')).rows)
   const fichaDe = (minimos, item, destino) => minimos.find((x) => x.item === item && x.destino === destino)
   const leerCaja = async (db) => (await db.query('SELECT data FROM pos_state WHERE id=1')).rows?.[0]?.data || {}
@@ -198,7 +199,7 @@ export function createInventarioService({ pool, ahora = () => new Date(), enviar
       }
       return {
         articulos: ARTICULOS.map(({ destinos, ...x }) => ({ ...x, existencias: destinos.map((destino) => con(x.id, destino)) })),
-        movimientos: movimientos.slice(-MOVIMIENTOS_A_LA_VISTA).reverse().map((m) => ({
+        movimientos: movimientos.filter((m) => !m.borrado_at).slice(-MOVIMIENTOS_A_LA_VISTA).reverse().map((m) => ({
           id: Number(m.id), item: m.item, destino: m.destino, tipo: m.tipo, cantidad: m.cantidad, hechoPor: m.hecho_por,
           creado: new Date(m.creado_at).toISOString(), anulado: Boolean(m.anulado_at), puedeAnular: puedeAnular(m, rol),
         })),
@@ -250,6 +251,18 @@ export function createInventarioService({ pool, ahora = () => new Date(), enviar
       if (!puedeAnular(m, rol)) return NO_VALE('Solo puede anular lo que usted registró hoy.', 403)
       await pool.query('UPDATE pos_inventario_movimientos SET anulado_at=$2, anulado_por=$3 WHERE id=$1 AND anulado_at IS NULL', [id, ahora().toISOString(), rol])
       return {}
+    },
+
+    // Borrar quita el movimiento de la lista y de la cuenta. Se marca, no se destruye, para poder recuperarlo.
+    async borrar(rol, id) {
+      if (rol !== 'admin') return NO_VALE('Solo el administrador puede borrar movimientos.', 403)
+      if (!/^\d{1,15}$/.test(String(id))) return NO_VALE('Ese movimiento no existe.', 404)
+      await preparar()
+      const ahoraMismo = ahora().toISOString()
+      const { rows } = await pool.query(
+        `UPDATE pos_inventario_movimientos SET borrado_at=$2, anulado_at=COALESCE(anulado_at,$2), anulado_por=COALESCE(anulado_por,$3)
+         WHERE id=$1 RETURNING id`, [id, ahoraMismo, rol])
+      return rows?.length ? {} : NO_VALE('Ese movimiento no existe.', 404)
     },
 
     async fallas() {
@@ -316,6 +329,7 @@ export function registerInventarioRoutes(router, inventario) {
   router.post('/inventario/surtir', responder('POST /inventario/surtir', yRevisa(soloAdmin((req) => inventario.registrar(req.adminRol, 'entrada', req.body)))))
   router.post('/inventario/contar', responder('POST /inventario/contar', yRevisa(soloAdmin((req) => inventario.registrar(req.adminRol, 'conteo', req.body)))))
   router.post('/inventario/movimientos/:id/anular', responder('POST /inventario/anular', yRevisa((req) => inventario.anular(req.adminRol, req.params.id))))
+  router.post('/inventario/movimientos/:id/borrar', responder('POST /inventario/borrar', yRevisa((req) => inventario.borrar(req.adminRol, req.params.id))))
   router.post('/inventario/minimo', responder('POST /inventario/minimo', yRevisa(soloAdmin((req) => inventario.minimo(req.body)))))
   router.get('/fallas', responder('GET /fallas', () => inventario.fallas()))
   router.post('/fallas', responder('POST /fallas', (req) => inventario.reportar(req.adminRol, req.body)))

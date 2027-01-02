@@ -558,6 +558,7 @@ export const getInventario = () => request<Inventario & { ok: boolean }>('/inven
 export const registrarConsumo = (x: { item: string; cantidad: number; registroId: string }) => request<{ ok: boolean }>('/inventario/consumo', 'POST', x)
 export const registrarExistencia = (tipo: 'surtir' | 'contar', x: { item: string; destino: Destino; cantidad: number; registroId: string }) => request<{ ok: boolean }>(`/inventario/${tipo}`, 'POST', x)
 export const ponerMinimo = (x: { item: string; destino: Destino; minimo: number }) => request<{ ok: boolean }>('/inventario/minimo', 'POST', x)
+export const borrarMovimiento = (id: number) => request<{ ok: boolean }>(`/inventario/movimientos/${id}/borrar`, 'POST', {})
 export const anularMovimiento = (id: number) => request<{ ok: boolean }>(`/inventario/movimientos/${id}/anular`, 'POST', {})
 export const getFallas = () => request<{ ok: boolean; fallas: Falla[] }>('/fallas')
 export const reportarFalla = (x: { herramienta: string; medida?: string; otra?: string; descripcion: string; registroId: string }) => request<{ ok: boolean }>('/fallas', 'POST', x)

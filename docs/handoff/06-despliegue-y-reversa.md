@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: imágenes de las herramientas según las fotos reales, Bledo y Bledo/cepillo (2-ene-2027, 01:28)
+## Publicado ahora: todo objeto en negro y borrar movimientos (2-ene-2027, 02:04)
+
+- Imágenes de insumos y herramientas totalmente negras (regla en `CLAUDE.md`); Cool Care y after shave con su forma real.
+- El administrador borra un movimiento de inventario dejándolo presionado (se marca `borrado_at`; no se destruye). Servidor: `inventario.js` y `auth.js`.
+- Regresar la app: `/home/admin/pos-backups/nuevo_20270102_080425/regresar.sh`. Regresar el servidor: `/home/admin/pos-backups/inventario5_20270102_080031/regresar.sh` (no borra datos). Primero la app y después el servidor.
+
+## Publicado antes: imágenes de las herramientas según las fotos reales, Bledo y Bledo/cepillo (2-ene-2027, 01:28)
 
 - Clipper, trimmer, shaver, porta navajas, bledo, cepillo, bledo/cepillo, secadora y atomizador modelados sobre las fotos de Dante, sin logotipos de marca; más brillo en todos para que se distinga la forma.
 - Herramientas nuevas en fallas: `bledo` y `bledo_cepillo`. En el servidor solo cambia `inventario.js`.

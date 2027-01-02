@@ -192,3 +192,4 @@
 .nv-inv-fallas-l + .nv-pila { margin-top: 12px; }
 .nv-inv-inicio { margin-top: 12px; }
 .nv-inv-movs { padding: 2px 18px 12px; border-radius: 22px; background: #fff; box-shadow: var(--som); } .nv-inv-movs > .nv-gasto + .nv-gasto { border-top: 1px solid var(--lin); }
+.nv-mantiene { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

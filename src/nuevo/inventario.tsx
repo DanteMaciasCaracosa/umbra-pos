@@ -1,9 +1,9 @@
 // Inventario: insumos de la barbería y productos para venta, su consumo, y las fallas de las herramientas.
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { usePos } from '../context/PosContext'
 import { esAdmin } from '../utils/adminAuth'
 import {
-  anularMovimiento, getFallas, getInventario, ponerMinimo, registrarConsumo, registrarExistencia, reportarFalla, resolverFalla,
+  anularMovimiento, borrarMovimiento, getFallas, getInventario, ponerMinimo, registrarConsumo, registrarExistencia, reportarFalla, resolverFalla,
   type ArticuloInventario, type Destino, type Falla as Reporte, type MovimientoInventario,
 } from '../utils/adminApi'
 import { createRecordId } from '../utils/formatting'
@@ -121,12 +121,42 @@ const HojaArticulo: React.FC<{ a: ArticuloInventario; cierra: () => void }> = ({
   )
 }
 
+/** Dejar presionado (o clic derecho en la computadora). Un toque normal sigue haciendo lo de siempre. */
+const useMantener = (alMantener: () => void, alTocar: () => void) => {
+  const reloj = useRef(0)
+  const desde = useRef({ x: 0, y: 0 })
+  const ya = useRef(false)
+  const suelta = () => window.clearTimeout(reloj.current)
+  useEffect(() => suelta, [])
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return
+      ya.current = false
+      desde.current = { x: e.clientX, y: e.clientY }
+      suelta()
+      reloj.current = window.setTimeout(() => { ya.current = true; alMantener() }, 500)
+    },
+    onPointerMove: (e: React.PointerEvent) => { if (Math.hypot(e.clientX - desde.current.x, e.clientY - desde.current.y) > 10) suelta() },
+    onPointerUp: suelta,
+    onPointerLeave: suelta,
+    onPointerCancel: suelta,
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); suelta(); if (!ya.current) { ya.current = true; alMantener() } },
+    onClick: () => { if (!ya.current) alTocar(); ya.current = false },
+  }
+}
+
+const FilaBorrable: React.FC<{ borra: () => void; toca: () => void; children: React.ReactNode }> = ({ borra, toca, children }) => (
+  <button type="button" className="nv-gasto nv-mantiene" {...useMantener(borra, toca)}>{children}</button>
+)
+
 const PRIMEROS = 5
 const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: ArticuloInventario[] }> = ({ lista, articulos }) => {
   const { currentDate } = usePos()
   const { avisa } = useNav()
   const [cuantos, setCuantos] = useState(PRIMEROS)
   const [anula, setAnula] = useState<MovimientoInventario | null>(null)
+  const [borra, setBorra] = useState<MovimientoInventario | null>(null)
+  const admin = esAdmin()
   if (!lista.length) return <Vacio titulo="Sin movimientos">Aquí aparecerá lo que se compre, se cuente o se use.</Vacio>
   const nombre = (m: MovimientoInventario) => {
     const a = articulos.find((x) => x.id === m.item)
@@ -145,6 +175,7 @@ const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: Articulo
               {m.puedeAnular && <em>Anular</em>}
             </>
           )
+          if (admin) return <FilaBorrable key={m.id} borra={() => setBorra(m)} toca={() => { if (m.puedeAnular) setAnula(m) }}>{dentro}</FilaBorrable>
           return m.puedeAnular
             ? <button key={m.id} type="button" className="nv-gasto" onClick={() => setAnula(m)}>{dentro}</button>
             : <div key={m.id} className="nv-gasto">{dentro}</div>
@@ -154,6 +185,10 @@ const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: Articulo
       {anula && (
         <Pregunta titulo="¿Anular este movimiento?" sub={<>{nombre(anula)}: {cifra(anula)}<br />{momento(anula.creado, currentDate)}</>} si="Anular movimiento" rojo cierra={() => setAnula(null)}
           hacer={async () => { await anularMovimiento(anula.id); refresca('inventario'); avisa('Movimiento anulado') }} />
+      )}
+      {borra && (
+        <Pregunta titulo="¿Borrar este movimiento?" sub={<>{nombre(borra)}: {cifra(borra)}<br />{momento(borra.creado, currentDate)}{!borra.anulado && <><br />Las existencias se calculan de nuevo sin él.</>}</>} si="Borrar movimiento" rojo cierra={() => setBorra(null)}
+          hacer={async () => { await borrarMovimiento(borra.id); refresca('inventario'); avisa('Movimiento borrado') }} />
       )}
     </>
   )

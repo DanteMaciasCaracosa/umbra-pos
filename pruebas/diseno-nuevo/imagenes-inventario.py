@@ -1,5 +1,7 @@
-# Imágenes 3D del inventario y de las herramientas, con el mismo aspecto que la del polvo: negro mate total,
-# blancos apenas apagados para que no se pierdan en el fondo, luz de estudio suave y sombra solo de contacto.
+# Imágenes 3D del inventario y de las herramientas, con el mismo aspecto que la del polvo.
+# REGLA DE DANTE (2-ene-2027): todo objeto o herramienta del POS es totalmente NEGRO, sin excepciones
+# (ni el color real de la lata, ni blancos, ni metal claro). La forma es la del objeto real, sin logotipos,
+# y el brillo es lo que permite distinguirla.
 # Uso: python imagenes-inventario.py [nombre…]   (necesita `pip install bpy pillow`)
 import json, math, os, random, sys
 import bpy, bmesh
@@ -36,12 +38,12 @@ def limpia():
     PLATA = material('virola', .028, .22, metal=1.0)  # virola y remaches: metal, pero negro
     BOTON = material('boton', .006, .34, brillo=.35)
     HUECO = material('hueco', .001, .8, brillo=.05)
-    PAPEL = material('papel', .60, .93, brillo=.12, grano=.45, escala=38)
+    PAPEL = material('papel', .0085, .62, brillo=.34, grano=.45, escala=38)
     PAPELN = material('papel negro', .0085, .72, brillo=.22, grano=.45, escala=38)  # tiras de cuello negras
-    CARTON = material('carton', .22, .9, brillo=.1, grano=.35, escala=55)
-    ACERO = material('acero', .36, .30, metal=1.0, grano=.04, escala=140)
-    POLVO = material('polvo', .66, 1.0, brillo=.05, grano=.8, escala=45)
-    GRAFITO = material('grafito', .095, .24, metal=1.0)  # cuchillas y metal en negro
+    CARTON = material('carton', .009, .55, brillo=.3, grano=.3, escala=55)
+    ACERO = material('acero', .028, .26, metal=1.0, grano=.04, escala=140)
+    POLVO = material('polvo', .010, .75, brillo=.3, grano=.9, escala=45)
+    GRAFITO = material('grafito', .04, .24, metal=1.0)  # cuchillas y metal en negro
     CERDA = material('cerda', .008, .27, brillo=.65)
 
 
@@ -156,25 +158,20 @@ def junta(giro_z=0.0, giro_x=0.0, giro_y=0.0):
 
 # ---------- productos ----------
 def cool_care():
-    # Lata recta de aerosol con tapa alta, en sus colores reales: azul y blanco (apenas apagado).
-    azul = material('azul', 0, .24, brillo=.5)
-    azul.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.018, .17, .50, 1)
-    blanco = material('tapa blanca', .60, .30, brillo=.45)
-    torno([(.44, .05), (.47, .0), (.505, .012), (.515, .045), (.515, .085), (.498, .11)], ACERO)
-    torno([(.50, .10), (.50, 2.72), (.511, 2.735), (.511, 2.765), (.49, 2.775)], azul)
-    torno([(.492, 2.775), (.508, 2.79), (.508, 3.66), (.496, 3.725), (.462, 3.768), (.40, 3.788), (.20, 3.80), (.001, 3.805)], blanco)
+    # Lata recta de aerosol con tapa alta.
+    torno([(.44, .05), (.47, .0), (.505, .012), (.515, .045), (.515, .085), (.498, .11)], PLATA)
+    torno([(.50, .10), (.50, 2.72), (.511, 2.735), (.511, 2.765), (.47, 2.78)], BRILLO)
+    torno([(.492, 2.782), (.508, 2.80), (.508, 3.66), (.496, 3.725), (.462, 3.768), (.40, 3.788), (.20, 3.80), (.001, 3.805)], TAPA)
 
 
 def after_shave():
-    # Frasco esmerilado y recto, etiqueta negra, atomizador negro con su tapa ahumada (sin marca ni letras).
-    frasco = material('frasco', .52, .26, brillo=.55)
-    etiqueta = material('etiqueta', .007, .36, brillo=.4)
-    ahumado = material('ahumado', .016, .10, brillo=.7)
-    torno([(.40, .03), (.46, .0), (.493, .04), (.50, .12), (.50, 2.94), (.488, 3.01), (.44, 3.07), (.34, 3.11), (.21, 3.13), (.20, 3.16)], frasco)
+    # Frasco recto con su etiqueta, atomizador y tapa: la etiqueta se distingue por ser mate.
+    etiqueta = material('etiqueta', .006, .55, brillo=.25, grano=.12, escala=80)
+    torno([(.40, .03), (.46, .0), (.493, .04), (.50, .12), (.50, 2.94), (.488, 3.01), (.44, 3.07), (.34, 3.11), (.21, 3.13), (.20, 3.16)], BRILLO)
     torno([(.503, .60), (.503, 2.91)], etiqueta, tapas=False)
     estriado(.23, 3.15, 3.36, TAPA, dientes=40, prof=.010)
     torno([(.175, 3.355), (.18, 3.37), (.17, 3.45), (.14, 3.46)], TAPA)
-    torno([(.142, 3.45), (.14, 3.80), (.132, 3.84), (.11, 3.855), (.001, 3.86)], ahumado)
+    torno([(.142, 3.45), (.14, 3.80), (.132, 3.84), (.11, 3.855), (.001, 3.86)], BRILLO)
 
 
 def gel():
@@ -234,7 +231,7 @@ def jabon_polvo():
 
 def hoja_navaja(pos, giro):
     g = [(-.70, -.19), (-.64, -.25), (.64, -.25), (.70, -.19), (.70, -.07), (.66, -.05), (.66, .05), (.70, .07), (.70, .19), (.64, .25), (-.64, .25), (-.70, .19), (-.70, .07), (-.66, .05), (-.66, -.05), (-.70, -.07)]
-    o = placa(g, .018, GRAFITO, bisel=.004, pos=pos, giro=giro)
+    o = placa(g, .018, material('hoja', .009, .34, brillo=.45), bisel=.004, pos=pos, giro=giro)
     for dx, ancho, alto in ((-.34, .18, .055), (0, .26, .10), (.34, .18, .055)):
         h = caja(ancho, .012, alto, HUECO, bisel=.004); h.parent = o; h.location = (dx, -.011, 0)
     return o
@@ -597,7 +594,7 @@ PRODUCTOS = {'inv_cool_care': cool_care, 'inv_after_shave': after_shave, 'inv_na
              'inv_cloro': cloro, 'inv_jabon_polvo': jabon_polvo,
              'her_clipper': clipper, 'her_trimmer': trimmer, 'her_shaver': shaver, 'her_tijeras': tijeras, 'her_porta_navajas': porta_navajas,
              'her_peinetas': peinetas, 'her_cepillos': cepillos, 'her_bledo': bledo, 'her_bledo_cepillo': bledo_cepillo, 'her_atomizador': atomizador, 'her_secadora': secadora}
-BLANCOS = {'inv_papel_higienico', 'inv_cool_care', 'inv_after_shave'}
+BLANCOS = set()
 DESDE_ARRIBA = {'inv_rollos_collar': 19, 'inv_papel_higienico': 17, 'her_peinetas': 30, 'her_cepillos': 34, 'her_bledo_cepillo': 13, 'her_bledo': 9, 'her_porta_navajas': 6}
 
 

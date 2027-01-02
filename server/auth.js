@@ -90,6 +90,7 @@ export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'POST', path: '/inventario/contar' },
   { method: 'POST', path: '/inventario/minimo' },
   { method: 'POST', path: '/inventario/movimientos/:id/anular', managerPermission: PERMISSIONS.INVENTORY_CONSUME },
+  { method: 'POST', path: '/inventario/movimientos/:id/borrar' },
   { method: 'GET', path: '/fallas', managerPermission: PERMISSIONS.INVENTORY_READ },
   { method: 'POST', path: '/fallas', managerPermission: PERMISSIONS.FAULTS_REPORT },
   { method: 'POST', path: '/fallas/:id/resolver' },

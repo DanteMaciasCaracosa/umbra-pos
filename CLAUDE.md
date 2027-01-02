@@ -7,4 +7,7 @@
 - Nunca subir contraseñas, PIN, tokens ni teléfonos/mensajes de clientes. Secretos solo por variables de entorno.
 - El chatbot (repo `umbra-chatbot`, n8n, Chatwoot) es otro proyecto: no se modifica desde aquí.
 - Envíos reales de prueba solo al +5214431313805.
+- **Imágenes de objetos y herramientas del POS: siempre totalmente negros** (pedido de Dante, 2-ene-2027), aunque el real
+  tenga otro color. Con la forma del objeto real, sin logotipos y con brillo para que se distinga. Se generan con
+  `pruebas/diseno-nuevo/imagenes-inventario.py`.
 - Antes de cada commit: `cd server && npm test`; en la raíz `npm run typecheck && npm run lint && npm test && npm run build`.
