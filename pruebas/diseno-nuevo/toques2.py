@@ -41,14 +41,14 @@ with sync_playwright() as p:
     b,g=abre(p,ruta='?chat=12'); g.locator('.nv-capa:not(.nv-tapada)').get_by_text('Necesito cambiar mi hora').wait_for(timeout=9000); g.wait_for_timeout(300); g.locator('.nv-capa:not(.nv-tapada)').get_by_role('button',name='Regresar').click(); g.wait_for_timeout(500); ok(g.locator('.nv-capa:not(.nv-tapada) .nv-chats').count()==1,'correo abre el chat y regresa a la lista'); ok(not g.errores,str(g.errores)); b.close()
     b,g=abre(p,ruta='?chat=999'); g.locator('.nv-aviso',has_text='recientes').wait_for(timeout=9000); ok(True,'chat inexistente'); b.close()
     # gerente: diseño nuevo con sus límites (detalle en gerente.py)
-    pide('__hora?h=15:52'); b,g=abre(p,pin=None); entra(g,'222222'); g.get_by_text('Citas de hoy').wait_for(); g.wait_for_timeout(1200); ok(g.locator('.nv-nav button').all_inner_texts()==['Inicio','Productos','Caja','Registros','Menú'],'gerente sin gastos'); foto(g,'78_gerente'); ok(not g.errores,str(g.errores)); b.close()
+    pide('__hora?h=15:52'); b,g=abre(p,pin=None); entra(g,'222222'); g.get_by_text('Citas de hoy').wait_for(); g.wait_for_timeout(1200); ok(g.locator('.nv-nav button').all_inner_texts()==['Inicio','Inventario','Caja','Registros','Menú'],'gerente sin gastos'); foto(g,'78_gerente'); ok(not g.errores,str(g.errores)); b.close()
     # la entrada, igual para todos y también con el teclado de la computadora
     b,g=abre(p,1280,800,False,pin=None); g.get_by_text('Ingrese su PIN').wait_for(); g.keyboard.type('12'); g.keyboard.press('Backspace'); ok(g.get_by_role('img',name='1 de 6 dígitos').count()==1,'teclado físico'); g.keyboard.press('Backspace'); g.keyboard.type('999999'); g.get_by_text('PIN incorrecto').wait_for(); ok(g.get_by_role('img',name='0 de 6 dígitos').count()==1,'PIN malo se limpia'); foto(g,'pin_pc'); g.keyboard.type('111111'); g.locator('.nv-lado').wait_for(); ok(True,'entra con el teclado'); b.close()
     b,g=abre(p,320,568,pin=None,orillas=(0,0)); g.get_by_text('Ingrese su PIN').wait_for(); foto(g,'pin_chico'); ok(g.get_by_role('button',name='0',exact=True).bounding_box()['y']+56<=568,'cabe en un celular chico'); b.close()
     # nada queda debajo de la barra en ningún tamaño de teléfono
     for w,h,o in ((390,844,(47,34)),(430,932,(59,34)),(375,667,(20,0)),(360,740,(0,0)),(402,874,(62,34))):
         b,g=abre(p,w,h,orillas=o); g.locator('.nv-nav').wait_for(); g.wait_for_timeout(500)
-        for t in ('Inicio','Productos','Caja','Gastos','Menú'):
+        for t in ('Inicio','Inventario','Caja','Gastos','Menú'):
             g.locator('.nv-nav button',has_text=t).click(); g.wait_for_timeout(350)
             q=g.evaluate("()=>{const m=document.querySelector('.nv-base main');m.scrollTop=1e6;const n=document.querySelector('.nv-nav').getBoundingClientRect(),y=document.querySelector('.nv-nav-c img').getBoundingClientRect().top;const l=[...document.querySelectorAll('.nv-base main button,.nv-base main p,.nv-base main .nv-tarjeta,.nv-base .nv-pie-nav button')].map(e=>e.getBoundingClientRect().bottom);return [Math.round(y-Math.max(...l)),Math.round(innerHeight-n.bottom)]}")
             ok(q[0]>=6 and q[1]>=14,f'{w}x{h} {t}: separación {q}')

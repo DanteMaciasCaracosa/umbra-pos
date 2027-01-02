@@ -2,6 +2,7 @@ import {
   CAJA_SCHEMA_SQL, centavos, createCajaService, registerCajaRoutes,
 } from './caja.js'
 import { createEquipoService, equipoActual, registerEquipoRoutes } from './equipo.js'
+import { createInventarioService, registerInventarioRoutes } from './inventario.js'
 import express from 'express'
 import cors from 'cors'
 import pkg from 'pg'
@@ -1522,6 +1523,7 @@ registerBotFallosRoutes(router, createBotFallosService({ clientesPool, pool }))
 
 registerCajaRoutes(router, cajaService)
 registerEquipoRoutes(router, equipoService)
+registerInventarioRoutes(router, createInventarioService({ pool }))
 
 router.post('/reset-state', async (req, res) => {
   if (req.adminRol !== 'admin') return res.status(403).json({error: 'Solo admin puede reiniciar Caja.'})

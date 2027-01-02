@@ -7,7 +7,14 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: Caja sin estadísticas de servicios (31-dic-2026, 20:27)
+## Publicado ahora: Inventario y fallas de herramientas (1-ene-2027, 23:55)
+
+- La pestaña «Productos» se cambió por «Inventario» (insumos de trabajo, limpieza y polvo en venta) con sus fallas de herramientas. La venta de polvo se hace desde el ticket.
+- Servidor: `inventario.js` nuevo, `auth.js` y dos líneas en `index.js`. Tablas nuevas `pos_inventario_movimientos` y `pos_fallas` (se crean al primer uso).
+- Regresar la app: `/home/admin/pos-backups/nuevo_20270102_055440/regresar.sh`. Regresar el servidor: `/home/admin/pos-backups/inventario_20270102_055113/regresar.sh` (no borra datos).
+- Regresar primero la app y después el servidor.
+
+## Publicado antes: Caja sin estadísticas de servicios (31-dic-2026, 20:27)
 
 Solo pantalla (`index-TVqZYnwF.js`); el servidor no cambia. Pedido por Dante: en Caja se quita «Estadísticas de servicios» (la veía el gerente).
 

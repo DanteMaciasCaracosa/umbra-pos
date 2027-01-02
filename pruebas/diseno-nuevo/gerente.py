@@ -25,7 +25,7 @@ import urllib.parse
 with sync_playwright() as p:
     b, g = abre(p, pin='222222')
     g.get_by_text('Citas de hoy').wait_for(); g.wait_for_timeout(1200); foto(g, 'g-inicio')
-    v('pestañas del gerente', g.locator('.nv-nav button').all_inner_texts() == ['Inicio', 'Productos', 'Caja', 'Registros', 'Menú'])
+    v('pestañas del gerente', g.locator('.nv-nav button').all_inner_texts() == ['Inicio', 'Inventario', 'Caja', 'Registros', 'Menú'])
     v('nuevo ticket', boton(g, 'Nuevo ticket').is_visible())
     v('silla por venir sin «?»', g.locator('[aria-label="Por venir"]').count() > 0 and g.locator('[aria-label^="Por venir, sin confirmar"]').count() == 0)
     sin_tel(g, 'inicio')
@@ -138,8 +138,6 @@ with sync_playwright() as p:
     v('día cerrado', 'Día cerrado' in t and 'Descuadre' in t and boton(g, 'Agregar ticket').count() == 0)
     v('editar cierre y reabrir', boton(g, 'Editar cierre').count() == 1 and boton(g, 'Reabrir para editar').count() == 1)
     pest(g, 'Inicio'); v('cerrado: sin nuevo ticket', boton(g, 'Nuevo ticket').count() == 0)
-    pest(g, 'Productos'); g.locator('.nv-prod').click(); g.wait_for_timeout(500); boton(g, 'Agregar $200').click(); g.wait_for_timeout(500)
-    v('cerrado: no se vende', g.locator('.nv-pie-nav .nv-boton').is_disabled())
     pest(g, 'Registros'); boton(g, 'Reabrir para editar').click(); g.wait_for_timeout(500); boton(g, 'Reabrir').click(); g.wait_for_timeout(1500)
     v('reabierto', boton(g, 'Agregar ticket').count() == 1)
 
@@ -151,9 +149,8 @@ with sync_playwright() as p:
         sueltos.first.click(); g.wait_for_timeout(700)
         v('sin eliminar venta sin cita de un día cerrado', arriba(g).locator('[aria-label="Eliminar registro"]').count() == 0); atras(g)
 
-    pest(g, 'Productos'); g.wait_for_timeout(600); foto(g, 'g-productos')
-    t = texto(g)
-    v('ventas recientes sin nombres', not any(x in t for x in NOMBRES))
+    pest(g, 'Inventario'); g.wait_for_timeout(600); foto(g, 'g-inventario')
+    sin_tel(g, 'inventario')
     v('sin errores del gerente', not [e for e in g.errores if 'accounts.google' not in e and '403' not in e])
     if g.errores: print(g.errores[:6])
     b.close()
@@ -161,7 +158,7 @@ with sync_playwright() as p:
     # el administrador sigue igual
     b, g = abre(p)
     g.get_by_text('Citas de hoy').wait_for(); g.wait_for_timeout(1000)
-    v('admin: pestañas', g.locator('.nv-nav button').all_inner_texts() == ['Inicio', 'Productos', 'Caja', 'Gastos', 'Menú'])
+    v('admin: pestañas', g.locator('.nv-nav button').all_inner_texts() == ['Inicio', 'Inventario', 'Caja', 'Gastos', 'Menú'])
     pest(g, 'Menú'); v('admin: menú completo', g.locator('.nv-ficha').count() == 9)
     pest(g, 'Caja'); g.wait_for_timeout(900); t = texto(g)
     v('admin: caja sin cierre ni estadísticas', 'Generó' in t and boton(g, 'Cerrar Día').count() == 0 and 'Estadísticas de servicios' not in t)
@@ -171,7 +168,7 @@ with sync_playwright() as p:
 
     b, g = abre(p, ancho=1360, alto=860, movil=False, pin='222222')
     g.get_by_text('Citas de hoy').wait_for(); g.wait_for_timeout(1200); foto(g, 'g-pc')
-    v('computadora: columna del gerente', [x.split('\n')[0].strip() for x in g.locator('.nv-lado nav button').all_inner_texts()] == ['Inicio', 'Caja', 'Citas', 'Registros', 'Productos', 'Chats', 'Lista de espera', 'Retardos', 'Limpieza'])
+    v('computadora: columna del gerente', [x.split('\n')[0].strip() for x in g.locator('.nv-lado nav button').all_inner_texts()] == ['Inicio', 'Caja', 'Citas', 'Registros', 'Inventario', 'Chats', 'Lista de espera', 'Retardos', 'Limpieza'])
     g.locator('.nv-lado nav button', has_text='Registros').click(); g.wait_for_timeout(800); foto(g, 'g-pc-registros')
     g.locator('.nv-lado nav button', has_text='Citas').click(); g.wait_for_timeout(800); foto(g, 'g-pc-citas')
     b.close()

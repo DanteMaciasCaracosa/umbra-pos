@@ -11,7 +11,7 @@ Recorren la pantalla real en un navegador contra el servidor real del POS, con u
     python3 pruebas/diseno-nuevo/inicio.py    # el inicio en lista: silla de cada cita, orden y registro (teléfono y computadora)
     # volver a levantar el banco
     python3 pruebas/diseno-nuevo/graficas.py  # el anillo de Caja y las barras de ventas, con el dedo, contra el servidor (no cambia datos)
-    python3 pruebas/diseno-nuevo/ventas.py    # Productos: vender, corregir y eliminar una venta; UMBRA en Caja
+    python3 pruebas/diseno-nuevo/inventario.py # inventario y fallas: contar, comprar, gastar, vender polvo, reportar y resolver (levantar el banco antes)
     # volver a levantar el banco
     python3 pruebas/diseno-nuevo/toques3.py   # barberos (alta, edición, baja, regreso) y versión de computadora
     # volver a levantar el banco

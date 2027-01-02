@@ -4,24 +4,23 @@ import { CampoDinero } from '../components/CampoDinero'
 import { usePos } from '../context/PosContext'
 import { getCita } from '../utils/adminApi'
 import { esAdmin } from '../utils/adminAuth'
-import { canViewRecordDate } from '../utils/historyAccess'
 import { calculateTicketTotals, normalizeBarberSelection } from '../utils/calculations'
 import { barbero, nombreBarbero } from '../utils/equipo'
 import { getExpenseDisplayName } from '../utils/expenseDisplay'
 import { createRecordId, montoATexto, montoTecleado } from '../utils/formatting'
-import { FIXED_PRODUCT_CATALOG, calculateProductCost, calculateProductGrossMargin, createFixedProductLine, isProductOnlyTicket } from '../utils/productCatalog'
+import { FIXED_PRODUCT_CATALOG, createFixedProductLine } from '../utils/productCatalog'
 import { confirmAndDeleteVisit, isNoShowDueForVisit } from '../utils/visitDeletion'
-import { Boton, Busto, Cabeza, Chip, Cifra, Falla, Fila, Hoja, Img, Interruptor, Par, Pregunta, Redondo, Texto, Vacio, refresca, useAccion, useNav } from './base'
+import { Boton, Busto, Cabeza, Chip, Cifra, Falla, Fila, Hoja, Img, Interruptor, Pregunta, Redondo, Vacio, refresca, useAccion, useNav } from './base'
 import { Icono } from './iconos'
 import { Mes, useRango } from './calendario'
 import {
   faltanEnLimpieza,
-  DOS_HORAS, PLURAL, SERVICIOS, completa, cuandoFue, dicho, enLista, enOrden, frecuentes, gastosDe, hora, mayuscula, mesLargo, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo, ventasDeProductos, type VentaDeProducto,
+  DOS_HORAS, PLURAL, SERVICIOS, completa, cuandoFue, dicho, enLista, enOrden, frecuentes, gastosDe, hora, mayuscula, mesLargo, mismoConcepto, pesos, polvosDe, precioServicio, queSeHizo,
 } from './reglas'
 
 const POLVO = FIXED_PRODUCT_CATALOG.polvo.unitPrice
 
-export const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: () => void; quitar?: boolean; /** Corrige una venta ya hecha: se queda abierta hasta que se guarde. */ guarda?: boolean; ocupado?: boolean; error?: string }> = ({ inicial, listo, cierra, quitar, guarda, ocupado, error = '' }) => {
+export const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; cierra: () => void; quitar?: boolean }> = ({ inicial, listo, cierra, quitar }) => {
   const [n, setN] = useState(Math.max(1, inicial))
   return (
     <Hoja e="Cantidad de polvo" cierra={cierra}>
@@ -33,8 +32,7 @@ export const Cantidad: React.FC<{ inicial: number; listo: (n: number) => void; c
           <Redondo i="mas" t={22} e="Agregar uno" onClick={() => setN(n + 1)} />
         </div>
       </div>
-      <Falla>{error}</Falla>
-      <Boton ocupado={ocupado} disabled={guarda && n === inicial} onClick={() => { listo(n); if (!guarda) cierra() }}>{guarda ? `Guardar ${pesos(n * POLVO)}` : quitar ? 'Listo' : `Agregar ${pesos(n * POLVO)}`}</Boton>
+      <Boton onClick={() => { listo(n); cierra() }}>{quitar ? 'Listo' : `Agregar ${pesos(n * POLVO)}`}</Boton>
       {quitar && <Boton tipo="texto-rojo" onClick={() => { listo(0); cierra() }}>Quitar producto</Boton>}
     </Hoja>
   )
@@ -203,120 +201,6 @@ export const Ticket: React.FC<{ fecha: string; cita?: CitaAdmin; ticket?: Ticket
             : avisadoTarde ? 'La cita quedará como inasistencia y el cliente recibirá el aviso por WhatsApp.'
               : `La cita volverá a quedar pendiente. Si no se registra antes de las ${hora(Date.parse(ticket.appointmentStart) + DOS_HORAS)}, se marcará como inasistencia y se avisará al cliente.`} />
       )}
-    </div>
-  )
-}
-
-/** Una venta a la vista, con lo que se puede hacer con ella. */
-const DetalleVenta: React.FC<{ venta: VentaDeProducto; cierra: () => void }> = ({ venta: { ticket, nombre, monto }, cierra }) => {
-  const { updateTicket, deleteTicket, records, currentDate } = usePos()
-  const admin = esAdmin()
-  const puedeEliminar = admin || (isProductOnlyTicket(ticket) && (!records[ticket.date]?.isClosed || ticket.date === currentDate))
-  const { ir, avisa } = useNav()
-  const [paso, setPaso] = useState<'' | 'editar' | 'eliminar'>('')
-  const { ocupado, error, haz } = useAccion()
-  const soloPolvo = ticket.products.every((x) => x.id === 'polvo')
-  const editar = async (n: number) => {
-    const products = [createFixedProductLine('polvo', n)]
-    const t = calculateTicketTotals([], products, 0, ticket.date)
-    await updateTicket(ticket.date, ticket.id, { ...ticket, products, subtotal: t.subtotal, total: t.total }, false)
-    avisa('Venta actualizada')
-    cierra()
-  }
-  if (paso === 'eliminar') {
-    return (
-      <Pregunta titulo="¿Eliminar esta venta?" sub={<>{nombre}, {pesos(monto)}<br />{cuandoFue(ticket)}</>} si="Eliminar venta" rojo cierra={cierra}
-        hacer={async () => { await deleteTicket(ticket.date, ticket.id, false); avisa('Venta eliminada') }} />
-    )
-  }
-  if (paso === 'editar') return <Cantidad guarda inicial={polvosDe(ticket)} ocupado={ocupado} error={error} listo={(n) => { void haz(() => editar(n), 'No se pudo guardar la venta.') }} cierra={cierra} />
-  return (
-    <Hoja titulo={nombre} cierra={cierra}>
-      <p className="nv-gasto-m">{pesos(monto)}</p>
-      <p className="nv-hoja-s nv-gasto-f">{cuandoFue(ticket)}</p>
-      {!admin && ticket.products.filter((x) => x.id === 'polvo').map((x, i) => <React.Fragment key={i}><Par a="Costo" b={pesos(calculateProductCost(x) || 0)} /><Par a="Margen bruto" b={pesos(calculateProductGrossMargin(x) || 0)} /></React.Fragment>)}
-      <div className="nv-pila">
-        <Boton onClick={() => { if (soloPolvo) setPaso('editar'); else { cierra(); ir({ s: 'ticket', fecha: ticket.date, ticket }) } }}>Editar venta</Boton>
-        {puedeEliminar && <Boton tipo="rojo-c" onClick={() => setPaso('eliminar')}>Eliminar venta</Boton>}
-        <Boton tipo="gris" onClick={cierra}>Cancelar</Boton>
-      </div>
-    </Hoja>
-  )
-}
-const DE_PRIMERO = 5
-/** Lo último que se vendió. Una venta sola se corrige aquí mismo; la de una visita, en su registro. */
-const VentasRecientes: React.FC = () => {
-  const { records, currentDate } = usePos()
-  const admin = esAdmin()
-  const { ir } = useNav()
-  const [cuantas, setCuantas] = useState(DE_PRIMERO)
-  const [elegida, setElegida] = useState<VentaDeProducto | null>(null)
-  // El gerente ve las de hoy y los siete días anteriores.
-  const ventas = useMemo(() => ventasDeProductos(records).filter((x) => canViewRecordDate(x.ticket.date, admin, currentDate)), [records, admin, currentDate])
-  if (!ventas.length) return null
-  return (
-    <section className="nv-sep">
-      <h2 className="nv-h3">Ventas recientes</h2>
-      <div className="nv-tarjeta">
-        {ventas.slice(0, cuantas).map((x) => (
-          <button key={x.ticket.id} type="button" className="nv-gasto" onClick={() => { if (x.sola) setElegida(x); else ir({ s: 'ticket', fecha: x.ticket.date, ticket: x.ticket }) }}>
-            <span><b>{x.nombre}</b><b>{pesos(x.monto)}</b><Icono n="sigue" t={15} color="#b5b5b5" /></span>
-            <small>{!x.sola && <>{x.ticket.clientName?.trim() || 'En una visita'}<br /></>}{cuandoFue(x.ticket)}</small>
-          </button>
-        ))}
-      </div>
-      {ventas.length > cuantas && <Boton tipo="gris" className="nv-mas" onClick={() => setCuantas(cuantas + 10)}>Ver más</Boton>}
-      {elegida && <DetalleVenta venta={elegida} cierra={() => setElegida(null)} />}
-    </section>
-  )
-}
-
-export const Productos: React.FC<{ cantidad: number; pon: (n: number) => void }> = ({ cantidad, pon }) => {
-  const { currentDate, records, addTicket, reopenDay } = usePos()
-  const { listo } = useNav()
-  const [hoja, setHoja] = useState(false)
-  const [id, setId] = useState(createRecordId)
-  const { ocupado, error, haz } = useAccion()
-  const total = pesos(cantidad * POLVO)
-  // Con la caja cerrada el gerente no vende: primero la reabre en Registros.
-  const sinCaja = !esAdmin() && Boolean(records[currentDate]?.isClosed)
-  const cobrar = async () => {
-    const products = [createFixedProductLine('polvo', cantidad)]
-    const t = calculateTicketTotals([], products, 0, currentDate)
-    if (records[currentDate]?.isClosed) await reopenDay(currentDate)
-    await addTicket(currentDate, { id, date: currentDate, timestamp: new Date().toISOString(), items: [], products, tip: 0, subtotal: t.subtotal, total: t.total })
-    setId(createRecordId())
-    pon(0)
-    listo({ titulo: 'Venta registrada', detalle: cantidad === 1 ? '1 unidad de polvo' : `${cantidad} unidades de polvo`, monto: pesos(t.total) })
-  }
-  return (
-    <div className="nv-pan">
-      <header className="nv-titulo"><h1>Productos</h1></header>
-      <main className="nv-aire">
-        <button type="button" className="nv-prod" onClick={() => setHoja(true)}>
-          <Img n="polvo" l={88} /><Texto a="Polvo" b={pesos(POLVO)} clase="nv-texto-g" /><span className="nv-redondo nv-redondo-negro"><Icono n="mas" /></span>
-        </button>
-        {cantidad > 0 && (
-          <>
-            <h2 className="nv-h3">Resumen de venta</h2>
-            <div className="nv-tarjeta nv-sube">
-              <div className="nv-venta">
-                <Img n="polvo" l={56} /><Texto a="Polvo" b={total} />
-                <div className="nv-paso">
-                  <Redondo i={cantidad === 1 ? 'basura' : 'menos'} t={18} e="Quitar uno" onClick={() => pon(cantidad - 1)} />
-                  <b aria-live="polite">{cantidad}</b>
-                  <Redondo i="mas" t={18} e="Agregar uno" onClick={() => pon(cantidad + 1)} />
-                </div>
-              </div>
-              <p className="nv-total"><span>Total</span><b>{total}</b></p>
-            </div>
-          </>
-        )}
-        <Falla>{error}</Falla>
-        <VentasRecientes />
-      </main>
-      <div className="nv-pie-nav">{sinCaja && <p className="nv-nota-g">La caja de hoy está cerrada. Para vender, reábrala en Registros.</p>}<Boton ocupado={ocupado} disabled={!cantidad || sinCaja} onClick={() => { void haz(cobrar, 'No se pudo registrar la venta.') }}>{cantidad ? `Cobrar ${total}` : 'Cobrar'}</Boton></div>
-      {hoja && <Cantidad inicial={1} listo={(n) => pon(cantidad + n)} cierra={() => setHoja(false)} />}
     </div>
   )
 }

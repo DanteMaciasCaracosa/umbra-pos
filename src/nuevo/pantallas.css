@@ -162,3 +162,30 @@
 }
 .nv-uno .nv-titulo + .nv-dias { margin-top: -14px; padding-bottom: 8px; }
 @media (max-height: 820px) { .nv-lado { padding-top: 20px; } .nv-lado nav button { height: 40px; } .nv-lado nav > div + div { margin-top: 8px; padding-top: 8px; } .nv-lado .nv-logo { margin-bottom: 14px; } }
+
+/* Inventario y fallas */
+.nv-invs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nv-inv { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 10px 14px; border-radius: 22px; background: #fff; box-shadow: var(--som); text-align: center; }
+.nv-inv > b { display: flex; align-items: center; min-height: 40px; margin-top: 4px; font-size: 15px; line-height: 20px; }
+.nv-inv small { font-size: 14px; line-height: 19px; color: var(--gri); } .nv-inv small b { font-size: 18px; color: #000; }
+.nv .nv-inv-mal { color: #b3102a; font-weight: 600; } .nv .nv-inv-ojo { color: #7a5a17; font-weight: 600; }
+.nv-prod.nv-inv-fallas { min-height: 84px; gap: 14px; }
+.nv-inv-ficha { display: flex; flex-direction: column; align-items: center; text-align: center; } .nv-inv-ficha h2 { margin: 2px 40px 6px; font-size: 22px; line-height: 28px; }
+.nv-inv-cuentas { margin-bottom: 8px; } .nv-inv-cuentas .nv-par b { font-size: 18px; }
+.nv-inv-pregunta { margin: 10px 0 8px; text-align: center; font-size: 15px; color: var(--gri); }
+.nv-inv-cuantos { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 16px; }
+.nv-inv-cuantos .nv-redondo { width: 52px; height: 52px; }
+.nv .nv-inv-cuantos input { width: 92px; height: 56px; border: 0; border-radius: 16px; background: var(--cam); text-align: center; font-size: 28px; font-weight: 600; }
+.nv-inv-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.nv-inv-nota { margin-top: 10px; text-align: center; }
+.nv-inv-otra { margin-bottom: 10px; }
+.nv-gasto em { display: block; margin-top: 4px; font-size: 14px; font-style: normal; font-weight: 600; text-decoration: underline; }
+.nv-inv-tachado { color: var(--gri); text-decoration: line-through; }
+.nv-inv-fallas-l { display: flex; flex-direction: column; gap: 10px; }
+.nv-inv-falla { padding: 16px 18px; border-radius: 22px; background: #fff; box-shadow: var(--som); }
+.nv-inv-falla header { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .nv-inv-falla h2 { min-width: 0; font-size: 18px; line-height: 24px; }
+.nv-inv-falla p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; } .nv-inv-falla small { display: block; margin-top: 6px; font-size: 14px; line-height: 19px; color: var(--gri); }
+.nv-inv-falla .nv-boton { margin-top: 12px; }
+.nv-inv-vieja h2, .nv-inv-vieja p { color: var(--gri); }
+.nv-inv-pie { display: flex; flex-direction: column; }
+.nv-medio .nv-invs { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }

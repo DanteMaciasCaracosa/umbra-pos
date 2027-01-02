@@ -44,6 +44,9 @@ test('el chat es un permiso por rol: hoy admin y gerente pueden leer y responder
     PERMISSIONS.RETARDOS_MANAGE,
     PERMISSIONS.CHAT_READ,
     PERMISSIONS.CHAT_REPLY,
+    PERMISSIONS.INVENTORY_READ,
+    PERMISSIONS.INVENTORY_CONSUME,
+    PERMISSIONS.FAULTS_REPORT,
   ].sort())
   assert.deepEqual(permissionsForRole('guest'), [])
   assert.deepEqual(permissionsForRole('__proto__'), [])

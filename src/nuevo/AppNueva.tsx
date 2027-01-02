@@ -17,24 +17,25 @@ import { RegistrosGerente } from './gerente'
 import { Icono } from './iconos'
 import { Espera } from './espera'
 import { Cliente, Clientes } from './personas'
-import { Gasto, Gastos, Productos, Ticket } from './venta'
+import { Gasto, Gastos, Ticket } from './venta'
+import { Fallas, Inventario, useFallas } from './inventario'
 import './nuevo.css'
 import './pantallas.css'
 
-const PESTANAS: Array<[Pestana, string, string]> = [['inicio', 'Inicio', 'inicio'], ['productos', 'Productos', 'productos'], ['caja', 'Caja', 'caja'], ['gastos', 'Gastos', 'gastos'], ['menu', 'Menú', 'menu']]
+const PESTANAS: Array<[Pestana, string, string]> = [['inicio', 'Inicio', 'inicio'], ['inventario', 'Inventario', 'inventario'], ['caja', 'Caja', 'caja'], ['gastos', 'Gastos', 'gastos'], ['menu', 'Menú', 'menu']]
 type Seccion = 'chats' | 'clientes' | 'citas' | 'espera' | 'registros' | 'dashboard' | 'barberos' | 'retardos' | 'limpieza'
 const SECCIONES: Record<Seccion, [string, string]> = {
   chats: ['Chats', 'chats'], clientes: ['Clientes', 'clientes'], citas: ['Citas', 'agenda'], espera: ['Lista de espera', 'espera'],
   registros: ['Registros', 'registros'], dashboard: ['Dashboard', 'dashboard'], barberos: ['Barberos', 'barberos'], retardos: ['Retardos', 'retardos'], limpieza: ['Limpieza', 'limpieza'],
 }
 // El gerente no tiene gastos, clientes, dashboard ni el equipo; sí registros a la mano.
-const PESTANAS_GERENTE: typeof PESTANAS = [['inicio', 'Inicio', 'inicio'], ['productos', 'Productos', 'productos'], ['caja', 'Caja', 'caja'], ['registros', 'Registros', 'registros'], ['menu', 'Menú', 'menu']]
+const PESTANAS_GERENTE: typeof PESTANAS = [['inicio', 'Inicio', 'inicio'], ['inventario', 'Inventario', 'inventario'], ['caja', 'Caja', 'caja'], ['registros', 'Registros', 'registros'], ['menu', 'Menú', 'menu']]
 const MENU_GERENTE: Seccion[] = ['chats', 'citas', 'espera', 'retardos', 'limpieza']
-const LADO_GERENTE: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'productos'], ['chats', 'espera'], ['retardos', 'limpieza']]
+const LADO_GERENTE: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'inventario'], ['chats', 'espera'], ['retardos', 'limpieza']]
 const pestanas = () => (esAdmin() ? PESTANAS : PESTANAS_GERENTE)
 const esSeccion = (r: Ruta): r is Extract<Ruta, { s: Seccion }> => r.s in SECCIONES
 // En computadora todo queda a la vista en la columna de la izquierda.
-const LADO: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'productos', 'gastos'], ['chats', 'clientes', 'espera'], ['barberos', 'retardos', 'limpieza', 'dashboard']]
+const LADO: Array<Array<Pestana | Seccion>> = [['inicio', 'caja', 'citas', 'registros', 'inventario', 'gastos'], ['chats', 'clientes', 'espera'], ['barberos', 'retardos', 'limpieza', 'dashboard']]
 
 const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
   switch (r.s) {
@@ -52,6 +53,7 @@ const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
     case 'barbero': return esAdmin() ? <Barbero id={r.id} /> : null
     case 'retardos': return <Retardos />
     case 'limpieza': return <Limpieza />
+    case 'fallas': return <Fallas />
     case 'gasto': return esAdmin() ? <Gasto fecha={r.fecha} gasto={r.gasto} /> : null
   }
 }
@@ -122,7 +124,8 @@ export const AppNueva: React.FC<{ avisoCierre?: boolean }> = ({ avisoCierre }) =
   const [pila, setPila] = useState<Array<{ r: Ruta; k: number }>>(() => (enlace && !pc ? [{ r: { s: 'chats' }, k: 0 }] : []))
   const [listo, setListo] = useState<Listo | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
-  const [venta, setVenta] = useState(0)
+  // El administrador ve en la barra que hay herramientas por atender.
+  const pendientes = (useFallas(admin).datos || []).filter((x) => !x.resuelta).length
   const [raiz, setRaiz] = useState<HTMLElement | null>(null)
   const hojas = useRef<Array<() => void>>([])
   const serie = useRef(1)
@@ -216,14 +219,14 @@ export const AppNueva: React.FC<{ avisoCierre?: boolean }> = ({ avisoCierre }) =
   const Barra = (
     <nav aria-label="Principal" className="nv-nav">
       {pestanas().map(([p, t, i]) => (
-        <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}><Img n={i} l={p === 'caja' ? 36 : 32} />{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}</button>
+        <button key={p} type="button" aria-current={vista === p ? 'page' : undefined} onClick={() => aPestana(p)} className={p === 'caja' ? 'nv-nav-c' : ''}><Img n={i} l={p === 'caja' ? 36 : 32} />{t}{p === 'menu' && count > 0 && <i aria-label="Hay chats que piden atención" />}{p === 'inventario' && pendientes > 0 && <i aria-label="Hay fallas pendientes" />}</button>
       ))}
     </nav>
   )
   const Principal = (
     <>
       {vista === 'inicio' && <Inicio key={vuelta} />}
-      {vista === 'productos' && <Productos cantidad={venta} pon={setVenta} />}
+      {vista === 'inventario' && <Inventario />}
       {vista === 'caja' && <Caja />}
       {vista === 'gastos' && admin && <Gastos />}
       {vista === 'registros' && !admin && <RegistrosGerente enBarra />}

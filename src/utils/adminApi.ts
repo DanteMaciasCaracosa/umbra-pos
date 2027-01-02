@@ -522,3 +522,42 @@ export const editarBarbero = (id: BarberId, datos: DatosBarbero) => request<{ ba
 /** Se va en este momento (`ya`) o al terminar el día elegido, que puede ser más adelante. */
 export const darDeBajaBarbero = (id: BarberId, cuando: { ya: true } | { ultimoDia: string }) => request<{ barbero: Barbero }>(`${deBarbero(id)}/baja`, 'POST', cuando)
 export const darDeAltaBarbero = (id: BarberId) => request<{ barbero: Barbero }>(`${deBarbero(id)}/alta`, 'POST', {})
+
+// ---- Inventario y fallas de herramientas (admin y gerente) ----
+export type Destino = 'uso' | 'venta'
+export interface ArticuloInventario {
+  id: string
+  nombre: string
+  grupo: 'trabajo' | 'limpieza'
+  /** null mientras nadie haya contado cuántos hay. */
+  existencias: Array<{ destino: Destino; cantidad: number | null; actualizado: string | null }>
+}
+export interface MovimientoInventario {
+  id: number
+  item: string
+  destino: Destino
+  tipo: 'conteo' | 'entrada' | 'consumo'
+  cantidad: number
+  hechoPor: 'admin' | 'gerente'
+  creado: string
+  anulado: boolean
+  puedeAnular: boolean
+}
+export interface Inventario { articulos: ArticuloInventario[]; movimientos: MovimientoInventario[] }
+export interface Falla {
+  id: number
+  herramienta: string
+  medida: string | null
+  otra: string | null
+  descripcion: string
+  hechoPor: 'admin' | 'gerente'
+  creado: string
+  resuelta: string | null
+}
+export const getInventario = () => request<Inventario & { ok: boolean }>('/inventario')
+export const registrarConsumo = (x: { item: string; cantidad: number; registroId: string }) => request<{ ok: boolean }>('/inventario/consumo', 'POST', x)
+export const registrarExistencia = (tipo: 'surtir' | 'contar', x: { item: string; destino: Destino; cantidad: number; registroId: string }) => request<{ ok: boolean }>(`/inventario/${tipo}`, 'POST', x)
+export const anularMovimiento = (id: number) => request<{ ok: boolean }>(`/inventario/movimientos/${id}/anular`, 'POST', {})
+export const getFallas = () => request<{ ok: boolean; fallas: Falla[] }>('/fallas')
+export const reportarFalla = (x: { herramienta: string; medida?: string; otra?: string; descripcion: string; registroId: string }) => request<{ ok: boolean }>('/fallas', 'POST', x)
+export const resolverFalla = (id: number) => request<{ ok: boolean }>(`/fallas/${id}/resolver`, 'POST', {})

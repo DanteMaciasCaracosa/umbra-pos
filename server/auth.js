@@ -47,6 +47,10 @@ export const PERMISSIONS = Object.freeze({
   // Fallos del bot: solo el administrador (el gerente no los ve ni los gestiona).
   BOT_FALLOS_VIEW: 'bot-fallos:ver',
   BOT_FALLOS_MANAGE: 'bot-fallos:gestionar',
+  // Inventario y fallas de herramientas: el gerente consulta, gasta insumos y reporta.
+  INVENTORY_READ: 'inventario:leer',
+  INVENTORY_CONSUME: 'inventario:consumir',
+  FAULTS_REPORT: 'fallas:reportar',
 })
 
 const ROLE_PERMISSIONS = Object.freeze({
@@ -63,6 +67,9 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.RETARDOS_MANAGE,
     PERMISSIONS.CHAT_READ,
     PERMISSIONS.CHAT_REPLY,
+    PERMISSIONS.INVENTORY_READ,
+    PERMISSIONS.INVENTORY_CONSUME,
+    PERMISSIONS.FAULTS_REPORT,
   ]),
 })
 
@@ -77,6 +84,14 @@ export const ADMIN_ROUTE_POLICIES = Object.freeze([
   { method: 'POST', path: '/caja/gastos' },
   { method: 'PUT', path: '/caja/gastos/:gastoId' },
   { method: 'DELETE', path: '/caja/gastos/:gastoId' },
+  { method: 'GET', path: '/inventario', managerPermission: PERMISSIONS.INVENTORY_READ },
+  { method: 'POST', path: '/inventario/consumo', managerPermission: PERMISSIONS.INVENTORY_CONSUME },
+  { method: 'POST', path: '/inventario/surtir' },
+  { method: 'POST', path: '/inventario/contar' },
+  { method: 'POST', path: '/inventario/movimientos/:id/anular', managerPermission: PERMISSIONS.INVENTORY_CONSUME },
+  { method: 'GET', path: '/fallas', managerPermission: PERMISSIONS.INVENTORY_READ },
+  { method: 'POST', path: '/fallas', managerPermission: PERMISSIONS.FAULTS_REPORT },
+  { method: 'POST', path: '/fallas/:id/resolver' },
   { method: 'POST', path: '/barberos' },
   { method: 'PUT', path: '/barberos/:barberoId' },
   { method: 'POST', path: '/barberos/:barberoId/baja' },
