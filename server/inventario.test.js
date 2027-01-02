@@ -99,3 +99,16 @@ test('el correo junta varios productos y no deja pasar HTML', () => {
   assert.equal(asunto, '📦 2 productos por acabarse')
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt; (para venta)') && html.includes('Queda 1') && html.includes('Se acabó'))
 })
+
+test('si se anula el conteo, el siguiente que diga que se acabó vuelve a avisar', async () => {
+  const movimientos = [cloro('conteo', 0, '10:00')]
+  const db = base(movimientos, [])
+  const correos = []
+  const inventario = createInventarioService({ pool: db, enviar: async (x) => correos.push(x) })
+  await inventario.revisar()
+  movimientos[0].anulado_at = '2026-12-30T10:05:00.000Z'
+  await inventario.revisar()
+  movimientos.push(cloro('conteo', 0, '11:00'))
+  await inventario.revisar()
+  assert.equal(correos.length, 2)
+})

@@ -18,7 +18,7 @@ import { Icono } from './iconos'
 import { Espera } from './espera'
 import { Cliente, Clientes } from './personas'
 import { Gasto, Gastos, Ticket } from './venta'
-import { Inventario, useFallas, usePorAcabarse } from './inventario'
+import { ApartadoInventario, Inventario, useFallas, usePorAcabarse } from './inventario'
 import './nuevo.css'
 import './pantallas.css'
 
@@ -45,6 +45,7 @@ const Pantalla: React.FC<{ ruta: Ruta }> = ({ ruta: r }) => {
     case 'chats': return <Chats />
     case 'chat': return <Chat telefono={r.telefono} nombre={r.nombre} citaId={r.citaId} />
     case 'espera': return <Espera />
+    case 'apartado': return <ApartadoInventario id={r.id} />
     case 'registros': return esAdmin() ? <Registros fecha={r.fecha} /> : <RegistrosGerente fecha={r.fecha} />
     case 'dashboard': return esAdmin() ? <Dashboard /> : null
     case 'clientes': return esAdmin() ? <Clientes /> : null

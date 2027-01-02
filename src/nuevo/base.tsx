@@ -16,7 +16,7 @@ export type Ruta =
   | { s: 'ticket'; fecha: string; cita?: CitaAdmin; ticket?: Ticket; motivo?: string }
   | { s: 'citas'; fecha?: string }
   | { s: 'chats' } | { s: 'chat'; telefono: string; nombre: string; /** El gerente abre el chat por la cita: nunca recibe el teléfono. */ citaId?: number }
-  | { s: 'espera' }
+  | { s: 'espera' } | { s: 'apartado'; id: 'trabajo' | 'limpieza' | 'venta' | 'fallas' | 'movimientos' }
   | { s: 'registros'; fecha?: string } | { s: 'dashboard' }
   | { s: 'clientes' } | { s: 'cliente'; telefono: string; nombre: string }
   | { s: 'barberos' } | { s: 'barbero'; id?: string } | { s: 'retardos' } | { s: 'limpieza' }

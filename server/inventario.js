@@ -146,7 +146,6 @@ export function createInventarioService({ pool, ahora = () => new Date(), enviar
     for (const x of ARTICULOS) {
       for (const destino of x.destinos) {
         const { cantidad } = existencia(movimientos, x.id, destino, state)
-        if (cantidad === null) continue
         const ficha = fichaDe(minimos, x.id, destino)
         if (!porAcabarse(cantidad, ficha?.minimo)) {
           if (ficha?.avisado_at) await pool.query('UPDATE pos_inventario_minimos SET avisado_at=NULL WHERE item=$1 AND destino=$2', [x.id, destino])

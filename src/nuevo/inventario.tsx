@@ -7,7 +7,7 @@ import {
   type ArticuloInventario, type Destino, type Falla as Reporte, type MovimientoInventario,
 } from '../utils/adminApi'
 import { createRecordId } from '../utils/formatting'
-import { Boton, Cargando, Chip, Falla, Hoja, Img, Par, Pliegue, Pregunta, Redondo, Rotulo, refresca, useAccion, useDatos, useNav } from './base'
+import { Boton, Cabeza, Cargando, Chip, Falla, Hoja, Img, Par, Pregunta, Redondo, Rotulo, Vacio, refresca, useAccion, useDatos, useNav } from './base'
 import { momento } from './reglas'
 
 /** El mismo identificador mientras se reintente lo mismo: si se perdió la respuesta, no se registra dos veces. */
@@ -20,7 +20,11 @@ const useRegistroId = () => {
   }
 }
 
-const GRUPOS: Array<[ArticuloInventario['grupo'], string, string]> = [['trabajo', 'Insumos de trabajo', 'inv_cool_care'], ['limpieza', 'Limpieza', 'inv_cloro']]
+export type IdApartado = 'trabajo' | 'limpieza' | 'venta' | 'fallas' | 'movimientos'
+const APARTADOS: Record<IdApartado, [titulo: string, dibujo: string]> = {
+  trabajo: ['Insumos de trabajo', 'inv_cool_care'], limpieza: ['Limpieza', 'inv_cloro'], venta: ['Productos para venta', 'polvo'],
+  fallas: ['Fallas de herramientas', 'her_clipper'], movimientos: ['Movimientos', 'registros'],
+}
 const DESTINOS: Record<Destino, string> = { uso: 'En la barbería', venta: 'Para venta' }
 const imagenDe = (id: string) => (id === 'polvo' ? 'polvo' : `inv_${id}`)
 const quienes = (x: 'admin' | 'gerente') => (x === 'admin' ? 'Administrador' : 'Gerente')
@@ -123,7 +127,7 @@ const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: Articulo
   const { avisa } = useNav()
   const [cuantos, setCuantos] = useState(PRIMEROS)
   const [anula, setAnula] = useState<MovimientoInventario | null>(null)
-  if (!lista.length) return null
+  if (!lista.length) return <Vacio titulo="Sin movimientos">Aquí aparecerá lo que se compre, se cuente o se use.</Vacio>
   const nombre = (m: MovimientoInventario) => {
     const a = articulos.find((x) => x.id === m.item)
     return a ? `${a.nombre}${a.existencias.length > 1 ? `, ${DESTINOS[m.destino].toLowerCase()}` : ''}` : m.item
@@ -132,7 +136,7 @@ const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: Articulo
   const que = { consumo: 'Consumo', entrada: 'Compra', conteo: 'Conteo' }
   return (
     <>
-      <Pliegue n="registros" titulo="Movimientos" valor={String(lista.length)}>
+      <div className="nv-inv-movs">
         {lista.slice(0, cuantos).map((m) => {
           const dentro = (
             <>
@@ -146,7 +150,7 @@ const Movimientos: React.FC<{ lista: MovimientoInventario[]; articulos: Articulo
             : <div key={m.id} className="nv-gasto">{dentro}</div>
         })}
         {lista.length > cuantos && <Boton tipo="gris" className="nv-mas" onClick={() => setCuantos(cuantos + 10)}>Ver más</Boton>}
-      </Pliegue>
+      </div>
       {anula && (
         <Pregunta titulo="¿Anular este movimiento?" sub={<>{nombre(anula)}: {cifra(anula)}<br />{momento(anula.creado, currentDate)}</>} si="Anular movimiento" rojo cierra={() => setAnula(null)}
           hacer={async () => { await anularMovimiento(anula.id); refresca('inventario'); avisa('Movimiento anulado') }} />
@@ -232,58 +236,57 @@ const HojaHerramienta: React.FC<{ id: string; nombre: string; reportes: Reporte[
   )
 }
 
-const ApartadoFallas: React.FC = () => {
+const Herramientas: React.FC = () => {
   const { datos, error } = useFallas(true)
   const [abierta, setAbierta] = useState('')
   const reportes = datos || []
-  const pendientes = reportes.filter((x) => !x.resuelta).length
   const elegida = HERRAMIENTAS.find(([id]) => id === abierta)
   return (
     <>
-      <Pliegue n="her_clipper" titulo="Fallas de herramientas" valor={!datos ? '' : pendientes ? (pendientes === 1 ? '1 pendiente' : `${pendientes} pendientes`) : 'Sin fallas'} mal={pendientes > 0}>
-        <Falla>{datos ? '' : error}</Falla>
-        <div className="nv-invs">
-          {HERRAMIENTAS.map(([id, nombre]) => {
-            const n = reportes.filter((x) => x.herramienta === id && !x.resuelta).length
-            return (
-              <button key={id} type="button" className="nv-inv" onClick={() => setAbierta(id)}>
-                <Img n={dibujoDe(id)} l={104} /><b>{nombre}</b>
-                {n ? <small className="nv-inv-mal">{n === 1 ? '1 pendiente' : `${n} pendientes`}</small> : <small>Sin fallas</small>}
-              </button>
-            )
-          })}
-        </div>
-      </Pliegue>
+      <Falla>{datos ? '' : error}</Falla>
+      <div className="nv-invs">
+        {HERRAMIENTAS.map(([id, nombre]) => {
+          const n = reportes.filter((x) => x.herramienta === id && !x.resuelta).length
+          return (
+            <button key={id} type="button" className="nv-inv" onClick={() => setAbierta(id)}>
+              <Img n={dibujoDe(id)} l={104} /><b>{nombre}</b>
+              {n ? <small className="nv-inv-mal">{n === 1 ? '1 pendiente' : `${n} pendientes`}</small> : <small>Sin fallas</small>}
+            </button>
+          )
+        })}
+      </div>
       {elegida && <HojaHerramienta key={elegida[0]} id={elegida[0]} nombre={elegida[1]} reportes={reportes.filter((x) => x.herramienta === elegida[0])} cierra={() => setAbierta('')} />}
     </>
   )
 }
 
+// ---------- los apartados ----------
+const destinoDe = (id: IdApartado): Destino => (id === 'venta' ? 'venta' : 'uso')
+const productosDe = (id: IdApartado, articulos: ArticuloInventario[]) => (
+  articulos.filter((a) => (id === 'venta' ? a.existencias.some((x) => x.destino === 'venta') : a.grupo === id))
+)
+/** Lo que dice la tarjeta de un apartado: primero lo que hay que atender. */
+const resumen = (lista: ArticuloInventario[], destino: Destino) => {
+  const cuantas = lista.map((a) => en(a, destino))
+  const agotados = cuantas.filter((n) => n !== null && n === 0).length
+  const recontar = cuantas.filter((n) => n !== null && n < 0).length
+  const sin = cuantas.filter((n) => n === null).length
+  const pocos = lista.filter((a) => a.existencias.some((x) => x.destino === destino && x.bajo)).length
+  const texto = recontar ? 'Recontar' : pocos > agotados ? `${pocos} por acabarse` : agotados ? `${agotados} ${agotados === 1 ? 'agotado' : 'agotados'}`
+    : sin ? `${sin} sin contar` : `${lista.length} ${lista.length === 1 ? 'producto' : 'productos'}`
+  return { texto, mal: pocos + recontar > 0 }
+}
+
 export const Inventario: React.FC = () => {
+  const { ir } = useNav()
   const { datos, error } = useDatos('inventario', getInventario)
-  const [abierto, setAbierto] = useState('')
-  const articulos = datos?.articulos || []
-  const elegido = articulos.find((a) => a.id === abierto)
-  const venta = articulos.filter((a) => a.existencias.some((x) => x.destino === 'venta'))
-  const tarjeta = (a: ArticuloInventario, destino: Destino) => (
-    <button key={`${a.id}-${destino}`} type="button" className="nv-inv" onClick={() => setAbierto(a.id)}>
-      <Img n={imagenDe(a.id)} l={104} /><b>{a.nombre}</b><Quedan n={en(a, destino)} venta={destino === 'venta'} bajo={a.existencias.find((x) => x.destino === destino)?.bajo} />
+  const fallas = useFallas(true)
+  const pendientes = (fallas.datos || []).filter((x) => !x.resuelta).length
+  const tarjeta = (id: IdApartado, { texto, mal }: { texto: string; mal: boolean }) => (
+    <button key={id} type="button" className="nv-inv" onClick={() => ir({ s: 'apartado', id })}>
+      <Img n={APARTADOS[id][1]} l={88} /><b>{APARTADOS[id][0]}</b><small className={mal ? 'nv-inv-mal' : ''}>{texto}</small>
     </button>
   )
-  // Cerrado, cada apartado ya dice si hay algo que atender.
-  const apartado = (titulo: string, dibujo: string, lista: ArticuloInventario[], destino: Destino) => {
-    const cuantas = lista.map((a) => en(a, destino))
-    const agotados = cuantas.filter((n) => n !== null && n === 0).length
-    const recontar = cuantas.filter((n) => n !== null && n < 0).length
-    const sin = cuantas.filter((n) => n === null).length
-    const pocos = lista.filter((a) => a.existencias.some((x) => x.destino === destino && x.bajo)).length
-    const valor = recontar ? 'Recontar' : pocos > agotados ? `${pocos} por acabarse` : agotados ? `${agotados} ${agotados === 1 ? 'agotado' : 'agotados'}` : sin ? `${sin} sin contar` : ''
-    return (
-      <Pliegue key={titulo} n={dibujo} titulo={titulo} valor={valor} mal={pocos + recontar > 0}>
-        <div className="nv-invs">{lista.map((a) => tarjeta(a, destino))}</div>
-      </Pliegue>
-    )
-  }
   return (
     <div className="nv-pan">
       <header className="nv-titulo"><h1>Inventario</h1></header>
@@ -291,15 +294,42 @@ export const Inventario: React.FC = () => {
         <Falla>{datos ? '' : error}</Falla>
         {!datos && !error && <Cargando filas={4} />}
         {datos && (
-          <div className="nv-inv-apartados">
-            {GRUPOS.map(([grupo, titulo, dibujo]) => apartado(titulo, dibujo, articulos.filter((a) => a.grupo === grupo), 'uso'))}
-            {venta.length > 0 && apartado('Productos para venta', 'polvo', venta, 'venta')}
-            <ApartadoFallas />
-            <Movimientos lista={datos.movimientos} articulos={articulos} />
+          <div className="nv-invs nv-inv-inicio">
+            {(['trabajo', 'limpieza', 'venta'] as const).map((id) => tarjeta(id, resumen(productosDe(id, datos.articulos), destinoDe(id))))}
+            {tarjeta('fallas', { texto: !fallas.datos ? ' ' : pendientes ? (pendientes === 1 ? '1 pendiente' : `${pendientes} pendientes`) : 'Sin fallas', mal: pendientes > 0 })}
+            {datos.movimientos.length > 0 && tarjeta('movimientos', { texto: `${datos.movimientos.length} ${datos.movimientos.length === 1 ? 'registrado' : 'registrados'}`, mal: false })}
           </div>
         )}
       </main>
-      {elegido && <HojaArticulo key={elegido.id} a={elegido} cierra={() => setAbierto('')} />}
     </div>
   )
 }
+
+const Productos: React.FC<{ id: IdApartado }> = ({ id }) => {
+  const { datos, error } = useDatos('inventario', getInventario)
+  const [abierto, setAbierto] = useState('')
+  const destino = destinoDe(id)
+  const articulos = datos?.articulos || []
+  const elegido = articulos.find((a) => a.id === abierto)
+  if (!datos) return error ? <Falla>{error}</Falla> : <Cargando filas={4} />
+  if (id === 'movimientos') return <Movimientos lista={datos.movimientos} articulos={articulos} />
+  return (
+    <>
+      <div className="nv-invs">
+        {productosDe(id, articulos).map((a) => (
+          <button key={a.id} type="button" className="nv-inv" onClick={() => setAbierto(a.id)}>
+            <Img n={imagenDe(a.id)} l={104} /><b>{a.nombre}</b><Quedan n={en(a, destino)} venta={destino === 'venta'} bajo={a.existencias.find((x) => x.destino === destino)?.bajo} />
+          </button>
+        ))}
+      </div>
+      {elegido && <HojaArticulo key={elegido.id} a={elegido} cierra={() => setAbierto('')} />}
+    </>
+  )
+}
+
+export const ApartadoInventario: React.FC<{ id: IdApartado }> = ({ id }) => (
+  <div className="nv-pan">
+    <Cabeza titulo={APARTADOS[id][0]} />
+    <main className="nv-aire">{id === 'fallas' ? <Herramientas /> : <Productos id={id} />}</main>
+  </div>
+)

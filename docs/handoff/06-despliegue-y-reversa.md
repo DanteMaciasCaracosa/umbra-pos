@@ -7,7 +7,13 @@
 - **La clave SSH la escribe el dueño en su terminal.** Nunca la pidas por chat, no la guardes, no la pongas en archivos ni en comandos. Lo mismo con las palabras de confirmación (`desplegar`, `otorgar`): las escribe él.
 - Herramienta existente: `deploy_chat_pos.py` (Python + `paramiko`). Cada opción hace: verificación previa en solo lectura → respaldo en `/var/www/pos-umbra/backups/<nombre>_<fecha>` → cambio → verificación pública → **reversa automática** si falla la verificación.
 
-## Publicado ahora: apartados cerrados, mínimos con correo e imágenes nuevas (2-ene-2027, 00:36)
+## Publicado ahora: apartados de Inventario como tarjetas (2-ene-2027, 01:05)
+
+- Los apartados son tarjetas (dos por fila) y cada uno abre su propia pantalla; Movimientos es otra tarjeta.
+- Servidor: solo `inventario.js` (al anular un conteo, el aviso de pocas existencias vuelve a armarse).
+- Regresar la app: `/home/admin/pos-backups/nuevo_20270102_070453/regresar.sh`. Regresar el servidor: `/home/admin/pos-backups/inventario3_20270102_070115/regresar.sh` (no borra datos).
+
+## Publicado antes: apartados cerrados, mínimos con correo e imágenes nuevas (2-ene-2027, 00:36)
 
 - Inventario con apartados cerrados; «Fallas de herramientas» es un apartado más, con una imagen por herramienta. Imágenes rehechas en negro total (`pruebas/diseno-nuevo/imagenes-inventario.py`).
 - El administrador pone en cada producto desde cuántos avisar (0 = solo al acabarse): punto rojo en el menú y un correo a umbrabarbershop@gmail.com, uno por producto hasta que se vuelva a surtir. Se revisa tras cada movimiento y cada 5 minutos.
